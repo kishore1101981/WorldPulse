@@ -2,6 +2,10 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.12.2 (2026-12-26)
+- **App-Theme-Adaptive Flight Radar & Live Map**: Updated the default **App Theme** radar option so Flight Radar (inline & fullscreen) and Live Map automatically harmonize with all 15 app themes and 7 display modes alongside the 9 dedicated radar/map presets.
+- **Release & CI Maintenance**: Bumped build to `v3.12.2` (`versionCode 57`) with verified Robolectric unit tests via Google's Maven Central mirror.
+
 ## v3.12.1 (2026-12-26)
 - **Flight Radar & Live Map Themes**: Added 10 selectable map themes (**Auto**, **Dark Radar**, **Cyan Night**, **Monochrome**, **Amber HUD**, **ATC Green**, **Day Chart**, **Satellite**, **Terrain**, and **Street**) directly in the Flight Radar section (both inline and fullscreen) and Live Map tab, complete with themed dot-matrix continents, route arcs, and live aircraft silhouettes.
 - **CI Unit Test Reliability**: Routed Robolectric SDK artifact downloads through Google's Maven Central mirror and raised unit-test worker heap size to `1024m` to prevent CI rate-limit and memory failures.

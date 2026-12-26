@@ -643,6 +643,15 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "App-Theme Adaptive Radar & Release Sync",
+                    highlights = listOf(
+                        "Flight Radar (inline & fullscreen) and Live Map now adapt their colors, dot-matrix glow, route arcs, and aircraft markers dynamically to your active app theme and display mode when App Theme is selected.",
+                        "Includes quick-switch presets right in the map header: App Theme, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.12.1",
                     date = "Flight Radar Map Themes & Live Visuals",
                     highlights = listOf(
                         "Added selectable Flight Radar & Live Map themes: Auto, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",

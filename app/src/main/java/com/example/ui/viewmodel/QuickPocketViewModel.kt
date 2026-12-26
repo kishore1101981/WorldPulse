@@ -671,10 +671,10 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "Flight Radar & Live Map themes (Cyan Night, Amber HUD, ATC Green, Monochrome, Satellite, Terrain & Street), synced across inline, fullscreen, and Live Map views.",
+            notes = "App-theme-adaptive Flight Radar & Live Map themes (App Theme default plus Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain & Street).",
             changelogItems = listOf(
-                "Added 10 selectable map themes in the Flight Radar map section (inline & fullscreen) and Live Map tab.",
-                "Customize your radar palette with Auto, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",
+                "Default App Theme mode dynamically styles Flight Radar (inline & fullscreen) and Live Map to match all 15 app themes and 7 display modes.",
+                "Switch anytime in the map bar between App Theme, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",
                 "Fixed fast downward scrolling crash and prefilled search tooltip text, plus calibrated regional flight fares.",
                 "Instant startup restoration of your last selected theme and display mode across Settings and App Update & Notes.",
                 "Compacted World Time header to display 5+ world clocks simultaneously."
