@@ -29,7 +29,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Email
@@ -92,10 +91,6 @@ import com.example.ui.theme.LocalTravelThemeTokens
 import com.example.ui.theme.ThemePickerPreviewSection
 import com.example.update.AppApkSharer
 import com.example.update.FlightLiveAlertNotifier
-import com.example.widget.CurrencyWidgetProvider
-import com.example.widget.FlightWidgetProvider
-import com.example.widget.WorldPulseWidgetHelper
-import com.example.widget.WorldTimeWidgetProvider
 import kotlinx.coroutines.launch
 
 /**
@@ -142,9 +137,8 @@ fun SettingsModeScreen(
     var expandFeatures by remember { mutableStateOf(false) }
     var expandChangelog by remember { mutableStateOf(false) }
     var expandDeveloper by remember { mutableStateOf(false) }
-    var expandWidgets by remember { mutableStateOf(false) }
     val allSettingsExpanded = expandThemes && expandUpdates && expandFeatures &&
-        expandChangelog && expandDeveloper && expandWidgets
+        expandChangelog && expandDeveloper
 
     fun toggleSettingsSection(key: String) {
         val nextThemes = if (key == "themes") !expandThemes else false
@@ -152,13 +146,11 @@ fun SettingsModeScreen(
         val nextFeatures = if (key == "features") !expandFeatures else false
         val nextChangelog = if (key == "changelog") !expandChangelog else false
         val nextDeveloper = if (key == "developer") !expandDeveloper else false
-        val nextWidgets = if (key == "widgets") !expandWidgets else false
         expandThemes = nextThemes
         expandUpdates = nextUpdates
         expandFeatures = nextFeatures
         expandChangelog = nextChangelog
         expandDeveloper = nextDeveloper
-        expandWidgets = nextWidgets
     }
 
     Column(
@@ -278,7 +270,6 @@ fun SettingsModeScreen(
                             expandFeatures = target
                             expandChangelog = target
                             expandDeveloper = target
-                            expandWidgets = target
                         }
                         .testTag("settings_toggle_all_button")
                 ) {
@@ -440,7 +431,7 @@ fun SettingsModeScreen(
                                 text = if (autoUpdateEnabled) {
                                     "Auto-checks every 15 min & pre-downloads new APKs (Android asks 1-tap to install)."
                                 } else {
-                                    "Paused — tap Check for New Update anytime."
+                                    "Paused — tap Check for Updates & Notes anytime."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -466,6 +457,7 @@ fun SettingsModeScreen(
                 Button(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOpenUpdateInfo()
                         onCheckUpdates()
                     },
                     enabled = !isCheckingUpdates,
@@ -482,30 +474,16 @@ fun SettingsModeScreen(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Checking for new update…")
+                        Text("Checking for updates…")
                     } else {
-                        Text("Check for New Update")
+                        Icon(
+                            imageVector = Icons.Outlined.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Check for Updates & Notes")
                     }
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenUpdateInfo()
-                    },
-                    shape = RoundedCornerShape(percent = 50),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("settings_view_update_info_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Flight,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("View App Update Screen & Notes")
                 }
 
                 OutlinedButton(
@@ -621,8 +599,8 @@ fun SettingsModeScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Palette,
-                    title = "15 Themes & 7 Modes",
-                    description = "Curated visual styles with Light, Dark, OLED, Pitch Black, Half & Warm Light."
+                    title = "Themes & Display Modes",
+                    description = "Curated visual styles with Follow System, Light, Dark, OLED, Pitch Black, Half & Warm Light."
                 )
             }
             }
@@ -665,16 +643,23 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Dark Radar, Crash Fix, Pricing & Compact Time",
+                    highlights = listOf(
+                        "Realistic dark Live Flight Radar with crisp white, heading-oriented aircraft icons and 1-second live position updates.",
+                        "Fixed fast downward scrolling crash by deduplicating airport and flight list keys, and cleared tooltip text from 'Where to?'.",
+                        "Calibrated regional and distance-based flight fare tiers across the Search panel and Results window.",
+                        "Compacted the World Time banner and zone rows so 5+ world clocks appear together on one screen.",
+                        "Restores your last selected theme and display mode immediately on launch, themes the Update Screen & Notes page, merges Check for Updates & Notes into one button, and removes the duplicate Widgets card."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.11.0",
                     date = "Search, Themes, Widgets & Fare Labels",
                     highlights = listOf(
-                        "Flight search selections are retained when opening Currency or Translation.",
-                        "Selected themes now apply and persist across app restarts.",
-                        "The flight widget shows a scrollable history of recent flights. Widget pin confirmation messages have been removed.",
-                        "Fare class labels wrap beside their icons, and update highlights appear on separate lines.",
-                        "Inbuilt Flight Search window showing price outlook ('Prices are unlikely to drop below...'), Low/Typical/High status, Nonstop & 1-Stop Transit itineraries, emissions comparison, and Country/State airport grouping across 110+ global hubs.",
-                        "Reordered Flights menu cleanly with zero duplicates: Flight Search -> Live Flight Details -> Arrivals & Departures -> International Departures -> Quick Bookings.",
-                        "Lag-free offline vector flight radar map without text blocking the route path, plus Full-Screen Zoom Mode with pill Back button & compact outside-map layer controls on Live Map.",
-                        "Landscape mode fit-to-screen across all tabs, enlarged takeoff splash, Liquid Glass bottom notifications, and non-overlapping icon Back button in Settings."
+                        "Redesigned theme picker with compact typography & color previews, Random Theme button, and expanded display modes.",
+                        "Streamlined Settings, concise Features Guide, top-bar icon-only Widgets shortcut, and dot-matrix route radar.",
+                        "Expanded global destinations including Antarctica, Greenland, Changzhou, and Wuxi with nearest-airport suggestions."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -881,102 +866,6 @@ fun SettingsModeScreen(
                         )
                     }
                 }
-            }
-            }
-        }
-
-        // 6. Home Screen Widgets
-        item(key = "settings_home_widgets") {
-            CollapsibleSectionCard(
-                title = "Home Screen Widgets",
-                subtitle = "Pin Flight, Currency, or World Time directly",
-                icon = Icons.Outlined.Widgets,
-                expanded = expandWidgets,
-                onToggleExpand = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    toggleSettingsSection("widgets")
-                },
-                isLight = isLight,
-                flowPhase = flowPhase,
-                testTag = "settings_home_widgets_card"
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Widgets,
-                        contentDescription = "Home screen widgets",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column {
-                        Text(
-                            text = "Home Screen Widgets",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Pin Flight, Currency, or World Time directly",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            WorldPulseWidgetHelper.requestPinWidget(context, FlightWidgetProvider::class.java)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("pin_widget_flight_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                    ) {
-                        Icon(Icons.Outlined.Flight, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Flight", fontSize = 12.sp, maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            WorldPulseWidgetHelper.requestPinWidget(context, CurrencyWidgetProvider::class.java)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("pin_widget_currency_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                    ) {
-                        Icon(Icons.Outlined.CurrencyExchange, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Currency", fontSize = 12.sp, maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            WorldPulseWidgetHelper.requestPinWidget(context, WorldTimeWidgetProvider::class.java)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("pin_widget_time_button"),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
-                    ) {
-                        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Time", fontSize = 12.sp, maxLines = 1)
-                    }
-                }
-
             }
             }
         }

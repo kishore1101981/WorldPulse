@@ -218,8 +218,12 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     init {
         val autoEnabled = AppUpdateNotifier.isAutoUpdateEnabled(getApplication())
         val lastCheckMs = AppUpdateNotifier.getLastCheckMillis(getApplication())
+        val initialTheme = AppThemeOption.fromId(repository.getSavedThemeIdSync())
+        val initialMode = AppearanceMode.fromId(repository.getSavedAppearanceModeSync())
         _uiState.update {
             it.copy(
+                selectedTheme = initialTheme,
+                appearanceMode = initialMode,
                 autoUpdateEnabled = autoEnabled,
                 lastUpdateCheckMillis = lastCheckMs
             )
@@ -667,12 +671,14 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "15 redesigned themes, 7 display modes, dot-matrix live flight radar, worldwide airport directory with nearest-airport fallback, and simplified Settings.",
+            notes = "Realistic dark live flight radar map, instant theme & display mode restoration, themed update screen, faster scrolling stability, and compact World Time view.",
             changelogItems = listOf(
-                "15 curated themes with small typography & color previews, Random Theme button, and 7 display modes.",
-                "Dot-matrix world flight radar with heading-oriented aircraft markers and Antarctica & Greenland coverage.",
-                "Expanded global destination directory including Weiler, Syke, Changzhou, Wuxi, plus nearest-airport suggestions.",
-                "Compact icon-only Home Screen Widgets button in the header and streamlined Settings."
+                "Realistic dark-mode live flight radar map with heading-oriented, size-scaled aircraft icons.",
+                "Fixed fast downward scrolling crash caused by duplicate airport list keys.",
+                "App now opens immediately in your last selected theme and display mode, applied consistently to the Update Screen & Notes.",
+                "Merged update controls into a single Check for Updates & Notes button and removed the duplicate Widgets section in Settings.",
+                "Compacted the World Time header so at least five world clocks fit on one screen.",
+                "Recalibrated flight fare guide estimates with one-tap live fare verification."
             ),
             isDirectApk = false
         )

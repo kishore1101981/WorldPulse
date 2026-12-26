@@ -305,313 +305,283 @@ fun WorldTimeScreen(
 
     @Composable
     fun LocalTimeBannerContent() {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Main Local Time Card styled in Obsidian Globe / Aurora Frost liquid glass
-                val glassShape = RoundedCornerShape(26.dp)
-                Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(glassShape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = if (isLight) {
-                            listOf(
-                                Color.White.copy(alpha = 0.84f),
-                                Color(0xFFEEF2FA).copy(alpha = 0.72f)
-                            )
-                        } else {
-                            listOf(
-                                Color(0xFF1A2232).copy(alpha = 0.88f),
-                                Color(0xFF0E131D).copy(alpha = 0.94f)
-                            )
-                        }
-                    )
-                )
-                .border(
-                    width = 0.85.dp,
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (isLight) 0.92f else 0.30f),
-                            Color.White.copy(alpha = if (isLight) 0.28f else 0.08f)
-                        )
-                    ),
-                    shape = glassShape
-                )
-                .testTag("local_time_banner")
-        ) {
-            Column(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            val glassShape = RoundedCornerShape(20.dp)
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (activeZoneInfo.isFromGps) Icons.Outlined.MyLocation else Icons.Outlined.Public,
-                                    contentDescription = "Local Time Zone",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                    .clip(glassShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (isLight) {
+                                listOf(
+                                    Color.White.copy(alpha = 0.84f),
+                                    Color(0xFFEEF2FA).copy(alpha = 0.72f)
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFF1A2232).copy(alpha = 0.88f),
+                                    Color(0xFF0E131D).copy(alpha = 0.94f)
                                 )
                             }
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = if (activeZoneInfo.isFromGps) "GPS DETECTED TIME ZONE" else "DEVICE CLOCK TIME ZONE",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.9.sp
-                                ),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "${activeZoneInfo.label} · ${localZoneId.id}",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    // 12H/24H Toggle with accessible 48.dp touch target
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = ripple(bounded = true, color = MaterialTheme.colorScheme.primary)
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                is24HourFormat = !is24HourFormat
-                            }
-                    ) {
-                        Text(
-                            text = if (is24HourFormat) "24H" else "12H",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Clock readout + yellow timezone badge matching Image 1
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
+                    )
+                    .border(
+                        width = 0.85.dp,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (isLight) 0.92f else 0.30f),
+                                Color.White.copy(alpha = if (isLight) 0.28f else 0.08f)
+                            )
+                        ),
+                        shape = glassShape
+                    )
+                    .testTag("local_time_banner")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = localZoned.format(timeFormatter),
-                            style = MaterialTheme.typography.headlineMedium.tabular().copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.4.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = localZoned.format(dateFormatter),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(Color(0xFFFACC15))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${activeZoneInfo.shortBadge} · UTC${localZoned.offset}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 10.sp
-                            ),
-                            color = Color(0xFF12161E)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Source Switcher / Detect GPS row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (!hasLocationPermission) {
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    permissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.ACCESS_FINE_LOCATION,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION
-                                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (activeZoneInfo.isFromGps) Icons.Outlined.MyLocation else Icons.Outlined.Public,
+                                        contentDescription = "Local Time Zone",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
-                                .testTag("detect_timezone_gps_button")
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.GpsFixed,
-                                    contentDescription = "Detect GPS timezone",
-                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Auto-detect via GPS",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onPrimary
+                                    text = if (activeZoneInfo.isFromGps) "GPS TIME ZONE" else "DEVICE CLOCK",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp
+                                    ),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "${activeZoneInfo.label} · ${localZoneId.id}",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
-                    } else if (gpsZoneInfo != null) {
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (preferGpsZone) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    preferGpsZone = true
-                                }
-                        ) {
-                            Text(
-                                text = "GPS: ${gpsZoneInfo?.label}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (preferGpsZone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = if (!preferGpsZone) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(percent = 50))
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    preferGpsZone = false
-                                }
-                        ) {
-                            Text(
-                                text = "Device: ${systemZoneInfo.shortBadge}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (!preferGpsZone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = "Waiting for GPS fix · Showing device clock (${systemZoneInfo.label})",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Time Converter Scrubber Controls
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isLight) Color.White.copy(alpha = 0.58f) else Color(0xFF0A0D14).copy(alpha = 0.55f),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = if (isLiveClock) "Live Clock Active" else "Scrubbed: ${if (hourOffsetSlider >= 0) "+" else ""}${hourOffsetSlider.toInt()}h",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (isLiveClock) MaterialTheme.colorScheme.primary else Color(0xFFFACC15)
-                            )
-                            if (!isLiveClock) {
-                                Button(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        isLiveClock = true
-                                        hourOffsetSlider = 0f
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    modifier = Modifier.minimumInteractiveComponentSize()
+                            if (!hasLocationPermission) {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            permissionLauncher.launch(
+                                                arrayOf(
+                                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                                )
+                                            )
+                                        }
+                                        .testTag("detect_timezone_gps_button")
                                 ) {
-                                    Text("Reset", style = MaterialTheme.typography.labelSmall)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.GpsFixed,
+                                            contentDescription = "Detect GPS timezone",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "GPS",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onPrimary
+                                        )
+                                    }
+                                }
+                            } else if (gpsZoneInfo != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = if (preferGpsZone) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            preferGpsZone = !preferGpsZone
+                                        }
+                                ) {
+                                    Text(
+                                        text = if (preferGpsZone) "GPS" else "Device",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (preferGpsZone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
                                 }
                             }
+
+                            // 12H/24H Toggle with accessible 48.dp touch target
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = ripple(bounded = true, color = MaterialTheme.colorScheme.primary)
+                                    ) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        is24HourFormat = !is24HourFormat
+                                    }
+                            ) {
+                                Text(
+                                    text = if (is24HourFormat) "24H" else "12H",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    // Clock readout + yellow timezone badge in one compact line
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = localZoned.format(timeFormatter),
+                                style = MaterialTheme.typography.titleLarge.tabular().copy(
+                                    fontSize = 23.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.3.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = localZoned.format(dateFormatter),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
-                        Slider(
-                            value = hourOffsetSlider,
-                            onValueChange = {
-                                isLiveClock = false
-                                hourOffsetSlider = it
-                            },
-                            valueRange = -12f..12f,
-                            steps = 23,
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("time_offset_slider")
-                        )
-
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(Color(0xFFFACC15))
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
                         ) {
-                            Text("-12 hrs", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Now", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("+12 hrs", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = "${activeZoneInfo.shortBadge} · UTC${localZoned.offset}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.sp
+                                ),
+                                color = Color(0xFF12161E)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Compact Time Converter Scrubber Controls
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isLight) Color.White.copy(alpha = 0.58f) else Color(0xFF0A0D14).copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isLiveClock) "Live Clock (-12h .. +12h)" else "Scrubbed: ${if (hourOffsetSlider >= 0) "+" else ""}${hourOffsetSlider.toInt()}h",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp),
+                                    color = if (isLiveClock) MaterialTheme.colorScheme.primary else Color(0xFFFACC15)
+                                )
+                                if (!isLiveClock) {
+                                    Button(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            isLiveClock = true
+                                            hourOffsetSlider = 0f
+                                        },
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                        modifier = Modifier.minimumInteractiveComponentSize()
+                                    ) {
+                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                } else {
+                                    Text(
+                                        text = "Now",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
+                            Slider(
+                                value = hourOffsetSlider,
+                                onValueChange = {
+                                    isLiveClock = false
+                                    hourOffsetSlider = it
+                                },
+                                valueRange = -12f..12f,
+                                steps = 23,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(32.dp)
+                                    .testTag("time_offset_slider")
+                            )
                         }
                     }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 
@@ -681,24 +651,24 @@ fun WorldTimeScreen(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 54.dp)
+                .heightIn(min = 48.dp)
                 .onFocusChanged { isSearchFocused = it.isFocused }
                 .testTag("time_search_input")
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(5.dp))
 
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp),
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = if (searchQuery.isBlank()) "World Zones (${filteredZones.size})"
                 else "Matching Countries & Zones (${filteredZones.size})",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -708,7 +678,7 @@ fun WorldTimeScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
         PullToRefreshBox(
             isRefreshing = isPullRefreshing,
@@ -740,10 +710,13 @@ fun WorldTimeScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(bottom = bottomContentPadding)
             ) {
-                items(filteredZones) { zone ->
+                items(
+                    items = filteredZones,
+                    key = { zone -> "${zone.zoneIdString}_${zone.country}" }
+                ) { zone ->
                     val cardKey = "${zone.zoneIdString}_${zone.country}"
                     CountryZoneCard(
                         zone = zone,
@@ -911,22 +884,30 @@ fun CountryZoneCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 10.dp)
+                    .padding(end = 8.dp)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text(
                         text = zone.flag,
-                        fontSize = 18.sp
+                        fontSize = 16.sp
+                    )
+                    Text(
+                        text = zone.country,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -934,54 +915,33 @@ fun CountryZoneCard(
                     ) {
                         Text(
                             text = zone.abbreviation,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
-                Text(
-                    text = zone.country,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Text(
-                    text = "${zone.primaryCity} · $diffText",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isBusinessHour) Color(0xFF34C759) else Color(0xFF8E8E93),
-                            modifier = Modifier.size(6.dp)
-                        ) {}
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = if (isBusinessHour) "Business Hours" else "Closed",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 9.5.sp,
-                                color = if (isBusinessHour) Color(0xFF34C759) else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "· $dayDiffText",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isBusinessHour) Color(0xFF34C759) else Color(0xFF8E8E93),
+                        modifier = Modifier.size(5.dp)
+                    ) {}
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${zone.primaryCity} · $diffText · $dayDiffText",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+            }
 
             Column(horizontalAlignment = Alignment.End) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -989,19 +949,19 @@ fun CountryZoneCard(
                         imageVector = if (isDaytime) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
                         contentDescription = if (isDaytime) "Daytime" else "Nighttime",
                         tint = if (isDaytime) tokens.timeAccent else MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(14.dp)
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = targetZoned.format(timeFormatter),
-                        style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
 
                 Text(
                     text = targetZoned.format(dateFormatter),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

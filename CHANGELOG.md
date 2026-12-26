@@ -2,6 +2,13 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.12.0 (2026-12-26)
+- **Realistic Dark Flight Radar**: Defaulted Live Map to a dark radar basemap with crisp white, heading-oriented aircraft silhouettes and smooth 1-second position interpolation.
+- **Scroll Crash Fix & Clean Destination Search**: Removed duplicate airport records and deduplicated flight/zone keys to prevent crashes on fast downward scrolling, and removed prefilled placeholder/tooltip text from the "Where to?" search field.
+- **Calibrated Flight Pricing**: Aligned estimated fares and the in-app flight results sheet across domestic, short-haul, and long-haul tiers.
+- **Compact World Time Screen**: Streamlined the local time header and world zone cards so five or more clocks are immediately visible on a single screen.
+- **Instant Theme Restoration & Streamlined Settings**: Persisted your active theme and display mode (e.g., Monochrome + Pitch Black) synchronously on launch, applied active theming to App Update Screen & Notes, merged update controls into Check for Updates & Notes, removed duplicate Widgets from Settings, and cleaned up theme-count copy in the Features Guide.
+
 ## v3.11.0 (2026-12-26)
 - **15 Redesigned Themes & 7 Display Modes**: Replaced the previous theme list with Material You, OLED Dark Mode, Minimalist Flat, Glassmorphism, Neumorphism, Editorial / Magazine, Neo-Brutalism, Warm Earthy, Cyberpunk / Neon, Pastel / Cozy, High-Contrast, Corporate / Fintech, Retro / Y2K, Monochrome, and Illustrated Storytelling. Added Follow Phone Settings, Light, Dark, OLED Dark, Pitch Black, Half Light, and Warm Light display modes, compact right-side typography/color previews, and kept the Random Theme button.
 - **Streamlined Settings & Working Update Check**: Removed Currency & Exchange Rates and API Usage & Rate Limits sections, made the Features Guide concise, and added live spinner + status feedback to the Check for update button inside View App Update Screen & Notes.

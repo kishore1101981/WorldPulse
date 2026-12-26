@@ -57,11 +57,11 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "15 redesigned themes with compact typography & color previews, Random Theme button, and 7 display modes.",
-        "Streamlined Settings (removed Currency & API Usage sections), concise Features Guide, and live feedback on Check for update.",
-        "Compact icon-only Home Screen Widgets button added to the top header.",
-        "Expanded global destinations including Antarctica, Greenland, Changzhou, Wuxi, plus nearest-airport suggestions for cities like Weiler and Syke.",
-        "Dot-matrix world radar with heading-oriented aircraft icons, fixed cabin class pills, and honest live-data availability."
+        "Realistic dark flight radar with crisp white, heading-oriented aircraft silhouettes and live 1-second motion.",
+        "Fixed fast downward scrolling crashes and removed prefilled tooltip hints from the 'Where to?' search box.",
+        "Calibrated flight pricing across domestic and international routes to match live fare tiers.",
+        "Compact World Time screen showing 5+ world clocks at once.",
+        "Instant startup restoration of your last selected theme and display mode, themed Update Screen & Notes, and merged Check for Updates & Notes."
     )
 
     /**

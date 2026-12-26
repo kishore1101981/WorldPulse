@@ -68,12 +68,22 @@ class CurrencyPreferences(private val context: Context) {
     }
 
     val appThemeFlow: Flow<String> = context.quickPocketDataStore.data.map { prefs ->
-        prefs[Keys.APP_THEME] ?: "minimalist_mono"
+        prefs[Keys.APP_THEME] ?: getSavedThemeIdSync()
     }
 
     val appearanceModeFlow: Flow<String> = context.quickPocketDataStore.data.map { prefs ->
-        prefs[Keys.APPEARANCE_MODE] ?: "system"
+        prefs[Keys.APPEARANCE_MODE] ?: getSavedAppearanceModeSync()
     }
+
+    private val syncPrefs by lazy {
+        context.getSharedPreferences(SYNC_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun getSavedThemeIdSync(): String =
+        syncPrefs.getString(SYNC_KEY_THEME, "material_you") ?: "material_you"
+
+    fun getSavedAppearanceModeSync(): String =
+        syncPrefs.getString(SYNC_KEY_APPEARANCE, "system") ?: "system"
 
     val secretUnlockedFlow: Flow<Boolean> = context.quickPocketDataStore.data.map { prefs ->
         prefs[Keys.SECRET_UNLOCKED] ?: false
@@ -121,10 +131,12 @@ class CurrencyPreferences(private val context: Context) {
     }
 
     suspend fun setAppTheme(themeId: String) {
+        syncPrefs.edit().putString(SYNC_KEY_THEME, themeId).apply()
         context.quickPocketDataStore.edit { it[Keys.APP_THEME] = themeId }
     }
 
     suspend fun setAppearanceMode(modeId: String) {
+        syncPrefs.edit().putString(SYNC_KEY_APPEARANCE, modeId).apply()
         context.quickPocketDataStore.edit { it[Keys.APPEARANCE_MODE] = modeId }
     }
 
@@ -159,6 +171,9 @@ class CurrencyPreferences(private val context: Context) {
     }
 
     companion object {
+        private const val SYNC_PREFS_NAME = "worldpulse_theme_sync"
+        private const val SYNC_KEY_THEME = "last_theme_id"
+        private const val SYNC_KEY_APPEARANCE = "last_appearance_mode_id"
         val DEFAULT_MEMBERS = listOf("You", "Aarav", "Priya")
     }
 }

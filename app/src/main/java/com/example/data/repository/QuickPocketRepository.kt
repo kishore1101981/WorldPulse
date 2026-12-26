@@ -368,6 +368,8 @@ class QuickPocketRepository(
     suspend fun setForeignCurrency(code: String) = preferences.setForeignCurrency(code)
     suspend fun setLanguages(source: String, target: String) = preferences.setLanguages(source, target)
     suspend fun setGroupMembers(members: List<String>) = preferences.setGroupMembers(members)
+    fun getSavedThemeIdSync(): String = preferences.getSavedThemeIdSync()
+    fun getSavedAppearanceModeSync(): String = preferences.getSavedAppearanceModeSync()
     suspend fun setAppTheme(themeId: String) = preferences.setAppTheme(themeId)
     suspend fun setAppearanceMode(modeId: String) = preferences.setAppearanceMode(modeId)
     suspend fun unlockSecretTheme() = preferences.unlockSecretTheme()

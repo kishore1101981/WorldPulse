@@ -485,7 +485,7 @@ fun GoogleFlightsSearchPanel(
                     StackedAirportCard(
                         caption = "TO",
                         value = destinationAirport?.let { "${it.city}, ${it.country} [${it.iata}]" } ?: "Where to?",
-                        subLabel = destinationAirport?.name ?: "Tap to choose destination & compare fares",
+                        subLabel = destinationAirport?.name ?: "",
                         leadingIcon = Icons.Outlined.FlightLand,
                         isHighlighted = destinationAirport == null,
                         outlineColor = outline,
@@ -772,8 +772,9 @@ fun GoogleFlightsSearchPanel(
                 val currencyMeta = remember(sourceAirport.country) {
                     currencyForCountry(sourceAirport.country)
                 }
-                val selectedFareUsd = remember(effectiveDistance, isDomestic, cabinClass, tripType) {
-                    estimateFareUsd(
+                val selectedFareUsd = remember(sourceAirport.country, effectiveDistance, isDomestic, cabinClass, tripType) {
+                    estimateFlightFareUsd(
+                        originCountry = sourceAirport.country,
                         distanceKm = effectiveDistance,
                         isDomestic = isDomestic,
                         cabin = cabinClass,
@@ -862,7 +863,7 @@ fun GoogleFlightsSearchPanel(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
-                                    text = "GUIDE ESTIMATE · ${cabinClass.label.uppercase(Locale.ROOT)} · ~$routeDistanceKm KM",
+                                    text = "ESTIMATE · VERIFY LIVE FARE · ${cabinClass.label.uppercase(Locale.ROOT)} · ~$routeDistanceKm KM",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -870,9 +871,10 @@ fun GoogleFlightsSearchPanel(
                         }
 
                         // Economy, Premium Eco, Business, First Class Cost Cards
-                        val fareCards = remember(routeDistanceKm, isDomestic, tripType, passengerCount, currencyMeta) {
+                        val fareCards = remember(sourceAirport.country, routeDistanceKm, isDomestic, tripType, passengerCount, currencyMeta) {
                             FlightCabinClass.entries.map { cabin ->
-                                val perPaxUsd = estimateFareUsd(
+                                val perPaxUsd = estimateFlightFareUsd(
+                                    originCountry = sourceAirport.country,
                                     distanceKm = routeDistanceKm,
                                     isDomestic = isDomestic,
                                     cabin = cabin,
@@ -1412,13 +1414,15 @@ private fun StackedAirportCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = subLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (subLabel.isNotBlank()) {
+                    Text(
+                        text = subLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -1709,7 +1713,7 @@ private fun AirportPickerDialog(
                 ap.name.lowercase(Locale.ROOT).contains(q) ||
                 ap.iata.lowercase(Locale.ROOT).contains(q)
             matchesChip && matchesQuery
-        }.sortedWith(
+        }.distinctBy { it.iata }.sortedWith(
             compareBy<AirportMeta>(
                 { it.country.lowercase(Locale.ROOT) },
                 { it.state.lowercase(Locale.ROOT) },
@@ -2081,24 +2085,29 @@ private fun openGoogleFlightsDeals(context: Context, origin: AirportMeta) {
 
 private fun currencyForCountry(country: String): FlightCurrencyInfo = flightCurrencyForCountry(country)
 
-private fun estimateFareUsd(
+internal fun estimateFlightFareUsd(
+    originCountry: String,
     distanceKm: Int,
     isDomestic: Boolean,
     cabin: FlightCabinClass,
     tripType: FlightTripType
 ): Double {
-    val oneWayEconomy = if (isDomestic) {
-        (36.0 + distanceKm * 0.082).coerceIn(45.0, 420.0)
-    } else {
-        (78.0 + distanceKm * 0.068).coerceIn(110.0, 1450.0)
+    val c = originCountry.lowercase(Locale.ROOT)
+    val isLowCostRegion = c in setOf("india", "indonesia", "philippines", "thailand", "vietnam", "malaysia", "egypt", "mexico")
+    val oneWayEconomy = when {
+        isDomestic && isLowCostRegion -> (22.0 + distanceKm * 0.028).coerceIn(28.0, 170.0)
+        isDomestic -> (39.0 + distanceKm * 0.044).coerceIn(48.0, 290.0)
+        distanceKm <= 2500 -> (58.0 + distanceKm * 0.048).coerceIn(75.0, 260.0)
+        distanceKm <= 6500 -> (135.0 + distanceKm * 0.046).coerceIn(195.0, 620.0)
+        else -> (245.0 + distanceKm * 0.042).coerceIn(410.0, 1180.0)
     }
     val cabinMult = when (cabin) {
         FlightCabinClass.ECONOMY -> 1.0
-        FlightCabinClass.PREMIUM_ECONOMY -> 1.65
-        FlightCabinClass.BUSINESS -> 3.2
-        FlightCabinClass.FIRST -> 5.4
+        FlightCabinClass.PREMIUM_ECONOMY -> 1.48
+        FlightCabinClass.BUSINESS -> 2.85
+        FlightCabinClass.FIRST -> 4.60
     }
-    val tripMult = if (tripType == FlightTripType.ROUND_TRIP) 1.85 else 1.0
+    val tripMult = if (tripType == FlightTripType.ROUND_TRIP) 1.82 else 1.0
     return oneWayEconomy * cabinMult * tripMult
 }
 

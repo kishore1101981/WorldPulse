@@ -1038,19 +1038,14 @@ private fun buildRealisticItineraries(
     currencySymbol: String,
     ratePerUsd: Double
 ): List<InAppFlightItinerary> {
-    val oneWayEconomyUsd = if (isDomestic) {
-        (38.0 + distanceKm * 0.082).coerceIn(48.0, 390.0)
-    } else {
-        (92.0 + distanceKm * 0.068).coerceIn(135.0, 1480.0)
-    }
-    val cabinMult = when (cabin) {
-        FlightCabinClass.ECONOMY -> 1.0
-        FlightCabinClass.PREMIUM_ECONOMY -> 1.65
-        FlightCabinClass.BUSINESS -> 3.15
-        FlightCabinClass.FIRST -> 5.30
-    }
-    val tripMult = if (tripType == FlightTripType.ROUND_TRIP) 1.85 else 1.0
-    val baseLocal = (oneWayEconomyUsd * cabinMult * tripMult * passengers * ratePerUsd).roundToInt().coerceAtLeast(1)
+    val oneWayOrRoundUsd = estimateFlightFareUsd(
+        originCountry = origin.country,
+        distanceKm = distanceKm,
+        isDomestic = isDomestic,
+        cabin = cabin,
+        tripType = tripType
+    )
+    val baseLocal = (oneWayOrRoundUsd * passengers * ratePerUsd).roundToInt().coerceAtLeast(1)
 
     val directFlightMinutes = ((distanceKm / 810.0) * 60.0 + 32).roundToInt().coerceAtLeast(55)
     val carriers = selectRegionalCarriers(origin, dest, isDomestic)

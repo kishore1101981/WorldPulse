@@ -106,13 +106,23 @@ fun AppUpdateScreen(
     }
 
     val visuals = remember(themeOption) { resolveThemeUpdateVisuals(themeOption) }
-    val nothingRed = Color(0xFFD71921)
-    val primaryText = Color.White
-    val secondaryText = Color(0xFFD4D4D8)
-    val cardColor = Color(0xFF141418).copy(alpha = 0.94f)
-    val borderColor = Color(0xFF3F3F46)
-    val accentWave = if (visuals.waveColor.luminance() < 0.25f) Color.White else visuals.waveColor
-    val primaryBtnText = if (accentWave.luminance() > 0.55f) Color(0xFF09090B) else Color.White
+    val scheme = MaterialTheme.colorScheme
+    val isLightBg = scheme.background.luminance() > 0.5f
+    val bgColor = scheme.background
+    val bgElevated = scheme.surfaceVariant
+    val primaryText = scheme.onBackground
+    val secondaryText = scheme.onSurfaceVariant
+    val cardColor = scheme.surface.copy(alpha = if (isLightBg) 0.94f else 0.92f)
+    val borderColor = scheme.outlineVariant
+    val accentWave = scheme.primary
+    val primaryBtnText = scheme.onPrimary
+    val dotColor = scheme.onBackground.copy(alpha = if (isLightBg) 0.06f else 0.08f)
+    val themedVisuals = remember(visuals, accentWave, isLightBg) {
+        visuals.copy(
+            waveColor = accentWave,
+            trackColor = accentWave.copy(alpha = if (isLightBg) 0.18f else 0.24f)
+        )
+    }
 
     val friendlyMessages = remember {
         listOf(
@@ -215,18 +225,18 @@ fun AppUpdateScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("app_update_screen"),
-        color = Color(0xFF070709),
-        contentColor = Color.White
+        color = bgColor,
+        contentColor = primaryText
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Nothing OS-inspired matte black dot-matrix grid backdrop
+            // Theme-matched dot-matrix background respecting active theme & display mode
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFF141418),
-                            Color(0xFF070709),
-                            Color(0xFF000000)
+                            bgElevated.copy(alpha = if (isLightBg) 0.55f else 0.42f),
+                            bgColor,
+                            bgColor
                         ),
                         center = Offset(size.width * 0.5f, size.height * 0.40f),
                         radius = size.maxDimension * 0.72f
@@ -234,7 +244,6 @@ fun AppUpdateScreen(
                 )
                 val stepPx = 18.dp.toPx()
                 val dotRadius = 1.2.dp.toPx()
-                val dotColor = Color.White.copy(alpha = 0.08f)
                 var y = stepPx * 0.5f
                 while (y < size.height) {
                     var x = stepPx * 0.5f
@@ -247,7 +256,7 @@ fun AppUpdateScreen(
             }
 
             // Theme-matched subtle ambient particles backdrop
-            ThemeAmbientParticleBackdrop(visuals = visuals)
+            ThemeAmbientParticleBackdrop(visuals = themedVisuals)
 
             Column(
                 modifier = Modifier
@@ -276,7 +285,7 @@ fun AppUpdateScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .clip(RoundedCornerShape(percent = 50))
-                            .background(Color(0xFF18181B))
+                            .background(cardColor)
                             .border(1.dp, borderColor, RoundedCornerShape(percent = 50))
                             .padding(horizontal = 12.dp, vertical = 5.dp)
                     ) {
@@ -284,7 +293,7 @@ fun AppUpdateScreen(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(nothingRed)
+                                .background(accentWave)
                         )
                         Text(
                             text = topSubHeader.uppercase(),
@@ -328,7 +337,7 @@ fun AppUpdateScreen(
                     WavyCircularUpdateRing(
                         progress = ringProgress,
                         isIndeterminate = isIndeterminate,
-                        visuals = visuals,
+                        visuals = themedVisuals,
                         centerPrimaryText = ringPrimaryText,
                         centerSubText = ringSubText,
                         primaryTextColor = primaryText,
@@ -367,14 +376,14 @@ fun AppUpdateScreen(
                                 text = "Current: v${BuildConfig.VERSION_NAME}",
                                 containerColor = cardColor,
                                 borderColor = borderColor,
-                                contentColor = Color.White
+                                contentColor = primaryText
                             )
                             if (stage !is AppUpdateStage.ReleasePreview) {
                                 UpdateMetaChip(
                                     text = "New: ${release.tagName}",
-                                    containerColor = accentWave.copy(alpha = 0.20f),
+                                    containerColor = accentWave.copy(alpha = if (isLightBg) 0.14f else 0.22f),
                                     borderColor = accentWave.copy(alpha = 0.70f),
-                                    contentColor = Color.White
+                                    contentColor = primaryText
                                 )
                             }
                             if (release.publishedDate.isNotBlank()) {
@@ -419,7 +428,7 @@ fun AppUpdateScreen(
                                     Text(
                                         text = "•",
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = visuals.waveColor,
+                                        color = accentWave,
                                         modifier = Modifier.padding(end = 8.dp)
                                     )
                                     Text(
@@ -496,8 +505,8 @@ fun AppUpdateScreen(
                             onClick = onDismiss,
                             shape = RoundedCornerShape(percent = 50),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color(0xFF141418),
-                                contentColor = Color.White
+                                containerColor = cardColor,
+                                contentColor = primaryText
                             ),
                             border = BorderStroke(1.dp, borderColor),
                             modifier = Modifier
@@ -508,7 +517,7 @@ fun AppUpdateScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Close,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = primaryText,
                                 modifier = Modifier.size(17.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -519,7 +528,7 @@ fun AppUpdateScreen(
                                     else -> "Cancel"
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White,
+                                color = primaryText,
                                 maxLines = 1
                             )
                         }
@@ -528,8 +537,8 @@ fun AppUpdateScreen(
                             onClick = onDownloadInBrowser,
                             shape = RoundedCornerShape(percent = 50),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = Color(0xFF141418),
-                                contentColor = Color.White
+                                containerColor = cardColor,
+                                contentColor = primaryText
                             ),
                             border = BorderStroke(1.dp, borderColor),
                             modifier = Modifier
@@ -540,14 +549,14 @@ fun AppUpdateScreen(
                             Icon(
                                 imageVector = Icons.Rounded.OpenInBrowser,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = primaryText,
                                 modifier = Modifier.size(17.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (stage is AppUpdateStage.ReleasePreview) "Releases" else "Browser",
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White,
+                                color = primaryText,
                                 maxLines = 1
                             )
                         }

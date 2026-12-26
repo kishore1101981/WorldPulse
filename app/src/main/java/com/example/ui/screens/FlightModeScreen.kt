@@ -1369,7 +1369,8 @@ fun FlightModeScreen(
                 )
             }
         } else {
-            items(filteredFlights, key = { it.hex }) { flight ->
+            val uniqueFlights = filteredFlights.distinctBy { "${it.hex}_${it.callsign}" }
+            items(uniqueFlights, key = { "${it.hex}_${it.callsign}" }) { flight ->
                 LiveAircraftRadarCard(
                     airportCode = nearestAirport.iata,
                     flight = flight,

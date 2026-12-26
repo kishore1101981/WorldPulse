@@ -128,19 +128,21 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 enum class FlightMapLayer(val label: String) {
+    DARK_RADAR("Dark"),
     TERRAIN("Terrain"),
     SATELLITE("Satellite"),
     STREET("Street");
 
     fun next(): FlightMapLayer = when (this) {
+        DARK_RADAR -> TERRAIN
         TERRAIN -> SATELLITE
         SATELLITE -> STREET
-        STREET -> TERRAIN
+        STREET -> DARK_RADAR
     }
 }
 
 internal object SlippyTileCache {
-    private val cache = object : LruCache<String, ImageBitmap>(180) {}
+    private val cache = object : LruCache<String, ImageBitmap>(120) {}
 
     fun get(key: String): ImageBitmap? = cache.get(key)
 
@@ -149,6 +151,11 @@ internal object SlippyTileCache {
         cache.get(key)?.let { return it }
 
         val urls = when (layer) {
+            FlightMapLayer.DARK_RADAR -> listOf(
+                "https://basemaps.cartocdn.com/dark_all/$z/$x/$y.png",
+                "https://a.basemaps.cartocdn.com/dark_nolabels/$z/$x/$y.png",
+                "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x"
+            )
             FlightMapLayer.TERRAIN -> listOf(
                 "https://tile.opentopomap.org/$z/$x/$y.png",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x",
@@ -187,7 +194,10 @@ internal object SlippyTileCache {
                 setRequestProperty("User-Agent", "WorldPulse/3.5 (OpenStreetMap Radar)")
             }
             if (conn.responseCode in 200..299) {
-                conn.inputStream.use { BitmapFactory.decodeStream(it) }
+                val opts = BitmapFactory.Options().apply {
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                conn.inputStream.use { BitmapFactory.decodeStream(it, null, opts) }
             } else null
         } catch (_: Exception) {
             null
@@ -1077,6 +1087,7 @@ private fun GoogleMapsFlightView(
     val destIcon = remember(destLabel) { createAirportPillDescriptor(destLabel, Color(0xFF0B1220), Color(0xFFFACC15)) }
 
     val mapType = when (mapLayer) {
+        FlightMapLayer.DARK_RADAR -> MapType.NORMAL
         FlightMapLayer.TERRAIN -> MapType.TERRAIN
         FlightMapLayer.STREET -> MapType.NORMAL
         FlightMapLayer.SATELLITE -> MapType.HYBRID
@@ -1167,6 +1178,7 @@ private fun SlippyFlightTerrainMap(
             .clipToBounds()
             .background(
                 when (mapLayer) {
+                    FlightMapLayer.DARK_RADAR -> Color(0xFF0A0B0D)
                     FlightMapLayer.SATELLITE -> Color(0xFF0A192F)
                     else -> Color(0xFF132A4A)
                 }

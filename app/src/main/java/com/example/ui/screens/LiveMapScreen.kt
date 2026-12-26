@@ -160,7 +160,7 @@ fun LiveMapScreen(
     val session by LiveRadarSession.state.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-    var mapLayer by remember { mutableStateOf(FlightMapLayer.TERRAIN) }
+    var mapLayer by remember { mutableStateOf(FlightMapLayer.DARK_RADAR) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
@@ -175,7 +175,7 @@ fun LiveMapScreen(
     LaunchedEffect(Unit) {
         while (true) {
             nowMillis = System.currentTimeMillis()
-            delay(2_000L)
+            delay(1_000L)
         }
     }
 
@@ -971,7 +971,7 @@ fun LiveMapScreen(
                 // Compact Layer Switcher Strip OUTSIDE & ABOVE the map viewport
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CompactMapLayerBar(
@@ -980,7 +980,8 @@ fun LiveMapScreen(
                         onSelectLayer = { layer ->
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             mapLayer = layer
-                        }
+                        },
+                        modifier = Modifier.weight(1f)
                     )
                     Surface(
                         shape = RoundedCornerShape(percent = 50),
@@ -1049,10 +1050,11 @@ fun LiveMapScreen(
 private fun CompactMapLayerBar(
     selectedLayer: FlightMapLayer,
     isLight: Boolean,
-    onSelectLayer: (FlightMapLayer) -> Unit
+    onSelectLayer: (FlightMapLayer) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(
                 if (isLight) Color.White.copy(alpha = 0.88f)
@@ -1063,6 +1065,7 @@ private fun CompactMapLayerBar(
                 if (isLight) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
                 RoundedCornerShape(50)
             )
+            .horizontalScroll(rememberScrollState())
             .padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1118,6 +1121,7 @@ private fun LiveOpenMapRadarCanvas(
             .clipToBounds()
             .background(
                 when (mapLayer) {
+                    FlightMapLayer.DARK_RADAR -> Color(0xFF0A0B0D)
                     FlightMapLayer.SATELLITE -> Color(0xFF0A0A0D)
                     FlightMapLayer.TERRAIN -> Color(0xFF0E0E12)
                     FlightMapLayer.STREET -> Color(0xFF141418)
@@ -1292,10 +1296,14 @@ private fun LiveOpenMapRadarCanvas(
                 }
             }
 
-            drawRect(color = Color.Black.copy(alpha = 0.20f))
+            drawRect(
+                color = if (mapLayer == FlightMapLayer.DARK_RADAR) Color.Black.copy(alpha = 0.08f)
+                else Color.Black.copy(alpha = 0.20f)
+            )
 
-            // 2. Nearby live aircraft silhouettes across open airspace (smooth real-time motion)
-            flights.take(45).forEach { fl ->
+            // 2. Nearby live aircraft silhouettes across open airspace (crisp white, class-scaled, real-time heading & motion)
+            val jetPath = Path()
+            flights.take(120).forEach { fl ->
                 if (fl.callsign == featured?.callsign) return@forEach
                 val pos = fl.interpolatedLatLon(nowMillis, lastFetchedAtMillis)
                 val lat = pos?.first ?: fl.latitude ?: return@forEach
@@ -1303,25 +1311,36 @@ private fun LiveOpenMapRadarCanvas(
                 val pt = project(lat, lon)
                 if (pt.x < -30f || pt.x > size.width + 30f || pt.y < -30f || pt.y > size.height + 30f) return@forEach
                 val rot = fl.headingDeg?.toFloat() ?: 0f
+                val t = fl.aircraftType.uppercase(Locale.ROOT)
+                val sizeDp = when {
+                    t.contains("777") || t.contains("787") || t.contains("747") ||
+                        t.contains("350") || t.contains("380") || t.contains("330") || t.contains("340") -> 10.5f
+                    t.contains("ATR") || t.contains("Q400") || t.contains("DH8") ||
+                        t.contains("CRJ") || t.contains("E17") || t.contains("E19") || t.contains("C17") -> 6.8f
+                    else -> 8.6f
+                }
+                val s = sizeDp.dp.toPx()
+                jetPath.reset()
+                jetPath.moveTo(pt.x, pt.y - s * 1.12f)
+                jetPath.lineTo(pt.x + s * 0.20f, pt.y - s * 0.30f)
+                jetPath.lineTo(pt.x + s * 1.04f, pt.y + s * 0.22f)
+                jetPath.lineTo(pt.x + s * 1.04f, pt.y + s * 0.44f)
+                jetPath.lineTo(pt.x + s * 0.20f, pt.y + s * 0.22f)
+                jetPath.lineTo(pt.x + s * 0.14f, pt.y + s * 0.72f)
+                jetPath.lineTo(pt.x + s * 0.46f, pt.y + s * 0.96f)
+                jetPath.lineTo(pt.x + s * 0.46f, pt.y + s * 1.10f)
+                jetPath.lineTo(pt.x, pt.y + s * 0.94f)
+                jetPath.lineTo(pt.x - s * 0.46f, pt.y + s * 1.10f)
+                jetPath.lineTo(pt.x - s * 0.46f, pt.y + s * 0.96f)
+                jetPath.lineTo(pt.x - s * 0.14f, pt.y + s * 0.72f)
+                jetPath.lineTo(pt.x - s * 0.20f, pt.y + s * 0.22f)
+                jetPath.lineTo(pt.x - s * 1.04f, pt.y + s * 0.44f)
+                jetPath.lineTo(pt.x - s * 1.04f, pt.y + s * 0.22f)
+                jetPath.lineTo(pt.x - s * 0.20f, pt.y - s * 0.30f)
+                jetPath.close()
                 rotate(degrees = rot, pivot = pt) {
-                    val s = 6.5.dp.toPx()
-                    val jet = Path().apply {
-                        moveTo(pt.x, pt.y - s)
-                        lineTo(pt.x + s * 0.25f, pt.y - s * 0.2f)
-                        lineTo(pt.x + s * 0.95f, pt.y + s * 0.3f)
-                        lineTo(pt.x + s * 0.22f, pt.y + s * 0.2f)
-                        lineTo(pt.x + s * 0.22f, pt.y + s * 0.78f)
-                        lineTo(pt.x + s * 0.45f, pt.y + s)
-                        lineTo(pt.x, pt.y + s * 0.85f)
-                        lineTo(pt.x - s * 0.45f, pt.y + s)
-                        lineTo(pt.x - s * 0.22f, pt.y + s * 0.78f)
-                        lineTo(pt.x - s * 0.22f, pt.y + s * 0.2f)
-                        lineTo(pt.x - s * 0.95f, pt.y + s * 0.3f)
-                        lineTo(pt.x - s * 0.25f, pt.y - s * 0.2f)
-                        close()
-                    }
-                    drawPath(jet, color = Color(0xFF0A0A0D).copy(alpha = 0.78f), style = Stroke(width = 2.dp.toPx()))
-                    drawPath(jet, color = Color.White.copy(alpha = 0.86f))
+                    drawPath(jetPath, color = Color.Black.copy(alpha = 0.72f), style = Stroke(width = 1.6.dp.toPx()))
+                    drawPath(jetPath, color = Color(0xFFF3F4F6))
                 }
             }
 
