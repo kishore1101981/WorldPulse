@@ -235,13 +235,25 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         refreshRates()
         if (autoEnabled) {
             AppUpdateNotifier.schedulePeriodicChecks(getApplication())
-            viewModelScope.launch {
-                val newer = AppUpdateNotifier.checkAndNotify(getApplication(), preDownload = false)
-                val checkedAt = AppUpdateNotifier.getLastCheckMillis(getApplication())
-                _uiState.update { it.copy(lastUpdateCheckMillis = checkedAt) }
-                if (newer != null) {
-                    presentDetectedUpdate(newer, showScreen = true, forceShow = false)
-                }
+        }
+        viewModelScope.launch {
+            var newer = AppUpdateNotifier.checkAndNotify(
+                getApplication(),
+                forceCheck = true,
+                preDownload = false
+            )
+            if (newer == null) {
+                kotlinx.coroutines.delay(2_500L)
+                newer = AppUpdateNotifier.checkAndNotify(
+                    getApplication(),
+                    forceCheck = true,
+                    preDownload = false
+                )
+            }
+            val checkedAt = AppUpdateNotifier.getLastCheckMillis(getApplication())
+            _uiState.update { it.copy(lastUpdateCheckMillis = checkedAt) }
+            if (newer != null) {
+                presentDetectedUpdate(newer, showScreen = true, forceShow = true)
             }
         }
     }
@@ -649,11 +661,20 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             AppUpdateNotifier.launchApkInstaller(getApplication(), stage.apkFile)
             return
         }
+        val existingRelease = _uiState.value.availableRelease
+        if (existingRelease != null &&
+            AppUpdateNotifier.isNewerVersion(existingRelease.tagName, com.example.BuildConfig.VERSION_NAME) &&
+            !dismissedUpdateTagInSession.equals(existingRelease.tagName, ignoreCase = true) &&
+            !_uiState.value.isUpdateScreenVisible
+        ) {
+            presentDetectedUpdate(existingRelease, showScreen = true, forceShow = false)
+            return
+        }
         if (AppUpdateNotifier.shouldRunResumeCheck(getApplication())) {
             viewModelScope.launch {
                 val newer = AppUpdateNotifier.checkAndNotify(
                     getApplication(),
-                    forceCheck = false,
+                    forceCheck = true,
                     preDownload = false
                 )
                 val checkedAt = AppUpdateNotifier.getLastCheckMillis(getApplication())
@@ -671,13 +692,12 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "App-theme-adaptive Flight Radar & Live Map themes (App Theme default plus Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain & Street).",
+            notes = "Nothing OS Dark Open-Map Live Flight Radar, automatic launch update prompts, and a streamlined Features Guide.",
             changelogItems = listOf(
-                "Default App Theme mode dynamically styles Flight Radar (inline & fullscreen) and Live Map to match all 15 app themes and 7 display modes.",
-                "Switch anytime in the map bar between App Theme, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",
-                "Fixed fast downward scrolling crash and prefilled search tooltip text, plus calibrated regional flight fares.",
-                "Instant startup restoration of your last selected theme and display mode across Settings and App Update & Notes.",
-                "Compacted World Time header to display 5+ world clocks simultaneously."
+                "Replaced the dotted radar map and map theme options with a realistic dark Open Map background styled after Nothing OS with minimalist controls and clear labels.",
+                "Live ADS-B aircraft silhouettes glide across open airspace with 1-second interpolation on both Flight Radar and Live Map.",
+                "Automatically detects new releases on app launch (including GitHub web fallback) and displays the App Update screen when an update is available.",
+                "Removed theme references from the Settings Features Guide."
             ),
             isDirectApk = false
         )

@@ -3,8 +3,14 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -89,6 +95,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -123,7 +130,6 @@ import com.example.data.remote.LiveFlightRadarService
 import com.example.data.remote.LiveFlightStatus
 import com.example.data.remote.LiveRadarResult
 import com.example.data.remote.LiveRadarSession
-import com.example.ui.theme.LocalTravelThemeTokens
 import com.example.ui.theme.tabular
 import com.example.update.FlightLiveAlertNotifier
 import kotlinx.coroutines.async
@@ -145,8 +151,8 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * Dedicated Live Radar Map tab powered by public Open Map APIs
- * (OpenTopoMap Terrain, Esri World Imagery Satellite, and OpenStreetMap Street).
+ * Dedicated Live Radar Map tab powered by Open Map dark vector/raster tiles
+ * and real-time ADS-B flight tracking with Nothing OS minimalist styling.
  */
 @Composable
 fun LiveMapScreen(
@@ -161,16 +167,7 @@ fun LiveMapScreen(
     val session by LiveRadarSession.state.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-    val radarMapTheme = remember(session.radarMapThemeId) {
-        RadarMapTheme.fromId(session.radarMapThemeId)
-    }
-    val mapLayer = remember(radarMapTheme, isLight) {
-        radarMapTheme.tileLayer ?: when {
-            radarMapTheme == RadarMapTheme.DAY_CHART -> FlightMapLayer.STREET
-            radarMapTheme == RadarMapTheme.AUTO && isLight -> FlightMapLayer.STREET
-            else -> FlightMapLayer.DARK_RADAR
-        }
-    }
+    val mapLayer = FlightMapLayer.DARK_RADAR
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
@@ -352,7 +349,7 @@ fun LiveMapScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF0A1628))
+                    .background(Color(0xFF07080A))
                     .testTag("live_map_fullscreen_dialog")
             ) {
                 LiveOpenMapRadarCanvas(
@@ -360,8 +357,6 @@ fun LiveMapScreen(
                     flights = filteredFlights,
                     featured = featured,
                     mapLayer = mapLayer,
-                    radarMapTheme = radarMapTheme,
-                    isAppLight = isLight,
                     distanceUnit = session.distanceUnit,
                     nowMillis = nowMillis,
                     lastFetchedAtMillis = session.lastFetchedAtMillis,
@@ -371,7 +366,7 @@ fun LiveMapScreen(
                     onMinimize = { isFullscreenZoom = false }
                 )
 
-                // Top-left Pill-shaped Back button icon + Top-right Compact Layer Switcher
+                // Top-left minimalist Back pill + Top-right live radar indicator
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -384,10 +379,10 @@ fun LiveMapScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(percent = 50),
-                        color = Color(0xFF0B1220).copy(alpha = 0.88f),
+                        color = Color(0xFF0C0D10).copy(alpha = 0.90f),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .border(0.9.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(percent = 50))
+                            .border(0.85.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(percent = 50))
                             .clip(RoundedCornerShape(percent = 50))
                             .clickable {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -408,16 +403,32 @@ fun LiveMapScreen(
                         }
                     }
 
-                    RadarMapThemeSelectorStrip(
-                        selectedTheme = radarMapTheme,
-                        isLight = false,
-                        onSelectTheme = { theme ->
-                            LiveRadarSession.setRadarMapTheme(theme.name)
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 8.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = Color(0xFF0C0D10).copy(alpha = 0.88f),
+                        modifier = Modifier.border(0.75.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(percent = 50))
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.5.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                            )
+                            Text(
+                                text = "${filteredFlights.size} LIVE · ${nearestAirport.iata}",
+                                style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.8.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
+                    }
                 }
 
                 // Bottom-center compact featured flight pill in fullscreen mode
@@ -888,17 +899,29 @@ fun LiveMapScreen(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadarMapThemeSelectorStrip(
-                            selectedTheme = radarMapTheme,
-                            isLight = isLight,
-                            onSelectTheme = { theme ->
-                                LiveRadarSession.setRadarMapTheme(theme.name)
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFEF4444))
+                            )
+                            Text(
+                                text = "OPEN RADAR · ${filteredFlights.size} TRACKED",
+                                style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.9.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Surface(
                             shape = RoundedCornerShape(percent = 50),
                             color = surface.copy(alpha = 0.78f),
@@ -945,8 +968,6 @@ fun LiveMapScreen(
                             flights = filteredFlights,
                             featured = featured,
                             mapLayer = mapLayer,
-                            radarMapTheme = radarMapTheme,
-                            isAppLight = isLight,
                             distanceUnit = session.distanceUnit,
                             nowMillis = nowMillis,
                             lastFetchedAtMillis = session.lastFetchedAtMillis,
@@ -983,20 +1004,32 @@ fun LiveMapScreen(
                 SearchField()
                 NearbyAircraftChips()
 
-                // Compact Radar Map Theme Strip OUTSIDE & ABOVE the map viewport
+                // Minimalist Nothing OS Radar status bar + Full Screen button
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RadarMapThemeSelectorStrip(
-                        selectedTheme = radarMapTheme,
-                        isLight = isLight,
-                        onSelectTheme = { theme ->
-                            LiveRadarSession.setRadarMapTheme(theme.name)
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFEF4444))
+                        )
+                        Text(
+                            text = "OPEN RADAR · ${filteredFlights.size} LIVE",
+                            style = MaterialTheme.typography.labelSmall.tabular().copy(
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.9.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(percent = 50),
                         color = surface.copy(alpha = if (isLight) 0.85f else 0.65f),
@@ -1044,8 +1077,6 @@ fun LiveMapScreen(
                         flights = filteredFlights,
                         featured = featured,
                         mapLayer = mapLayer,
-                        radarMapTheme = radarMapTheme,
-                        isAppLight = isLight,
                         distanceUnit = session.distanceUnit,
                         nowMillis = nowMillis,
                         lastFetchedAtMillis = session.lastFetchedAtMillis,
@@ -1068,8 +1099,6 @@ private fun LiveOpenMapRadarCanvas(
     flights: List<LiveAircraftFlight>,
     featured: LiveAircraftFlight?,
     mapLayer: FlightMapLayer,
-    radarMapTheme: RadarMapTheme,
-    isAppLight: Boolean,
     distanceUnit: DistanceUnit,
     nowMillis: Long,
     lastFetchedAtMillis: Long,
@@ -1081,24 +1110,32 @@ private fun LiveOpenMapRadarCanvas(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val textMeasurer = rememberTextMeasurer()
-    val colorScheme = MaterialTheme.colorScheme
-    val travelTokens = LocalTravelThemeTokens.current
-    val palette = remember(radarMapTheme, isAppLight, colorScheme, travelTokens) {
-        resolveRadarPalette(radarMapTheme, isAppLight, colorScheme, travelTokens)
-    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "live_map_nothing_radar")
+    val flowPhasePx by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 36f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "live_route_flow"
+    )
+    val radarPulse by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "live_radar_pulse"
+    )
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(
-                when (mapLayer) {
-                    FlightMapLayer.DARK_RADAR -> palette.seaTop
-                    FlightMapLayer.SATELLITE -> Color(0xFF0A0A0D)
-                    FlightMapLayer.TERRAIN -> Color(0xFF0E0E12)
-                    FlightMapLayer.STREET -> if (palette.isLightSurface) palette.seaTop else Color(0xFF141418)
-                }
-            )
+            .background(Color(0xFF07080A))
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
@@ -1244,7 +1281,7 @@ private fun LiveOpenMapRadarCanvas(
                 )
             }
 
-            // 1. Open Map Tiles (Terrain / Satellite / Street)
+            // 1. Dark Google Maps-style tiles (roads, borders, coastlines & labeled cities)
             val drawTilePx = ceil(tileDisplayPx).toInt() + 1
             for (ty in minTy..maxTy) {
                 for (tx in minTx..maxTx) {
@@ -1260,7 +1297,7 @@ private fun LiveOpenMapRadarCanvas(
                         )
                     } else {
                         drawRect(
-                            color = Color(0xFF101218),
+                            color = Color(0xFF0B0C10),
                             topLeft = Offset(left, top),
                             size = Size(drawTilePx.toFloat(), drawTilePx.toFloat())
                         )
@@ -1268,16 +1305,9 @@ private fun LiveOpenMapRadarCanvas(
                 }
             }
 
-            drawRect(
-                color = when {
-                    !radarMapTheme.isTileMap && mapLayer == FlightMapLayer.DARK_RADAR ->
-                        palette.seaBottom.copy(alpha = 0.24f)
-                    mapLayer == FlightMapLayer.DARK_RADAR -> Color.Black.copy(alpha = 0.08f)
-                    else -> Color.Black.copy(alpha = 0.16f)
-                }
-            )
+            drawRect(color = Color.Black.copy(alpha = 0.08f))
 
-            // 2. Nearby live aircraft silhouettes across open airspace (crisp white, class-scaled, real-time heading & motion)
+            // 2. Nearby live aircraft silhouettes across open airspace (Nothing white + dark outline)
             val jetPath = Path()
             flights.take(120).forEach { fl ->
                 if (fl.callsign == featured?.callsign) return@forEach
@@ -1315,13 +1345,14 @@ private fun LiveOpenMapRadarCanvas(
                 jetPath.lineTo(pt.x - s * 0.20f, pt.y - s * 0.30f)
                 jetPath.close()
                 rotate(degrees = rot, pivot = pt) {
-                    drawPath(jetPath, color = palette.planeOutline.copy(alpha = 0.78f), style = Stroke(width = 1.6.dp.toPx()))
-                    drawPath(jetPath, color = palette.planeFill.copy(alpha = 0.90f))
+                    drawPath(jetPath, color = Color.Black.copy(alpha = 0.78f), style = Stroke(width = 1.6.dp.toPx()))
+                    drawPath(jetPath, color = Color(0xFFEAECEF))
                 }
             }
 
-            // 3. Featured flight great-circle path (Monochrome dotted track)
+            // 3. Featured flight great-circle path (Nothing animated dashed track + crisp white flown arc)
             if (featured != null) {
+                val animatedDash = PathEffect.dashPathEffect(floatArrayOf(8f, 10f), -flowPhasePx)
                 val remainOffsets = (remainingPoints.ifEmpty { gcPoints }).map { project(it.latitude, it.longitude) }
                 if (remainOffsets.size >= 2) {
                     val remainPath = Path().apply {
@@ -1330,17 +1361,13 @@ private fun LiveOpenMapRadarCanvas(
                     }
                     drawPath(
                         remainPath,
-                        color = palette.planeOutline.copy(alpha = 0.45f),
-                        style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
+                        color = Color.Black.copy(alpha = 0.55f),
+                        style = Stroke(width = 4.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                     )
                     drawPath(
                         remainPath,
-                        color = palette.arcRemain,
-                        style = Stroke(
-                            width = 2.4.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 10f), 0f)
-                        )
+                        color = Color.White.copy(alpha = 0.74f),
+                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, pathEffect = animatedDash)
                     )
                 }
                 val flownOffsets = flownPoints.map { project(it.latitude, it.longitude) }
@@ -1349,29 +1376,48 @@ private fun LiveOpenMapRadarCanvas(
                         moveTo(flownOffsets.first().x, flownOffsets.first().y)
                         for (i in 1 until flownOffsets.size) lineTo(flownOffsets[i].x, flownOffsets[i].y)
                     }
-                    drawPath(flownPath, color = palette.planeOutline.copy(alpha = 0.52f), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(flownPath, color = palette.arcPast, style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(flownPath, color = Color.Black.copy(alpha = 0.62f), style = Stroke(width = 5.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(flownPath, color = Color.White, style = Stroke(width = 3.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
 
-                // Origin & Destination airport badges
-                drawAirportLabel(textMeasurer, project(originLat, originLon), originLabel, palette.pillBg, palette.pillFg)
+                // Origin & Destination Nothing OS airport badges
+                drawAirportLabel(
+                    textMeasurer = textMeasurer,
+                    center = project(originLat, originLon),
+                    code = originLabel,
+                    bgColor = Color(0xFF0C0D10),
+                    textColor = Color.White
+                )
                 if (hasRouteCoords) {
-                    drawAirportLabel(textMeasurer, project(destLat, destLon), destLabel, palette.pillBg, palette.pillFg)
+                    drawAirportLabel(
+                        textMeasurer = textMeasurer,
+                        center = project(destLat, destLon),
+                        code = destLabel,
+                        bgColor = Color(0xFF0C0D10),
+                        textColor = Color.White,
+                        pinDotColor = Color(0xFFEF4444)
+                    )
                 }
 
-                // Small crisp heading-oriented active aircraft icon with themed radar halo
+                // Pulsing Nothing Red radar beacon & crisp white active aircraft + callsign/FL badge
                 val planePt = project(planeLat, planeLon)
+                val pulseRadius = (11f + radarPulse * 15f).dp.toPx()
                 drawCircle(
-                    color = palette.liveDot.copy(alpha = 0.28f),
-                    radius = 16.dp.toPx(),
+                    color = Color(0xFFEF4444).copy(alpha = (1f - radarPulse) * 0.55f),
+                    radius = pulseRadius,
                     center = planePt,
-                    style = Stroke(width = 1.6.dp.toPx())
+                    style = Stroke(width = 1.5.dp.toPx())
+                )
+                drawCircle(
+                    color = Color(0xFFEF4444).copy(alpha = 0.16f),
+                    radius = 14.dp.toPx(),
+                    center = planePt
                 )
                 val heading = featured.headingDeg?.toFloat() ?: 0f
                 rotate(degrees = heading, pivot = planePt) {
-                    val s = 11.dp.toPx()
+                    val s = 11.2.dp.toPx()
                     val jet = Path().apply {
-                        moveTo(planePt.x, planePt.y - s * 1.1f)
+                        moveTo(planePt.x, planePt.y - s * 1.12f)
                         lineTo(planePt.x + s * 0.22f, planePt.y - s * 0.32f)
                         lineTo(planePt.x + s * 1.05f, planePt.y + s * 0.24f)
                         lineTo(planePt.x + s * 1.05f, planePt.y + s * 0.48f)
@@ -1389,9 +1435,37 @@ private fun LiveOpenMapRadarCanvas(
                         lineTo(planePt.x - s * 0.22f, planePt.y - s * 0.32f)
                         close()
                     }
-                    drawPath(jet, color = palette.planeOutline, style = Stroke(width = 2.8.dp.toPx()))
-                    drawPath(jet, color = palette.liveDot)
+                    drawPath(jet, color = Color(0xFF07080A), style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round))
+                    drawPath(jet, color = Color.White)
                 }
+
+                val flLabel = featured.altitudeFeet?.let { if (it <= 0) "GND" else "FL${it / 100}" } ?: ""
+                val spdLabel = featured.groundSpeedKmh?.let { distanceUnit.formatSpeed(it) } ?: ""
+                val tag = listOf(featured.iataCode, flLabel, spdLabel).filter { it.isNotBlank() }.joinToString(" · ")
+                val measured = textMeasurer.measure(
+                    tag,
+                    style = TextStyle(color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+                )
+                val boxW = measured.size.width + 12.dp.toPx()
+                val boxH = measured.size.height + 5.dp.toPx()
+                val bx = (planePt.x + 13.dp.toPx()).coerceIn(6f, (size.width - boxW - 6f).coerceAtLeast(6f))
+                val by = (planePt.y - boxH / 2f).coerceIn(6f, (size.height - boxH - 6f).coerceAtLeast(6f))
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.26f),
+                    topLeft = Offset(bx - 1f, by - 1f),
+                    size = Size(boxW + 2f, boxH + 2f),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                )
+                drawRoundRect(
+                    color = Color(0xFF0B0C10).copy(alpha = 0.90f),
+                    topLeft = Offset(bx, by),
+                    size = Size(boxW, boxH),
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                )
+                drawText(
+                    textLayoutResult = measured,
+                    topLeft = Offset(bx + 6.dp.toPx(), by + 2.5.dp.toPx())
+                )
             }
         }
 

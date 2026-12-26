@@ -220,7 +220,66 @@ object AppUpdateNotifier {
                 bestRelease = candidate
             }
         }
+        if (bestRelease == null) {
+            bestRelease = fetchReleaseFromWebFallback()
+        }
         return bestRelease
+    }
+
+    private fun fetchReleaseFromWebFallback(): ReleaseInfo? {
+        var conn: HttpURLConnection? = null
+        return try {
+            val latestUrl = "$RELEASES_PAGE_URL/latest"
+            conn = (URL(latestUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                useCaches = false
+                instanceFollowRedirects = false
+                connectTimeout = 6_000
+                readTimeout = 6_000
+                setRequestProperty("User-Agent", "WorldPulse-Android/${BuildConfig.VERSION_NAME}")
+            }
+            val code = conn.responseCode
+            val location = conn.getHeaderField("Location").orEmpty()
+            val tagFromRedirect = if (code in 300..399 && location.contains("/releases/tag/")) {
+                location.substringAfterLast("/releases/tag/").substringBefore('?').substringBefore('#').trim()
+            } else ""
+            if (tagFromRedirect.isEmpty()) return null
+
+            val htmlUrl = "$RELEASES_PAGE_URL/tag/$tagFromRedirect"
+            val expandedAssetsUrl = "$RELEASES_PAGE_URL/expanded_assets/$tagFromRedirect"
+            var apkUrl = ""
+            runCatching {
+                val assetsConn = (URL(expandedAssetsUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    useCaches = false
+                    connectTimeout = 5_000
+                    readTimeout = 5_000
+                    setRequestProperty("User-Agent", "WorldPulse-Android/${BuildConfig.VERSION_NAME}")
+                }
+                if (assetsConn.responseCode in 200..299) {
+                    val html = assetsConn.inputStream.bufferedReader().use { it.readText() }
+                    val apkHrefMatch = Regex("""href="([^"]*?/releases/download/[^"]+\.apk)"""").find(html)
+                    val href = apkHrefMatch?.groupValues?.getOrNull(1).orEmpty()
+                    if (href.isNotEmpty()) {
+                        apkUrl = if (href.startsWith("http")) href else "https://github.com$href"
+                    }
+                }
+                assetsConn.disconnect()
+            }
+            ReleaseInfo(
+                tagName = tagFromRedirect,
+                htmlUrl = htmlUrl,
+                downloadUrl = apkUrl.ifEmpty { htmlUrl },
+                notes = "Update $tagFromRedirect is ready to install.",
+                changelogItems = listOf("Tap Update Now to download and install WorldPulse $tagFromRedirect."),
+                isDirectApk = apkUrl.isNotEmpty()
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Web fallback update check skipped: ${t.localizedMessage}")
+            null
+        } finally {
+            conn?.disconnect()
+        }
     }
 
     private fun fetchReleaseFromEndpoint(endpointUrl: String): ReleaseInfo? {

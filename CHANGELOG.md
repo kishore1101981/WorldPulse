@@ -2,6 +2,11 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.12.3 (2026-12-26)
+- **Nothing OS Dark Open-Map Flight Radar**: Replaced the dotted world map and radar map theme presets with a dark Google Maps-style Open Map background featuring matte obsidian tones, Nothing Red live beacons, crisp airport & flight telemetry labels, minimalist controls, and 1-second real-time aircraft movement across Flight Radar and Live Map.
+- **Automatic Launch Update Prompt**: Automatically checks GitHub releases (with web fallback) when the app opens and launches the App Update screen right away whenever a new version is available.
+- **Streamlined Settings Features Guide**: Removed theme references from the Features Guide section while keeping the app Appearance & Themes picker cleanly separated.
+
 ## v3.12.2 (2026-12-26)
 - **App-Theme-Adaptive Flight Radar & Live Map**: Updated the default **App Theme** radar option so Flight Radar (inline & fullscreen) and Live Map automatically harmonize with all 15 app themes and 7 display modes alongside the 9 dedicated radar/map presets.
 - **Release & CI Maintenance**: Bumped build to `v3.12.2` (`versionCode 57`) with verified Robolectric unit tests via Google's Maven Central mirror.

@@ -57,10 +57,10 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "App-Theme Adaptive Radar: Flight Radar and Live Map automatically match all 15 app themes and 7 display modes.",
-        "Selectable map themes right inside the radar header: App Theme, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",
-        "Realistic white, heading-oriented aircraft silhouettes with live 1-second position interpolation.",
-        "Instant startup restoration of your active theme and display mode, compact 5+ clock World Time layout, and calibrated flight pricing."
+        "Nothing OS Dark Open-Map Radar: Realistic dark Google Maps-style open-map tiles with crisp white/red route overlays, clear airport & telemetry labels, and minimalist controls.",
+        "Real-Time 1-Second Aircraft Motion: Live ADS-B aircraft silhouettes glide smoothly across Flight Radar and Live Map with tap-to-focus selection.",
+        "Automatic Update Detection on Launch: Automatically checks for new builds when opening the app and displays the update screen right away.",
+        "Clean Features Guide: Removed theme clutter from the Settings Features Guide."
     )
 
     /**

@@ -282,36 +282,37 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun radarMapThemes_coverAllModesAndFallbackCleanly() {
-        val themes = com.example.ui.screens.RadarMapTheme.entries
-        assertEquals(10, themes.size)
-        assertEquals(com.example.ui.screens.RadarMapTheme.AUTO, com.example.ui.screens.RadarMapTheme.fromId("unknown_radar_theme"))
-        assertEquals(com.example.ui.screens.RadarMapTheme.AMBER_HUD, com.example.ui.screens.RadarMapTheme.fromId("AMBER_HUD"))
-        assertEquals(com.example.ui.screens.RadarMapTheme.ATC_GREEN, com.example.ui.screens.RadarMapTheme.fromId("atc_green"))
-        assertEquals(com.example.ui.screens.FlightMapLayer.SATELLITE, com.example.ui.screens.RadarMapTheme.SATELLITE.tileLayer)
-        assertEquals(com.example.ui.screens.FlightMapLayer.TERRAIN, com.example.ui.screens.RadarMapTheme.TERRAIN.tileLayer)
-        assertEquals(com.example.ui.screens.FlightMapLayer.STREET, com.example.ui.screens.RadarMapTheme.STREET.tileLayer)
-        assertNull(com.example.ui.screens.RadarMapTheme.CYAN_NIGHT.tileLayer)
+    fun openMapProjection_roundTripsAndComputesAutoFitZoom() {
+        val sampleLat = 13.0827
+        val sampleLon = 80.2707
+        val zoom = 6.0
+        val worldX = com.example.ui.screens.lonToWorldX(sampleLon, zoom)
+        val worldY = com.example.ui.screens.latToWorldY(sampleLat, zoom)
+        val roundLon = com.example.ui.screens.worldXToLon(worldX, zoom)
+        val roundLat = com.example.ui.screens.worldYToLat(worldY, zoom)
 
-        val darkScheme = androidx.compose.material3.darkColorScheme()
-        val cyberTokens = resolveThemeTokens(AppTheme.CYBERPUNK_NEON, isDark = true, colorScheme = darkScheme)
-        val cyberPalette = com.example.ui.screens.resolveRadarPalette(
-            theme = com.example.ui.screens.RadarMapTheme.AUTO,
-            isAppLight = false,
-            colorScheme = darkScheme,
-            tokens = cyberTokens
-        )
-        assertTrue(cyberPalette.hasDotGlow)
-        assertFalse(cyberPalette.isLightSurface)
+        assertEquals(sampleLon, roundLon, 0.0001)
+        assertEquals(sampleLat, roundLat, 0.0001)
 
-        val monoTokens = resolveThemeTokens(AppTheme.MONOCHROME, isDark = false, colorScheme = GeminiLightColorScheme)
-        val monoPalette = com.example.ui.screens.resolveRadarPalette(
-            theme = com.example.ui.screens.RadarMapTheme.AUTO,
-            isAppLight = true,
-            colorScheme = GeminiLightColorScheme,
-            tokens = monoTokens
+        val autoZoomShort = com.example.ui.screens.computeAutoFitZoom(
+            minLat = 12.9,
+            maxLat = 13.2,
+            minLon = 77.6,
+            maxLon = 80.2,
+            widthPx = 1080f,
+            heightPx = 640f
         )
-        assertTrue(monoPalette.isLightSurface)
-        assertFalse(monoPalette.hasDotGlow)
+        val autoZoomLong = com.example.ui.screens.computeAutoFitZoom(
+            minLat = -33.8,
+            maxLat = 51.5,
+            minLon = -0.1,
+            maxLon = 151.2,
+            widthPx = 1080f,
+            heightPx = 640f
+        )
+        assertTrue(autoZoomShort in 2.0f..9.0f)
+        assertTrue(autoZoomLong in 2.0f..9.0f)
+        assertTrue(autoZoomShort > autoZoomLong)
+        assertEquals(com.example.ui.screens.FlightMapLayer.DARK_RADAR.label, "Dark")
     }
 }

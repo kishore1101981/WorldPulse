@@ -542,7 +542,7 @@ fun SettingsModeScreen(
         item(key = "settings_features") {
             CollapsibleSectionCard(
                 title = "Features Guide",
-                subtitle = "Radar, converter, translator & themes overview",
+                subtitle = "Radar, world time, converter & translator overview",
                 icon = Icons.Outlined.Info,
                 expanded = expandFeatures,
                 onToggleExpand = {
@@ -576,7 +576,7 @@ fun SettingsModeScreen(
                 FeatureGuideRow(
                     icon = Icons.Outlined.Flight,
                     title = "Live Flight Radar",
-                    description = "Dot-matrix world map, heading-oriented aircraft markers, and worldwide airport search."
+                    description = "Dark open-map radar with real-time aircraft movement, route tracking, and airport search."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
@@ -595,12 +595,6 @@ fun SettingsModeScreen(
                     icon = Icons.Outlined.Translate,
                     title = "Voice Translator",
                     description = "Tap or hold to speak, translate, and listen across ${LanguageOption.supported.size} languages."
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                FeatureGuideRow(
-                    icon = Icons.Outlined.Palette,
-                    title = "Themes & Display Modes",
-                    description = "Curated visual styles with Follow System, Light, Dark, OLED, Pitch Black, Half & Warm Light."
                 )
             }
             }
@@ -643,10 +637,19 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Nothing OS Dark Open-Map Radar & Auto-Update",
+                    highlights = listOf(
+                        "Replaced the dotted radar map and map theme strip with a realistic dark Open Map background styled in a minimalist Nothing OS dark design with clear airport/aircraft labels and smooth 1-second live aircraft movement.",
+                        "App Update screen now opens automatically on launch whenever a newer release is available on GitHub (with web release fallback against API rate limits).",
+                        "Removed theme references from the Settings Features Guide for a cleaner overview."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.12.2",
                     date = "App-Theme Adaptive Radar & Release Sync",
                     highlights = listOf(
-                        "Flight Radar (inline & fullscreen) and Live Map now adapt their colors, dot-matrix glow, route arcs, and aircraft markers dynamically to your active app theme and display mode when App Theme is selected.",
-                        "Includes quick-switch presets right in the map header: App Theme, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street."
+                        "Flight Radar (inline & fullscreen) and Live Map adapted dynamically to app themes and display modes alongside radar presets."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

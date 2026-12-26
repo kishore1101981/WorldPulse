@@ -1541,8 +1541,7 @@ data class LiveRadarSessionSnapshot(
     val expandArrivalsSection: Boolean = false,
     val expandIntlDeparturesSection: Boolean = false,
     val expandBookingsSection: Boolean = false,
-    val expandAirportGuideSection: Boolean = false,
-    val radarMapThemeId: String = "AUTO"
+    val expandAirportGuideSection: Boolean = false
 )
 
 object LiveRadarSession {
@@ -1567,10 +1566,6 @@ object LiveRadarSession {
                 distanceUnit = if (it.distanceUnit == DistanceUnit.KM) DistanceUnit.MI else DistanceUnit.KM
             )
         }
-    }
-
-    fun setRadarMapTheme(themeId: String) {
-        _state.update { it.copy(radarMapThemeId = themeId) }
     }
 }
 
