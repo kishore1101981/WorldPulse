@@ -280,4 +280,38 @@ class GroupInviteCodecTest {
         )
         assertFalse(domesticLongHaul.isInternational())
     }
+
+    @Test
+    fun radarMapThemes_coverAllModesAndFallbackCleanly() {
+        val themes = com.example.ui.screens.RadarMapTheme.entries
+        assertEquals(10, themes.size)
+        assertEquals(com.example.ui.screens.RadarMapTheme.AUTO, com.example.ui.screens.RadarMapTheme.fromId("unknown_radar_theme"))
+        assertEquals(com.example.ui.screens.RadarMapTheme.AMBER_HUD, com.example.ui.screens.RadarMapTheme.fromId("AMBER_HUD"))
+        assertEquals(com.example.ui.screens.RadarMapTheme.ATC_GREEN, com.example.ui.screens.RadarMapTheme.fromId("atc_green"))
+        assertEquals(com.example.ui.screens.FlightMapLayer.SATELLITE, com.example.ui.screens.RadarMapTheme.SATELLITE.tileLayer)
+        assertEquals(com.example.ui.screens.FlightMapLayer.TERRAIN, com.example.ui.screens.RadarMapTheme.TERRAIN.tileLayer)
+        assertEquals(com.example.ui.screens.FlightMapLayer.STREET, com.example.ui.screens.RadarMapTheme.STREET.tileLayer)
+        assertNull(com.example.ui.screens.RadarMapTheme.CYAN_NIGHT.tileLayer)
+
+        val darkScheme = androidx.compose.material3.darkColorScheme()
+        val cyberTokens = resolveThemeTokens(AppTheme.CYBERPUNK_NEON, isDark = true, colorScheme = darkScheme)
+        val cyberPalette = com.example.ui.screens.resolveRadarPalette(
+            theme = com.example.ui.screens.RadarMapTheme.AUTO,
+            isAppLight = false,
+            colorScheme = darkScheme,
+            tokens = cyberTokens
+        )
+        assertTrue(cyberPalette.hasDotGlow)
+        assertFalse(cyberPalette.isLightSurface)
+
+        val monoTokens = resolveThemeTokens(AppTheme.MONOCHROME, isDark = false, colorScheme = GeminiLightColorScheme)
+        val monoPalette = com.example.ui.screens.resolveRadarPalette(
+            theme = com.example.ui.screens.RadarMapTheme.AUTO,
+            isAppLight = true,
+            colorScheme = GeminiLightColorScheme,
+            tokens = monoTokens
+        )
+        assertTrue(monoPalette.isLightSurface)
+        assertFalse(monoPalette.hasDotGlow)
+    }
 }

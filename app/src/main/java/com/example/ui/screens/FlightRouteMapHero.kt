@@ -6,6 +6,11 @@ import android.graphics.Paint
 import android.graphics.Path as AndroidPath
 import android.graphics.RectF
 import android.util.LruCache
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.lerp
+import com.example.ui.theme.AppTheme
+import com.example.ui.theme.LocalTravelThemeTokens
+import com.example.ui.theme.TravelThemeTokens
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
@@ -26,9 +32,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -110,6 +118,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -138,6 +147,355 @@ enum class FlightMapLayer(val label: String) {
         TERRAIN -> SATELLITE
         SATELLITE -> STREET
         STREET -> DARK_RADAR
+    }
+}
+
+enum class RadarMapTheme(
+    val label: String,
+    val dotPreviewColor: Color,
+    val isTileMap: Boolean = false,
+    val tileLayer: FlightMapLayer? = null
+) {
+    AUTO("App Theme", Color(0xFF38BDF8)),
+    DARK_RADAR("Dark Radar", Color(0xFF94A3B8)),
+    CYAN_NIGHT("Cyan Night", Color(0xFF00F5D4)),
+    MONOCHROME("Monochrome", Color(0xFFE4E4E7)),
+    AMBER_HUD("Amber HUD", Color(0xFFF59E0B)),
+    ATC_GREEN("ATC Green", Color(0xFF22C55E)),
+    DAY_CHART("Day Chart", Color(0xFF0284C7)),
+    SATELLITE("Satellite", Color(0xFF10B981), isTileMap = true, tileLayer = FlightMapLayer.SATELLITE),
+    TERRAIN("Terrain", Color(0xFF84CC16), isTileMap = true, tileLayer = FlightMapLayer.TERRAIN),
+    STREET("Street", Color(0xFF60A5FA), isTileMap = true, tileLayer = FlightMapLayer.STREET);
+
+    companion object {
+        fun fromId(id: String?): RadarMapTheme =
+            entries.firstOrNull { it.name.equals(id, ignoreCase = true) } ?: AUTO
+    }
+}
+
+internal data class RadarPalette(
+    val isLightSurface: Boolean,
+    val seaTop: Color,
+    val seaBottom: Color,
+    val dotMatrix: Color,
+    val hasDotGlow: Boolean,
+    val grid: Color,
+    val radarRing: Color,
+    val watermark: Color,
+    val arcPast: Color,
+    val arcRemain: Color,
+    val originAccent: Color,
+    val destAccent: Color,
+    val planeFill: Color,
+    val planeOutline: Color,
+    val pillBg: Color,
+    val pillBorder: Color,
+    val pillFg: Color,
+    val liveDot: Color,
+    val routePillFg: Color
+)
+
+private fun resolveAppThemeRadarPalette(
+    colorScheme: ColorScheme,
+    tokens: TravelThemeTokens
+): RadarPalette {
+    val bg = colorScheme.background
+    val isLightSurface = bg.luminance() > 0.5f
+    val surf = colorScheme.surface
+    val surfHigh = colorScheme.surfaceContainerHigh
+    val primary = colorScheme.primary
+    val secondary = colorScheme.secondary
+    val tertiary = colorScheme.tertiary
+    val onBg = colorScheme.onBackground
+    val onSurf = colorScheme.onSurface
+
+    val isMonoFamily = tokens.theme == AppTheme.MONOCHROME ||
+        tokens.theme == AppTheme.MINIMALIST_FLAT ||
+        tokens.theme == AppTheme.HIGH_CONTRAST
+
+    val seaTop = when {
+        tokens.theme == AppTheme.OLED_DARK && !isLightSurface -> Color.Black
+        isMonoFamily && !isLightSurface -> Color.Black
+        else -> lerp(bg, surf, 0.30f)
+    }
+    val seaBottom = when {
+        tokens.theme == AppTheme.OLED_DARK && !isLightSurface -> lerp(Color.Black, primary, 0.14f)
+        tokens.theme == AppTheme.CYBERPUNK_NEON && !isLightSurface -> lerp(bg, secondary, 0.16f)
+        isMonoFamily && !isLightSurface -> Color(0xFF0C0C0F)
+        isMonoFamily && isLightSurface -> lerp(bg, surfHigh, 0.65f)
+        isLightSurface -> lerp(surf, primary, 0.12f)
+        else -> lerp(bg, primary, 0.15f)
+    }
+
+    val dotMatrix = when {
+        isMonoFamily -> onBg.copy(alpha = if (isLightSurface) 0.56f else 0.48f)
+        tokens.theme == AppTheme.CYBERPUNK_NEON || tokens.theme == AppTheme.RETRO_Y2K ->
+            primary.copy(alpha = if (isLightSurface) 0.62f else 0.64f)
+        tokens.theme == AppTheme.OLED_DARK && !isLightSurface ->
+            primary.copy(alpha = 0.62f)
+        else -> lerp(onBg, primary, 0.42f).copy(alpha = if (isLightSurface) 0.52f else 0.56f)
+    }
+
+    val arcPast = when {
+        isMonoFamily -> onBg
+        else -> primary
+    }
+    val arcRemain = when {
+        isMonoFamily -> onBg.copy(alpha = 0.45f)
+        else -> secondary.copy(alpha = if (isLightSurface) 0.65f else 0.72f)
+    }
+    val originAccent = when {
+        tokens.theme == AppTheme.MONOCHROME -> Color(0xFFEF4444)
+        else -> tertiary
+    }
+    val destAccent = when {
+        isMonoFamily -> onBg
+        else -> primary
+    }
+    val planeFill = when {
+        isMonoFamily -> onBg
+        isLightSurface -> lerp(onBg, primary, 0.35f)
+        else -> lerp(primary, Color.White, 0.35f)
+    }
+    val liveDot = when {
+        tokens.theme == AppTheme.MONOCHROME -> Color(0xFFEF4444)
+        else -> primary
+    }
+
+    return RadarPalette(
+        isLightSurface = isLightSurface,
+        seaTop = seaTop,
+        seaBottom = seaBottom,
+        dotMatrix = dotMatrix,
+        hasDotGlow = !isLightSurface && (tokens.hasGlowingArcs || tokens.theme == AppTheme.OLED_DARK || tokens.theme == AppTheme.CYBERPUNK_NEON || tokens.theme == AppTheme.RETRO_Y2K),
+        grid = onBg.copy(alpha = if (isLightSurface) 0.085f else 0.095f),
+        radarRing = primary.copy(alpha = if (isLightSurface) 0.20f else 0.19f),
+        watermark = lerp(onBg, primary, 0.25f).copy(alpha = if (isLightSurface) 0.55f else 0.50f),
+        arcPast = arcPast,
+        arcRemain = arcRemain,
+        originAccent = originAccent,
+        destAccent = destAccent,
+        planeFill = planeFill,
+        planeOutline = bg.copy(alpha = 0.92f),
+        pillBg = surf.copy(alpha = 0.92f),
+        pillBorder = tokens.borderColor.copy(alpha = 0.55f),
+        pillFg = onSurf,
+        liveDot = liveDot,
+        routePillFg = if (isMonoFamily) onSurf else primary
+    )
+}
+
+internal fun resolveRadarPalette(
+    theme: RadarMapTheme,
+    isAppLight: Boolean,
+    colorScheme: ColorScheme? = null,
+    tokens: TravelThemeTokens? = null
+): RadarPalette {
+    if (theme == RadarMapTheme.AUTO) {
+        if (colorScheme != null && tokens != null) {
+            return resolveAppThemeRadarPalette(colorScheme, tokens)
+        }
+        return if (isAppLight) {
+            resolveRadarPalette(RadarMapTheme.DAY_CHART, isAppLight = true)
+        } else {
+            resolveRadarPalette(RadarMapTheme.CYAN_NIGHT, isAppLight = false)
+        }
+    }
+    val effective = theme
+    return when (effective) {
+        RadarMapTheme.DARK_RADAR -> RadarPalette(
+            isLightSurface = false,
+            seaTop = Color(0xFF090B0F),
+            seaBottom = Color(0xFF11151D),
+            dotMatrix = Color(0xFF94A3B8).copy(alpha = 0.50f),
+            hasDotGlow = false,
+            grid = Color(0xFF64748B).copy(alpha = 0.12f),
+            radarRing = Color(0xFF94A3B8).copy(alpha = 0.16f),
+            watermark = Color(0xFF94A3B8).copy(alpha = 0.56f),
+            arcPast = Color(0xFFF8FAFC),
+            arcRemain = Color(0xFF94A3B8).copy(alpha = 0.72f),
+            originAccent = Color(0xFFFACC15),
+            destAccent = Color(0xFF38BDF8),
+            planeFill = Color(0xFFFFFFFF),
+            planeOutline = Color(0xFF090B0F).copy(alpha = 0.90f),
+            pillBg = Color(0xFF11151D).copy(alpha = 0.90f),
+            pillBorder = Color(0xFF94A3B8).copy(alpha = 0.34f),
+            pillFg = Color(0xFFF1F5F9),
+            liveDot = Color(0xFF4ADE80),
+            routePillFg = Color(0xFFE2E8F0)
+        )
+        RadarMapTheme.MONOCHROME -> RadarPalette(
+            isLightSurface = false,
+            seaTop = Color(0xFF000000),
+            seaBottom = Color(0xFF09090B),
+            dotMatrix = Color(0xFFE4E4E7).copy(alpha = 0.44f),
+            hasDotGlow = false,
+            grid = Color(0xFFFFFFFF).copy(alpha = 0.08f),
+            radarRing = Color(0xFFFFFFFF).copy(alpha = 0.16f),
+            watermark = Color(0xFFA1A1AA).copy(alpha = 0.58f),
+            arcPast = Color(0xFFFFFFFF),
+            arcRemain = Color(0xFFA1A1AA).copy(alpha = 0.72f),
+            originAccent = Color(0xFFEF4444),
+            destAccent = Color(0xFFFFFFFF),
+            planeFill = Color(0xFFFFFFFF),
+            planeOutline = Color(0xFF000000).copy(alpha = 0.92f),
+            pillBg = Color(0xFF09090B).copy(alpha = 0.92f),
+            pillBorder = Color(0xFFFFFFFF).copy(alpha = 0.28f),
+            pillFg = Color(0xFFFAFAFA),
+            liveDot = Color(0xFFEF4444),
+            routePillFg = Color(0xFFFAFAFA)
+        )
+        RadarMapTheme.AMBER_HUD -> RadarPalette(
+            isLightSurface = false,
+            seaTop = Color(0xFF0A0703),
+            seaBottom = Color(0xFF161006),
+            dotMatrix = Color(0xFFF59E0B).copy(alpha = 0.54f),
+            hasDotGlow = true,
+            grid = Color(0xFFF59E0B).copy(alpha = 0.10f),
+            radarRing = Color(0xFFFBBF24).copy(alpha = 0.18f),
+            watermark = Color(0xFFFCD34D).copy(alpha = 0.54f),
+            arcPast = Color(0xFFFBBF24),
+            arcRemain = Color(0xFFD97706).copy(alpha = 0.72f),
+            originAccent = Color(0xFFFEF3C7),
+            destAccent = Color(0xFFF59E0B),
+            planeFill = Color(0xFFFDE68A),
+            planeOutline = Color(0xFF1A1003).copy(alpha = 0.90f),
+            pillBg = Color(0xFF140D04).copy(alpha = 0.90f),
+            pillBorder = Color(0xFFF59E0B).copy(alpha = 0.36f),
+            pillFg = Color(0xFFFEF3C7),
+            liveDot = Color(0xFFFBBF24),
+            routePillFg = Color(0xFFFCD34D)
+        )
+        RadarMapTheme.ATC_GREEN -> RadarPalette(
+            isLightSurface = false,
+            seaTop = Color(0xFF020C06),
+            seaBottom = Color(0xFF061B0E),
+            dotMatrix = Color(0xFF22C55E).copy(alpha = 0.54f),
+            hasDotGlow = true,
+            grid = Color(0xFF22C55E).copy(alpha = 0.11f),
+            radarRing = Color(0xFF4ADE80).copy(alpha = 0.19f),
+            watermark = Color(0xFF86EFAC).copy(alpha = 0.54f),
+            arcPast = Color(0xFF4ADE80),
+            arcRemain = Color(0xFF16A34A).copy(alpha = 0.72f),
+            originAccent = Color(0xFFFACC15),
+            destAccent = Color(0xFF4ADE80),
+            planeFill = Color(0xFF86EFAC),
+            planeOutline = Color(0xFF03140A).copy(alpha = 0.92f),
+            pillBg = Color(0xFF04140A).copy(alpha = 0.90f),
+            pillBorder = Color(0xFF22C55E).copy(alpha = 0.36f),
+            pillFg = Color(0xFFDCFCE7),
+            liveDot = Color(0xFF4ADE80),
+            routePillFg = Color(0xFF86EFAC)
+        )
+        RadarMapTheme.DAY_CHART -> RadarPalette(
+            isLightSurface = true,
+            seaTop = Color(0xFFD5E8F7),
+            seaBottom = Color(0xFFBAD8EE),
+            dotMatrix = Color(0xFF1E3A5F).copy(alpha = 0.50f),
+            hasDotGlow = false,
+            grid = Color(0xFF1E3A5F).copy(alpha = 0.08f),
+            radarRing = Color(0xFF0284C7).copy(alpha = 0.14f),
+            watermark = Color(0xFF2C5368).copy(alpha = 0.72f),
+            arcPast = Color(0xFF0284C7),
+            arcRemain = Color(0xFF0369A1).copy(alpha = 0.62f),
+            originAccent = Color(0xFFD97706),
+            destAccent = Color(0xFF0284C7),
+            planeFill = Color(0xFF0F172A),
+            planeOutline = Color.White.copy(alpha = 0.90f),
+            pillBg = Color.White.copy(alpha = 0.90f),
+            pillBorder = Color(0xFF0284C7).copy(alpha = 0.25f),
+            pillFg = Color(0xFF0B192C),
+            liveDot = Color(0xFF059669),
+            routePillFg = Color(0xFF0369A1)
+        )
+        else -> RadarPalette(
+            isLightSurface = false,
+            seaTop = Color(0xFF050B16),
+            seaBottom = Color(0xFF0A192F),
+            dotMatrix = Color(0xFF38BDF8).copy(alpha = 0.58f),
+            hasDotGlow = true,
+            grid = Color(0xFF38BDF8).copy(alpha = 0.085f),
+            radarRing = Color(0xFF00F5D4).copy(alpha = 0.14f),
+            watermark = Color(0xFF7DD3FC).copy(alpha = 0.52f),
+            arcPast = Color(0xFF00F5D4),
+            arcRemain = Color(0xFF38BDF8).copy(alpha = 0.68f),
+            originAccent = Color(0xFFFBBF24),
+            destAccent = Color(0xFF38BDF8),
+            planeFill = Color(0xFF00F5D4),
+            planeOutline = Color(0xFF04131E).copy(alpha = 0.88f),
+            pillBg = Color(0xFF071324).copy(alpha = 0.88f),
+            pillBorder = Color(0xFF38BDF8).copy(alpha = 0.32f),
+            pillFg = Color(0xFFE0F2FE),
+            liveDot = Color(0xFF00F5D4),
+            routePillFg = Color(0xFF38BDF8)
+        )
+    }
+}
+
+@Composable
+fun RadarMapThemeSelectorStrip(
+    selectedTheme: RadarMapTheme,
+    isLight: Boolean,
+    onSelectTheme: (RadarMapTheme) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val primary = MaterialTheme.colorScheme.primary
+    val borderBase = if (isLight) Color.Black.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.16f)
+    val pillUnselectedBg = if (isLight) Color(0xFFF4F4F6) else Color(0xFF16181F)
+    val textNormal = if (isLight) Color(0xFF1E293B) else Color(0xFFE2E8F0)
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadarMapTheme.entries.forEach { theme ->
+            val selected = theme == selectedTheme
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = if (selected) primary else pillUnselectedBg,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .border(
+                        width = if (selected) 1.dp else 0.75.dp,
+                        color = if (selected) primary else borderBase,
+                        shape = RoundedCornerShape(percent = 50)
+                    )
+                    .clip(RoundedCornerShape(percent = 50))
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectTheme(theme)
+                    }
+                    .testTag("radar_map_theme_${theme.name.lowercase(Locale.ROOT)}")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    val previewDot = if (theme == RadarMapTheme.AUTO) primary else theme.dotPreviewColor
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(previewDot)
+                            .border(0.6.dp, Color.White.copy(alpha = 0.65f), CircleShape)
+                    )
+                    Text(
+                        text = theme.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.5.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (selected) MaterialTheme.colorScheme.onPrimary else textNormal,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -295,6 +653,7 @@ fun FlightRouteMapViewport(
     nowMillis: Long = System.currentTimeMillis(),
     lastFetchedAtMillis: Long = 0L,
     isFullscreen: Boolean = false,
+    radarMapTheme: RadarMapTheme = RadarMapTheme.AUTO,
     onMaximize: (() -> Unit)? = null,
     onMinimize: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -350,30 +709,55 @@ fun FlightRouteMapViewport(
         modifier = modifier
             .clipToBounds()
     ) {
-        OfflineVectorFlightMap(
-            airport = airport,
-            featured = featured,
-            isLight = isLight,
-            distanceUnit = distanceUnit,
-            totalLiveCount = totalLiveCount,
-            isRefreshing = isRefreshing,
-            originLat = originLat,
-            originLon = originLon,
-            originLabel = originLabel,
-            destLat = destLat,
-            destLon = destLon,
-            destLabel = destLabel,
-            planeLat = planeLat,
-            planeLon = planeLon,
-            hasRouteCoords = hasRouteCoords,
-            gcPoints = gcPoints,
-            flownPoints = flownPoints,
-            remainingPoints = remainingPoints,
-            heading = heading,
-            isFullscreen = isFullscreen,
-            onMaximize = onMaximize,
-            onMinimize = onMinimize
-        )
+        if (radarMapTheme.isTileMap && radarMapTheme.tileLayer != null) {
+            SlippyFlightTerrainMap(
+                airport = airport,
+                featured = featured,
+                mapLayer = radarMapTheme.tileLayer,
+                originLat = originLat,
+                originLon = originLon,
+                originLabel = originLabel,
+                destLat = destLat,
+                destLon = destLon,
+                destLabel = destLabel,
+                planeLat = planeLat,
+                planeLon = planeLon,
+                hasRouteCoords = hasRouteCoords,
+                gcPoints = gcPoints,
+                flownPoints = flownPoints,
+                remainingPoints = remainingPoints,
+                heading = heading,
+                isFullscreen = isFullscreen,
+                onMaximize = onMaximize,
+                onMinimize = onMinimize
+            )
+        } else {
+            OfflineVectorFlightMap(
+                airport = airport,
+                featured = featured,
+                isLight = isLight,
+                radarMapTheme = radarMapTheme,
+                distanceUnit = distanceUnit,
+                totalLiveCount = totalLiveCount,
+                isRefreshing = isRefreshing,
+                originLat = originLat,
+                originLon = originLon,
+                originLabel = originLabel,
+                destLat = destLat,
+                destLon = destLon,
+                destLabel = destLabel,
+                planeLat = planeLat,
+                planeLon = planeLon,
+                hasRouteCoords = hasRouteCoords,
+                gcPoints = gcPoints,
+                flownPoints = flownPoints,
+                remainingPoints = remainingPoints,
+                heading = heading,
+                isFullscreen = isFullscreen,
+                onMaximize = onMaximize,
+                onMinimize = onMinimize
+            )
+        }
     }
 }
 
@@ -497,6 +881,7 @@ private fun OfflineVectorFlightMap(
     airport: AirportMeta,
     featured: LiveAircraftFlight?,
     isLight: Boolean,
+    radarMapTheme: RadarMapTheme,
     distanceUnit: DistanceUnit,
     totalLiveCount: Int,
     isRefreshing: Boolean,
@@ -521,21 +906,20 @@ private fun OfflineVectorFlightMap(
     val haptic = LocalHapticFeedback.current
     val textMeasurer = rememberTextMeasurer()
 
-    // Realistic live aviation radar palette (deep tactical navy/cyan dark mode, crisp aeronautical chart light mode)
-    val seaColorTop = if (isLight) Color(0xFFD5E8F7) else Color(0xFF050B16)
-    val seaColorBottom = if (isLight) Color(0xFFBAD8EE) else Color(0xFF0A192F)
-    val landFillColor = if (isLight) Color(0xFFE7EDE3) else Color(0xFF13293D)
-    val landBorderColor = if (isLight) Color(0xFF4F758A) else Color(0xFF22D3EE).copy(alpha = 0.55f)
-    val dotMatrixColor = if (isLight) Color(0xFF6B8E7A).copy(alpha = 0.45f) else Color(0xFF38BDF8).copy(alpha = 0.24f)
-    val gridColor = if (isLight) Color(0xFF1E3A5F).copy(alpha = 0.08f) else Color(0xFF38BDF8).copy(alpha = 0.085f)
-    val radarRingColor = if (isLight) Color(0xFF0284C7).copy(alpha = 0.14f) else Color(0xFF00F5D4).copy(alpha = 0.14f)
-    val watermarkColor = if (isLight) Color(0xFF2C5368).copy(alpha = 0.72f) else Color(0xFF7DD3FC).copy(alpha = 0.52f)
-    val arcPastColor = if (isLight) Color(0xFF0284C7) else Color(0xFF00F5D4)
-    val arcRemainColor = if (isLight) Color(0xFF0369A1).copy(alpha = 0.62f) else Color(0xFF38BDF8).copy(alpha = 0.68f)
-    val badgeBg = if (isLight) Color(0xFF0F172A) else Color(0xFF00F5D4)
-    val badgeFg = if (isLight) Color(0xFFFFFFFF) else Color(0xFF04131E)
-    val originAccent = if (isLight) Color(0xFFD97706) else Color(0xFFFBBF24)
-    val destAccent = if (isLight) Color(0xFF0284C7) else Color(0xFF38BDF8)
+    val colorScheme = MaterialTheme.colorScheme
+    val travelTokens = LocalTravelThemeTokens.current
+    val palette = remember(radarMapTheme, isLight, colorScheme, travelTokens) {
+        resolveRadarPalette(radarMapTheme, isLight, colorScheme, travelTokens)
+    }
+    val seaColorTop = palette.seaTop
+    val seaColorBottom = palette.seaBottom
+    val gridColor = palette.grid
+    val radarRingColor = palette.radarRing
+    val watermarkColor = palette.watermark
+    val arcPastColor = palette.arcPast
+    val arcRemainColor = palette.arcRemain
+    val originAccent = palette.originAccent
+    val destAccent = palette.destAccent
 
     // Continuous flowing dash animation from departure airport toward destination
     val infiniteTransition = rememberInfiniteTransition(label = "radar_flight_path_flow")
@@ -661,12 +1045,8 @@ private fun OfflineVectorFlightMap(
                 }
             }
             if (visibleDots.isNotEmpty()) {
-                val matrixColor = if (isLight) {
-                    Color(0xFF1E3A5F).copy(alpha = 0.50f)
-                } else {
-                    Color(0xFF38BDF8).copy(alpha = 0.58f)
-                }
-                if (!isLight) {
+                val matrixColor = palette.dotMatrix
+                if (palette.hasDotGlow) {
                     drawPoints(
                         points = visibleDots,
                         pointMode = PointMode.Points,
@@ -780,9 +1160,9 @@ private fun OfflineVectorFlightMap(
             }
 
             // 7. Geographically locked Origin & Destination markers (no clamping so pins stay exact on zoom!)
-            drawRadarAirportNode(textMeasurer, originPt, originLabel, originAccent, isLight)
+            drawRadarAirportNode(textMeasurer, originPt, originLabel, originAccent, palette.isLightSurface)
             if (hasRouteCoords) {
-                drawRadarAirportNode(textMeasurer, destPt, destLabel, destAccent, isLight)
+                drawRadarAirportNode(textMeasurer, destPt, destLabel, destAccent, palette.isLightSurface)
             }
 
             // 8. Live pulsing beacon + small heading-oriented aircraft icon (no bulky badge circle)
@@ -816,10 +1196,10 @@ private fun OfflineVectorFlightMap(
                 }
                 drawPath(
                     jet,
-                    color = if (isLight) Color.White.copy(alpha = 0.90f) else Color(0xFF04131E).copy(alpha = 0.88f),
+                    color = palette.planeOutline,
                     style = Stroke(width = 2.6.dp.toPx(), join = StrokeJoin.Round)
                 )
-                drawPath(jet, color = if (isLight) Color(0xFF0F172A) else Color(0xFF00F5D4))
+                drawPath(jet, color = palette.planeFill)
             }
         }
 
@@ -836,7 +1216,7 @@ private fun OfflineVectorFlightMap(
             MapOverlayControlButton(
                 icon = Icons.Outlined.Add,
                 contentDescription = "Zoom in",
-                isLight = isLight,
+                isLight = palette.isLightSurface,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     zoomFloat = (zoomFloat + 0.8f).coerceAtMost(10.5f)
@@ -845,7 +1225,7 @@ private fun OfflineVectorFlightMap(
             MapOverlayControlButton(
                 icon = Icons.Outlined.Remove,
                 contentDescription = "Zoom out",
-                isLight = isLight,
+                isLight = palette.isLightSurface,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     zoomFloat = (zoomFloat - 0.8f).coerceAtLeast(1.6f)
@@ -858,7 +1238,7 @@ private fun OfflineVectorFlightMap(
             MapOverlayControlButton(
                 icon = Icons.Rounded.Fullscreen,
                 contentDescription = "Maximize radar map",
-                isLight = isLight,
+                isLight = palette.isLightSurface,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onMaximize()
@@ -872,7 +1252,7 @@ private fun OfflineVectorFlightMap(
             MapOverlayControlButton(
                 icon = Icons.Rounded.FullscreenExit,
                 contentDescription = "Minimize radar map",
-                isLight = isLight,
+                isLight = palette.isLightSurface,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onMinimize()
@@ -899,10 +1279,10 @@ private fun OfflineVectorFlightMap(
         val rulerWidthDp = with(density) {
             ((scaleKm * 1000.0) / metersPerPixel).toFloat().coerceIn(24f, 64f).toDp()
         }
-        val pillBg = if (isLight) Color.White.copy(alpha = 0.90f) else Color(0xFF071324).copy(alpha = 0.88f)
-        val pillBorder = if (isLight) Color(0xFF0284C7).copy(alpha = 0.25f) else Color(0xFF38BDF8).copy(alpha = 0.32f)
-        val pillFg = if (isLight) Color(0xFF0B192C) else Color(0xFFE0F2FE)
-        val liveDotColor = if (totalLiveCount > 0) (if (isLight) Color(0xFF059669) else Color(0xFF00F5D4)) else pillFg.copy(alpha = 0.6f)
+        val pillBg = palette.pillBg
+        val pillBorder = palette.pillBorder
+        val pillFg = palette.pillFg
+        val liveDotColor = if (totalLiveCount > 0) palette.liveDot else pillFg.copy(alpha = 0.6f)
 
         Column(
             modifier = Modifier
@@ -922,7 +1302,7 @@ private fun OfflineVectorFlightMap(
                             fontWeight = FontWeight.Bold,
                             fontSize = 9.5.sp
                         ),
-                        color = if (isLight) Color(0xFF0369A1) else Color(0xFF38BDF8),
+                        color = palette.routePillFg,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
@@ -1167,7 +1547,10 @@ private fun SlippyFlightTerrainMap(
     gcPoints: List<LatLng>,
     flownPoints: List<LatLng>,
     remainingPoints: List<LatLng>,
-    heading: Float
+    heading: Float,
+    isFullscreen: Boolean = false,
+    onMaximize: (() -> Unit)? = null,
+    onMinimize: (() -> Unit)? = null
 ) {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
@@ -1484,6 +1867,21 @@ private fun SlippyFlightTerrainMap(
                 contentDescription = "Zoom in",
                 onClick = { zoomFloat = (zoomFloat + 0.8f).coerceAtMost(12.0f) }
             )
+            if (!isFullscreen && onMaximize != null) {
+                MapOverlayControlButton(
+                    icon = Icons.Rounded.Fullscreen,
+                    contentDescription = "Maximize radar map",
+                    onClick = onMaximize,
+                    modifier = Modifier.testTag("hero_map_maximize_button")
+                )
+            } else if (isFullscreen && onMinimize != null) {
+                MapOverlayControlButton(
+                    icon = Icons.Rounded.FullscreenExit,
+                    contentDescription = "Minimize radar map",
+                    onClick = onMinimize,
+                    modifier = Modifier.testTag("hero_map_minimize_button")
+                )
+            }
         }
     }
 }

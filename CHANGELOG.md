@@ -2,6 +2,10 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.12.1 (2026-12-26)
+- **Flight Radar & Live Map Themes**: Added 10 selectable map themes (**Auto**, **Dark Radar**, **Cyan Night**, **Monochrome**, **Amber HUD**, **ATC Green**, **Day Chart**, **Satellite**, **Terrain**, and **Street**) directly in the Flight Radar section (both inline and fullscreen) and Live Map tab, complete with themed dot-matrix continents, route arcs, and live aircraft silhouettes.
+- **CI Unit Test Reliability**: Routed Robolectric SDK artifact downloads through Google's Maven Central mirror and raised unit-test worker heap size to `1024m` to prevent CI rate-limit and memory failures.
+
 ## v3.12.0 (2026-12-26)
 - **Realistic Dark Flight Radar**: Defaulted Live Map to a dark radar basemap with crisp white, heading-oriented aircraft silhouettes and smooth 1-second position interpolation.
 - **Scroll Crash Fix & Clean Destination Search**: Removed duplicate airport records and deduplicated flight/zone keys to prevent crashes on fast downward scrolling, and removed prefilled placeholder/tooltip text from the "Where to?" search field.

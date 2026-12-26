@@ -123,6 +123,7 @@ import com.example.data.remote.LiveFlightRadarService
 import com.example.data.remote.LiveFlightStatus
 import com.example.data.remote.LiveRadarResult
 import com.example.data.remote.LiveRadarSession
+import com.example.ui.theme.LocalTravelThemeTokens
 import com.example.ui.theme.tabular
 import com.example.update.FlightLiveAlertNotifier
 import kotlinx.coroutines.async
@@ -160,7 +161,16 @@ fun LiveMapScreen(
     val session by LiveRadarSession.state.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-    var mapLayer by remember { mutableStateOf(FlightMapLayer.DARK_RADAR) }
+    val radarMapTheme = remember(session.radarMapThemeId) {
+        RadarMapTheme.fromId(session.radarMapThemeId)
+    }
+    val mapLayer = remember(radarMapTheme, isLight) {
+        radarMapTheme.tileLayer ?: when {
+            radarMapTheme == RadarMapTheme.DAY_CHART -> FlightMapLayer.STREET
+            radarMapTheme == RadarMapTheme.AUTO && isLight -> FlightMapLayer.STREET
+            else -> FlightMapLayer.DARK_RADAR
+        }
+    }
     var searchQuery by remember { mutableStateOf("") }
     var isSearching by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
@@ -350,6 +360,8 @@ fun LiveMapScreen(
                     flights = filteredFlights,
                     featured = featured,
                     mapLayer = mapLayer,
+                    radarMapTheme = radarMapTheme,
+                    isAppLight = isLight,
                     distanceUnit = session.distanceUnit,
                     nowMillis = nowMillis,
                     lastFetchedAtMillis = session.lastFetchedAtMillis,
@@ -396,13 +408,15 @@ fun LiveMapScreen(
                         }
                     }
 
-                    CompactMapLayerBar(
-                        selectedLayer = mapLayer,
+                    RadarMapThemeSelectorStrip(
+                        selectedTheme = radarMapTheme,
                         isLight = false,
-                        onSelectLayer = { layer ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            mapLayer = layer
-                        }
+                        onSelectTheme = { theme ->
+                            LiveRadarSession.setRadarMapTheme(theme.name)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(start = 8.dp)
                     )
                 }
 
@@ -872,19 +886,18 @@ fun LiveMapScreen(
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Small layer switcher bar cleanly outside the map viewport
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CompactMapLayerBar(
-                            selectedLayer = mapLayer,
+                        RadarMapThemeSelectorStrip(
+                            selectedTheme = radarMapTheme,
                             isLight = isLight,
-                            onSelectLayer = { layer ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                mapLayer = layer
-                            }
+                            onSelectTheme = { theme ->
+                                LiveRadarSession.setRadarMapTheme(theme.name)
+                            },
+                            modifier = Modifier.weight(1f)
                         )
                         Surface(
                             shape = RoundedCornerShape(percent = 50),
@@ -932,6 +945,8 @@ fun LiveMapScreen(
                             flights = filteredFlights,
                             featured = featured,
                             mapLayer = mapLayer,
+                            radarMapTheme = radarMapTheme,
+                            isAppLight = isLight,
                             distanceUnit = session.distanceUnit,
                             nowMillis = nowMillis,
                             lastFetchedAtMillis = session.lastFetchedAtMillis,
@@ -968,18 +983,17 @@ fun LiveMapScreen(
                 SearchField()
                 NearbyAircraftChips()
 
-                // Compact Layer Switcher Strip OUTSIDE & ABOVE the map viewport
+                // Compact Radar Map Theme Strip OUTSIDE & ABOVE the map viewport
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CompactMapLayerBar(
-                        selectedLayer = mapLayer,
+                    RadarMapThemeSelectorStrip(
+                        selectedTheme = radarMapTheme,
                         isLight = isLight,
-                        onSelectLayer = { layer ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            mapLayer = layer
+                        onSelectTheme = { theme ->
+                            LiveRadarSession.setRadarMapTheme(theme.name)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -1030,6 +1044,8 @@ fun LiveMapScreen(
                         flights = filteredFlights,
                         featured = featured,
                         mapLayer = mapLayer,
+                        radarMapTheme = radarMapTheme,
+                        isAppLight = isLight,
                         distanceUnit = session.distanceUnit,
                         nowMillis = nowMillis,
                         lastFetchedAtMillis = session.lastFetchedAtMillis,
@@ -1047,62 +1063,13 @@ fun LiveMapScreen(
 }
 
 @Composable
-private fun CompactMapLayerBar(
-    selectedLayer: FlightMapLayer,
-    isLight: Boolean,
-    onSelectLayer: (FlightMapLayer) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (isLight) Color.White.copy(alpha = 0.88f)
-                else Color(0xFF0E1626).copy(alpha = 0.86f)
-            )
-            .border(
-                0.75.dp,
-                if (isLight) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.22f),
-                RoundedCornerShape(50)
-            )
-            .horizontalScroll(rememberScrollState())
-            .padding(2.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        FlightMapLayer.entries.forEach { layer ->
-            val selected = layer == selectedLayer
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(50))
-                    .clickable { onSelectLayer(layer) }
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
-                    .testTag("live_map_layer_${layer.name.lowercase(Locale.ROOT)}")
-            ) {
-                Text(
-                    text = layer.label,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.5.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                    ),
-                    color = if (selected) MaterialTheme.colorScheme.onPrimary
-                    else if (isLight) Color(0xFF1E293B) else Color.White.copy(alpha = 0.86f),
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun LiveOpenMapRadarCanvas(
     airport: AirportMeta,
     flights: List<LiveAircraftFlight>,
     featured: LiveAircraftFlight?,
     mapLayer: FlightMapLayer,
+    radarMapTheme: RadarMapTheme,
+    isAppLight: Boolean,
     distanceUnit: DistanceUnit,
     nowMillis: Long,
     lastFetchedAtMillis: Long,
@@ -1114,6 +1081,11 @@ private fun LiveOpenMapRadarCanvas(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val textMeasurer = rememberTextMeasurer()
+    val colorScheme = MaterialTheme.colorScheme
+    val travelTokens = LocalTravelThemeTokens.current
+    val palette = remember(radarMapTheme, isAppLight, colorScheme, travelTokens) {
+        resolveRadarPalette(radarMapTheme, isAppLight, colorScheme, travelTokens)
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -1121,10 +1093,10 @@ private fun LiveOpenMapRadarCanvas(
             .clipToBounds()
             .background(
                 when (mapLayer) {
-                    FlightMapLayer.DARK_RADAR -> Color(0xFF0A0B0D)
+                    FlightMapLayer.DARK_RADAR -> palette.seaTop
                     FlightMapLayer.SATELLITE -> Color(0xFF0A0A0D)
                     FlightMapLayer.TERRAIN -> Color(0xFF0E0E12)
-                    FlightMapLayer.STREET -> Color(0xFF141418)
+                    FlightMapLayer.STREET -> if (palette.isLightSurface) palette.seaTop else Color(0xFF141418)
                 }
             )
     ) {
@@ -1297,8 +1269,12 @@ private fun LiveOpenMapRadarCanvas(
             }
 
             drawRect(
-                color = if (mapLayer == FlightMapLayer.DARK_RADAR) Color.Black.copy(alpha = 0.08f)
-                else Color.Black.copy(alpha = 0.20f)
+                color = when {
+                    !radarMapTheme.isTileMap && mapLayer == FlightMapLayer.DARK_RADAR ->
+                        palette.seaBottom.copy(alpha = 0.24f)
+                    mapLayer == FlightMapLayer.DARK_RADAR -> Color.Black.copy(alpha = 0.08f)
+                    else -> Color.Black.copy(alpha = 0.16f)
+                }
             )
 
             // 2. Nearby live aircraft silhouettes across open airspace (crisp white, class-scaled, real-time heading & motion)
@@ -1339,8 +1315,8 @@ private fun LiveOpenMapRadarCanvas(
                 jetPath.lineTo(pt.x - s * 0.20f, pt.y - s * 0.30f)
                 jetPath.close()
                 rotate(degrees = rot, pivot = pt) {
-                    drawPath(jetPath, color = Color.Black.copy(alpha = 0.72f), style = Stroke(width = 1.6.dp.toPx()))
-                    drawPath(jetPath, color = Color(0xFFF3F4F6))
+                    drawPath(jetPath, color = palette.planeOutline.copy(alpha = 0.78f), style = Stroke(width = 1.6.dp.toPx()))
+                    drawPath(jetPath, color = palette.planeFill.copy(alpha = 0.90f))
                 }
             }
 
@@ -1354,12 +1330,12 @@ private fun LiveOpenMapRadarCanvas(
                     }
                     drawPath(
                         remainPath,
-                        color = Color.Black.copy(alpha = 0.48f),
+                        color = palette.planeOutline.copy(alpha = 0.45f),
                         style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
                     )
                     drawPath(
                         remainPath,
-                        color = Color.White.copy(alpha = 0.76f),
+                        color = palette.arcRemain,
                         style = Stroke(
                             width = 2.4.dp.toPx(),
                             cap = StrokeCap.Round,
@@ -1373,23 +1349,23 @@ private fun LiveOpenMapRadarCanvas(
                         moveTo(flownOffsets.first().x, flownOffsets.first().y)
                         for (i in 1 until flownOffsets.size) lineTo(flownOffsets[i].x, flownOffsets[i].y)
                     }
-                    drawPath(flownPath, color = Color.Black.copy(alpha = 0.52f), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(flownPath, color = Color.White, style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(flownPath, color = palette.planeOutline.copy(alpha = 0.52f), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
+                    drawPath(flownPath, color = palette.arcPast, style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round))
                 }
 
                 // Origin & Destination airport badges
-                drawAirportLabel(textMeasurer, project(originLat, originLon), originLabel, Color.White, Color(0xFF0A0A0C))
+                drawAirportLabel(textMeasurer, project(originLat, originLon), originLabel, palette.pillBg, palette.pillFg)
                 if (hasRouteCoords) {
-                    drawAirportLabel(textMeasurer, project(destLat, destLon), destLabel, Color.White, Color(0xFF0A0A0C))
+                    drawAirportLabel(textMeasurer, project(destLat, destLon), destLabel, palette.pillBg, palette.pillFg)
                 }
 
-                // Small crisp heading-oriented active aircraft icon with subtle radar halo (no bulky badge or text clutter)
+                // Small crisp heading-oriented active aircraft icon with themed radar halo
                 val planePt = project(planeLat, planeLon)
                 drawCircle(
-                    color = Color(0xFF00F5D4).copy(alpha = 0.24f),
+                    color = palette.liveDot.copy(alpha = 0.28f),
                     radius = 16.dp.toPx(),
                     center = planePt,
-                    style = Stroke(width = 1.4.dp.toPx())
+                    style = Stroke(width = 1.6.dp.toPx())
                 )
                 val heading = featured.headingDeg?.toFloat() ?: 0f
                 rotate(degrees = heading, pivot = planePt) {
@@ -1413,8 +1389,8 @@ private fun LiveOpenMapRadarCanvas(
                         lineTo(planePt.x - s * 0.22f, planePt.y - s * 0.32f)
                         close()
                     }
-                    drawPath(jet, color = Color(0xFF04101B).copy(alpha = 0.88f), style = Stroke(width = 2.8.dp.toPx()))
-                    drawPath(jet, color = Color(0xFF00F5D4))
+                    drawPath(jet, color = palette.planeOutline, style = Stroke(width = 2.8.dp.toPx()))
+                    drawPath(jet, color = palette.liveDot)
                 }
             }
         }

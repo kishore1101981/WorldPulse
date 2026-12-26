@@ -57,11 +57,10 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "Realistic dark flight radar with crisp white, heading-oriented aircraft silhouettes and live 1-second motion.",
-        "Fixed fast downward scrolling crashes and removed prefilled tooltip hints from the 'Where to?' search box.",
-        "Calibrated flight pricing across domestic and international routes to match live fare tiers.",
-        "Compact World Time screen showing 5+ world clocks at once.",
-        "Instant startup restoration of your last selected theme and display mode, themed Update Screen & Notes, and merged Check for Updates & Notes."
+        "Selectable Flight Radar & Live Map themes: Auto, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",
+        "Synced map theme styling across the Flight Radar map section (inline & fullscreen) and the Live Map tab.",
+        "Realistic white, heading-oriented aircraft silhouettes with live 1-second position interpolation.",
+        "Instant startup restoration of your active theme and display mode, compact 5+ clock World Time layout, and calibrated flight pricing."
     )
 
     /**

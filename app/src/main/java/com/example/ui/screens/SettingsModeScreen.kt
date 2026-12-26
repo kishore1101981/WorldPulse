@@ -643,6 +643,15 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Flight Radar Map Themes & Live Visuals",
+                    highlights = listOf(
+                        "Added selectable Flight Radar & Live Map themes: Auto, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",
+                        "Synchronized your chosen radar theme across the inline Flight Radar map, fullscreen radar dialog, and the dedicated Live Map tab."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.12.0",
                     date = "Dark Radar, Crash Fix, Pricing & Compact Time",
                     highlights = listOf(
                         "Realistic dark Live Flight Radar with crisp white, heading-oriented aircraft icons and 1-second live position updates.",

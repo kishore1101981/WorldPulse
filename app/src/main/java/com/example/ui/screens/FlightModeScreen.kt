@@ -670,6 +670,7 @@ fun FlightModeScreen(
             val fullBg = if (isLight) Color(0xFFEEEEF1) else Color(0xFF0A0A0C)
             val fullFg = if (isLight) Color(0xFF0B0B0D) else Color.White
             val fullBorder = if (isLight) Color.Black.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.22f)
+            val selectedRadarTheme = RadarMapTheme.fromId(session.radarMapThemeId)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -686,6 +687,7 @@ fun FlightModeScreen(
                     nowMillis = nowMillis,
                     lastFetchedAtMillis = session.lastFetchedAtMillis,
                     isFullscreen = true,
+                    radarMapTheme = selectedRadarTheme,
                     onMinimize = { showHeroFullscreen = false },
                     modifier = Modifier
                         .fillMaxSize()
@@ -694,72 +696,85 @@ fun FlightModeScreen(
                         .displayCutoutPadding()
                 )
 
-                // Top-left pill back button & Flight tag
-                Row(
+                // Top-left pill back button, Flight tag & Radar Map Theme strip
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
                         .displayCutoutPadding()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = if (isLight) Color.White.copy(alpha = 0.92f) else Color(0xFF121216).copy(alpha = 0.92f),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .border(0.9.dp, fullBorder, RoundedCornerShape(percent = 50))
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showHeroFullscreen = false
-                            }
-                            .testTag("hero_fullscreen_back_pill")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back from fullscreen radar",
-                                tint = fullFg,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Back",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = fullFg
-                            )
-                        }
-                    }
-
-                    featuredFlight?.let { active ->
-                        val times = remember(active.hex, active.route, nowMillis, session.distanceUnit) {
-                            active.computeScheduleTimes(
-                                nowMillis = nowMillis,
-                                fallbackAirport = nearestAirport,
-                                distanceUnit = session.distanceUnit
-                            )
-                        }
                         Surface(
                             shape = RoundedCornerShape(percent = 50),
                             color = if (isLight) Color.White.copy(alpha = 0.92f) else Color(0xFF121216).copy(alpha = 0.92f),
-                            modifier = Modifier.border(0.8.dp, fullBorder, RoundedCornerShape(percent = 50))
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .border(0.9.dp, fullBorder, RoundedCornerShape(percent = 50))
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    showHeroFullscreen = false
+                                }
+                                .testTag("hero_fullscreen_back_pill")
                         ) {
-                            Text(
-                                text = "${active.iataCode} · ${active.airline} · ${times.totalDurationLabel}",
-                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
-                                color = fullFg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back from fullscreen radar",
+                                    tint = fullFg,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Back",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = fullFg
+                                )
+                            }
+                        }
+
+                        featuredFlight?.let { active ->
+                            val times = remember(active.hex, active.route, nowMillis, session.distanceUnit) {
+                                active.computeScheduleTimes(
+                                    nowMillis = nowMillis,
+                                    fallbackAirport = nearestAirport,
+                                    distanceUnit = session.distanceUnit
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = if (isLight) Color.White.copy(alpha = 0.92f) else Color(0xFF121216).copy(alpha = 0.92f),
+                                modifier = Modifier.border(0.8.dp, fullBorder, RoundedCornerShape(percent = 50))
+                            ) {
+                                Text(
+                                    text = "${active.iataCode} · ${active.airline} · ${times.totalDurationLabel}",
+                                    style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
+                                    color = fullFg,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
                         }
                     }
+
+                    RadarMapThemeSelectorStrip(
+                        selectedTheme = selectedRadarTheme,
+                        isLight = isLight,
+                        onSelectTheme = { theme ->
+                            LiveRadarSession.setRadarMapTheme(theme.name)
+                        }
+                    )
                 }
             }
         }
@@ -940,6 +955,10 @@ fun FlightModeScreen(
                         nowMillis = nowMillis,
                         lastFetchedAtMillis = session.lastFetchedAtMillis,
                         distanceUnit = session.distanceUnit,
+                        radarMapTheme = RadarMapTheme.fromId(session.radarMapThemeId),
+                        onSelectRadarTheme = { theme ->
+                            LiveRadarSession.setRadarMapTheme(theme.name)
+                        },
                         isLight = isLight,
                         gpsCoordinatesText = gpsCoordinatesText,
                         hasCustomWallpaper = hasCustomWallpaper,
@@ -1397,6 +1416,8 @@ private fun LiveRadarHero(
     nowMillis: Long,
     lastFetchedAtMillis: Long,
     distanceUnit: DistanceUnit,
+    radarMapTheme: RadarMapTheme,
+    onSelectRadarTheme: (RadarMapTheme) -> Unit,
     isLight: Boolean,
     gpsCoordinatesText: String,
     hasCustomWallpaper: Boolean,
@@ -1517,7 +1538,13 @@ private fun LiveRadarHero(
                 }
             }
 
-            // 2. Clipped, rounded Nothing OS dotted-matrix live radar frame
+            // 2. Map Theme Selector Pills + Clipped Live Radar Viewport
+            RadarMapThemeSelectorStrip(
+                selectedTheme = radarMapTheme,
+                isLight = isLight,
+                onSelectTheme = onSelectRadarTheme
+            )
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1535,6 +1562,7 @@ private fun LiveRadarHero(
                     nowMillis = nowMillis,
                     lastFetchedAtMillis = lastFetchedAtMillis,
                     isFullscreen = false,
+                    radarMapTheme = radarMapTheme,
                     onMaximize = onMaximizeMap,
                     modifier = Modifier.fillMaxSize()
                 )

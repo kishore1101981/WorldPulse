@@ -671,14 +671,13 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "Realistic dark live flight radar map, instant theme & display mode restoration, themed update screen, faster scrolling stability, and compact World Time view.",
+            notes = "Flight Radar & Live Map themes (Cyan Night, Amber HUD, ATC Green, Monochrome, Satellite, Terrain & Street), synced across inline, fullscreen, and Live Map views.",
             changelogItems = listOf(
-                "Realistic dark-mode live flight radar map with heading-oriented, size-scaled aircraft icons.",
-                "Fixed fast downward scrolling crash caused by duplicate airport list keys.",
-                "App now opens immediately in your last selected theme and display mode, applied consistently to the Update Screen & Notes.",
-                "Merged update controls into a single Check for Updates & Notes button and removed the duplicate Widgets section in Settings.",
-                "Compacted the World Time header so at least five world clocks fit on one screen.",
-                "Recalibrated flight fare guide estimates with one-tap live fare verification."
+                "Added 10 selectable map themes in the Flight Radar map section (inline & fullscreen) and Live Map tab.",
+                "Customize your radar palette with Auto, Dark Radar, Cyan Night, Monochrome, Amber HUD, ATC Green, Day Chart, Satellite, Terrain, and Street.",
+                "Fixed fast downward scrolling crash and prefilled search tooltip text, plus calibrated regional flight fares.",
+                "Instant startup restoration of your last selected theme and display mode across Settings and App Update & Notes.",
+                "Compacted World Time header to display 5+ world clocks simultaneously."
             ),
             isDirectApk = false
         )
