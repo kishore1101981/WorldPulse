@@ -136,55 +136,29 @@ fun SettingsModeScreen(
     var isSharingApk by remember { mutableStateOf(false) }
     val installedApkSize = remember(context) { AppApkSharer.installedApkSizeLabel(context) }
 
-    var pickHome by remember { mutableStateOf(false) }
-    var pickForeign by remember { mutableStateOf(false) }
-
     // Settings accordion states — ALL collapsed by default, single-open accordion behavior
     var expandThemes by remember { mutableStateOf(false) }
     var expandUpdates by remember { mutableStateOf(false) }
-    var expandCurrencies by remember { mutableStateOf(false) }
     var expandFeatures by remember { mutableStateOf(false) }
     var expandChangelog by remember { mutableStateOf(false) }
     var expandDeveloper by remember { mutableStateOf(false) }
-    var expandUsage by remember { mutableStateOf(false) }
     var expandWidgets by remember { mutableStateOf(false) }
-    val allSettingsExpanded = expandThemes && expandUpdates && expandCurrencies && expandFeatures &&
-        expandChangelog && expandDeveloper && expandUsage && expandWidgets
+    val allSettingsExpanded = expandThemes && expandUpdates && expandFeatures &&
+        expandChangelog && expandDeveloper && expandWidgets
 
     fun toggleSettingsSection(key: String) {
         val nextThemes = if (key == "themes") !expandThemes else false
         val nextUpdates = if (key == "updates") !expandUpdates else false
-        val nextCurrencies = if (key == "currencies") !expandCurrencies else false
         val nextFeatures = if (key == "features") !expandFeatures else false
         val nextChangelog = if (key == "changelog") !expandChangelog else false
         val nextDeveloper = if (key == "developer") !expandDeveloper else false
-        val nextUsage = if (key == "usage") !expandUsage else false
         val nextWidgets = if (key == "widgets") !expandWidgets else false
         expandThemes = nextThemes
         expandUpdates = nextUpdates
-        expandCurrencies = nextCurrencies
         expandFeatures = nextFeatures
         expandChangelog = nextChangelog
         expandDeveloper = nextDeveloper
-        expandUsage = nextUsage
         expandWidgets = nextWidgets
-    }
-
-    if (pickHome) {
-        CurrencyPickerDialog(
-            title = "Home Currency",
-            selectedCode = homeCurrency,
-            onSelect = onSelectHome,
-            onDismiss = { pickHome = false }
-        )
-    }
-    if (pickForeign) {
-        CurrencyPickerDialog(
-            title = "Travel / Foreign Currency",
-            selectedCode = foreignCurrency,
-            onSelect = onSelectForeign,
-            onDismiss = { pickForeign = false }
-        )
     }
 
     Column(
@@ -280,7 +254,7 @@ fun SettingsModeScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Themes, live updates & currency defaults",
+                        text = "Themes, updates & app guide",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -301,11 +275,9 @@ fun SettingsModeScreen(
                             val target = !allSettingsExpanded
                             expandThemes = target
                             expandUpdates = target
-                            expandCurrencies = target
                             expandFeatures = target
                             expandChangelog = target
                             expandDeveloper = target
-                            expandUsage = target
                             expandWidgets = target
                         }
                         .testTag("settings_toggle_all_button")
@@ -588,157 +560,7 @@ fun SettingsModeScreen(
             }
         }
 
-        // 3. Currencies & Exchange Rates
-        item(key = "settings_currencies") {
-            val homeMeta = CurrencyMeta.byCode(homeCurrency)
-            val foreignMeta = CurrencyMeta.byCode(foreignCurrency)
-            CollapsibleSectionCard(
-                title = "Currencies & Exchange Rates",
-                subtitle = "$foreignCurrency → $homeCurrency · ${if (rateSnapshot.isLive) "Live" else "Cached"}",
-                icon = Icons.Outlined.CurrencyExchange,
-                expanded = expandCurrencies,
-                onToggleExpand = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    toggleSettingsSection("currencies")
-                },
-                isLight = isLight,
-                flowPhase = flowPhase,
-                accent = MaterialTheme.colorScheme.secondary,
-                testTag = "settings_section_currencies"
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CurrencyExchange,
-                            contentDescription = "Currencies",
-                            tint = MaterialTheme.colorScheme.secondary
-                        )
-                        Text(
-                            text = "Currencies & Live FX",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onRefreshRates()
-                        },
-                        enabled = !isSyncingRates,
-                        modifier = Modifier.testTag("settings_refresh_rates_button")
-                    ) {
-                        if (isSyncingRates) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Refresh FX rates",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.78f else 0.56f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(
-                            width = 0.75.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            pickHome = true
-                        }
-                        .testTag("settings_home_currency_row")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Home Currency",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${homeMeta.flag} ${homeMeta.code}",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.78f else 0.56f),
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(
-                            width = 0.75.dp,
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            pickForeign = true
-                        }
-                        .testTag("settings_travel_currency_row")
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Travel Currency",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${foreignMeta.flag} ${foreignMeta.code}",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Source: ${rateSnapshot.sourceLabel} · " +
-                        if (rateSnapshot.isLive) "Live rates cached for offline use." else "Using offline fallback rates.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            }
-        }
-
-        // 4. App Features Guide
+        // 3. App Features Guide (Concise)
         item(key = "settings_features") {
             CollapsibleSectionCard(
                 title = "Features Guide",
@@ -775,39 +597,32 @@ fun SettingsModeScreen(
 
                 FeatureGuideRow(
                     icon = Icons.Outlined.Flight,
-                    title = "Live Flight Radar, Open Map & Forecast",
-                    description = "Search routes with 14-day fare trends, explore live aircraft on Terrain/Satellite/Street Open Map API layers, view terminal amenities, and Pin Live alerts."
+                    title = "Live Flight Radar",
+                    description = "Dot-matrix world map, heading-oriented aircraft markers, and worldwide airport search."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Schedule,
-                    title = "Global Time Zones & City Search",
-                    description = "Auto-detects your GPS timezone, searches 55+ countries with grouped capitals & cities (including multi-zone nations), and scrubs ±12 hours."
+                    title = "World Time",
+                    description = "GPS timezone, global city search, and ±12 hr scrubber."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.CurrencyExchange,
-                    title = "Currency & All-in-One Converter Hub",
-                    description = "Live FX across ${com.example.data.model.CurrencyMeta.supported.size} currencies plus Length, Area, Volume, Weight, Temperature, Speed, Pressure, Power, and Binary/Octal/Decimal/Hex converters."
+                    title = "Unit & FX Converter",
+                    description = "Live currency rates plus length, weight, temperature, speed & base converters."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Translate,
-                    title = "Voice & Fullscreen Auto-Translator",
-                    description = "Tap or hold to speak across ${LanguageOption.supported.size} languages — automatically translates and speaks aloud as soon as you stop talking."
+                    title = "Voice Translator",
+                    description = "Tap or hold to speak, translate, and listen across ${LanguageOption.supported.size} languages."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Palette,
-                    title = "Curated Themes",
-                    description = "Switch across Minimal Vibrant, AMOLED Neon, Pastel Dove, Glass, Retro 80s, Monochrome, iOS-Inspired, Nature, 3D Depth, and OEM Stock."
-                )
-
-                Text(
-                    text = "Standalone build · Offline-first local storage · Zero ads or third-party tracking.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
+                    title = "15 Themes & 7 Modes",
+                    description = "Curated visual styles with Light, Dark, OLED, Pitch Black, Half & Warm Light."
                 )
             }
             }
@@ -878,7 +693,7 @@ fun SettingsModeScreen(
                     date = "UI Revamp & Live Open Map",
                     highlights = listOf(
                         "Revamped Flight Search with world map route arc, Round Trip/One Way switcher, stacked FROM/TO cards with vertical swap, 2x2 Depart/Return/Passengers/Class grid, 14-day dotted forecast chart, and Active Live Activity progress.",
-                        "Added dedicated Live Map tab connected to public Open Map APIs (OpenTopoMap Terrain, Esri Satellite, and OpenStreetMap Street) with aircraft radar overlays and search.",
+                        "Added dedicated Live Map tab with Terrain, Satellite, and Street layers, aircraft radar overlays, and search.",
                         "Added smooth fade-in from right and fade-out to right animations across all popups, and cleaned up Settings theme headers."
                     )
                 )
@@ -894,11 +709,11 @@ fun SettingsModeScreen(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ChangelogVersionRow(
                     version = "v3.3",
-                    date = "Flights Search, 55 Currencies & 10 Themes",
+                    date = "Flights Search, 55 Currencies & Themes",
                     highlights = listOf(
-                        "Google Flights-style route search in Flights with GPS-detected Source, Destination combo box, and Economy / Premium / Business / First Class fare estimates.",
+                        "Route search in Flights with GPS-detected Source, Destination combo box, and Economy / Premium / Business / First Class fare estimates.",
                         "55 global currencies with searchable picker, FX markup estimator, quick conversion table, multi-currency compare, and central bank/banknote facts.",
-                        "10 curated themes (Minimal Vibrant, AMOLED Neon, Pastel Dove, Glass, Retro 80s, Monochrome, iOS-Inspired, Nature, 3D Depth, OEM Stock) plus bouncy tab transitions & zero sound effects.",
+                        "Curated visual themes plus bouncy tab transitions & zero sound effects.",
                         "Home-screen widgets for Flights, Currency Converter, and World Time, plus year-round global seasonal animations in the app title."
                     )
                 )
@@ -1070,86 +885,7 @@ fun SettingsModeScreen(
             }
         }
 
-        // 7. Google AI Studio Usage & Rate Limits browser shortcut
-        item(key = "settings_ai_studio_usage") {
-            CollapsibleSectionCard(
-                title = "API Usage & Rate Limits",
-                subtitle = "Inspect quota status in browser",
-                icon = Icons.Outlined.Analytics,
-                expanded = expandUsage,
-                onToggleExpand = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    toggleSettingsSection("usage")
-                },
-                isLight = isLight,
-                flowPhase = flowPhase,
-                testTag = "settings_ai_studio_usage_card"
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Analytics,
-                        contentDescription = "AI Studio usage and rate limits",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Column {
-                        Text(
-                            text = "AI Studio Usage & Limits",
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Live daily tokens & model quotas",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-
-                Text(
-                    text = "Check your live daily token usage, % used, and remaining quota for each model in Google AI Studio. Because no public quota API exists for apps, this opens the official dashboard in your browser.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            val usageIntent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse("https://aistudio.google.com/rate-limit")
-                            )
-                            context.startActivity(usageIntent)
-                        }.onFailure {
-                            Toast.makeText(context, "Could not open browser", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .testTag("settings_ai_studio_usage_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.OpenInBrowser,
-                        contentDescription = "Open Google AI Studio rate limits",
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Open AI Studio Rate Limits")
-                }
-            }
-            }
-        }
-
-        // 8. Home Screen Widgets & OEM Theme Hub
+        // 6. Home Screen Widgets
         item(key = "settings_home_widgets") {
             CollapsibleSectionCard(
                 title = "Home Screen Widgets",

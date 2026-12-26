@@ -69,11 +69,12 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
     val nothingTrack = Color.White.copy(alpha = 0.14f)
 
     return when (theme) {
-        AppThemeOption.NOTHING_OS,
-        AppThemeOption.MINIMALIST_MONO -> ThemeUpdateVisuals(
+        AppThemeOption.MONOCHROME,
+        AppThemeOption.MINIMALIST_FLAT,
+        AppThemeOption.HIGH_CONTRAST -> ThemeUpdateVisuals(
             backdropColor = nothingObsidian,
             waveColor = Color(0xFFFFFFFF),
-            waveSecondaryColor = Color(0xFFD71921),
+            waveSecondaryColor = Color(0xFFA1A1AA),
             trackColor = nothingTrack,
             particleColor = Color.White.copy(alpha = 0.42f),
             particleStyle = UpdateParticleStyle.SNOWFLAKES,
@@ -81,70 +82,89 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
             waveAmplitudeDp = 4.6f,
             speedMillis = 2_800
         )
-        AppThemeOption.AMOLED_NEON -> ThemeUpdateVisuals(
+        AppThemeOption.OLED_DARK -> ThemeUpdateVisuals(
             backdropColor = Color.Black,
-            waveColor = Color(0xFF00F5D4),
-            waveSecondaryColor = Color(0xFFFF2E93),
+            waveColor = Color(0xFF2979FF),
+            waveSecondaryColor = Color(0xFF60A5FA),
             trackColor = Color.White.copy(alpha = 0.16f),
-            particleColor = Color(0xFF00F5D4).copy(alpha = 0.56f),
+            particleColor = Color(0xFF60A5FA).copy(alpha = 0.56f),
             particleStyle = UpdateParticleStyle.SPARKLES,
             waveCount = 18,
-            waveAmplitudeDp = 6.0f,
+            waveAmplitudeDp = 5.6f,
             speedMillis = 2_200
         )
-        AppThemeOption.RETRO_NEON_80S -> ThemeUpdateVisuals(
+        AppThemeOption.CYBERPUNK_NEON -> ThemeUpdateVisuals(
             backdropColor = nothingObsidian,
-            waveColor = Color(0xFFFF00A8),
-            waveSecondaryColor = Color(0xFF00E5FF),
+            waveColor = Color(0xFF00F0FF),
+            waveSecondaryColor = Color(0xFFFF00C8),
             trackColor = nothingTrack,
-            particleColor = Color(0xFF00E5FF).copy(alpha = 0.52f),
+            particleColor = Color(0xFF00F0FF).copy(alpha = 0.52f),
             particleStyle = UpdateParticleStyle.DIAMONDS,
             waveCount = 20,
             waveAmplitudeDp = 6.0f,
             speedMillis = 2_100
         )
-        AppThemeOption.ONEPLUS_OXYGENOS -> ThemeUpdateVisuals(
+        AppThemeOption.NEO_BRUTALISM -> ThemeUpdateVisuals(
             backdropColor = nothingObsidian,
-            waveColor = Color(0xFFEB0028),
-            waveSecondaryColor = Color(0xFF22D3EE),
+            waveColor = Color(0xFFFFE600),
+            waveSecondaryColor = Color(0xFFFF3E9D),
             trackColor = nothingTrack,
-            particleColor = Color(0xFFEB0028).copy(alpha = 0.48f),
-            particleStyle = UpdateParticleStyle.SPARKLES,
+            particleColor = Color(0xFFFF3E9D).copy(alpha = 0.48f),
+            particleStyle = UpdateParticleStyle.DIAMONDS,
             waveCount = 16,
+            waveAmplitudeDp = 5.4f,
+            speedMillis = 2_300
+        )
+        AppThemeOption.RETRO_Y2K -> ThemeUpdateVisuals(
+            backdropColor = nothingObsidian,
+            waveColor = Color(0xFFA3E635),
+            waveSecondaryColor = Color(0xFFCBD5E1),
+            trackColor = nothingTrack,
+            particleColor = Color(0xFFA3E635).copy(alpha = 0.48f),
+            particleStyle = UpdateParticleStyle.SPARKLES,
+            waveCount = 18,
+            waveAmplitudeDp = 5.6f,
+            speedMillis = 2_350
+        )
+        AppThemeOption.PASTEL_COZY -> ThemeUpdateVisuals(
+            backdropColor = nothingObsidian,
+            waveColor = Color(0xFFD6BCFA),
+            waveSecondaryColor = Color(0xFFFED7AA),
+            trackColor = nothingTrack,
+            particleColor = Color(0xFFA7F3D0).copy(alpha = 0.46f),
+            particleStyle = UpdateParticleStyle.PETALS,
+            waveCount = 14,
             waveAmplitudeDp = 5.2f,
-            speedMillis = 2_400
-        )
-        AppThemeOption.PASTEL_DOVE -> ThemeUpdateVisuals(
-            backdropColor = nothingObsidian,
-            waveColor = Color(0xFFA78BFA),
-            waveSecondaryColor = Color(0xFFF472B6),
-            trackColor = nothingTrack,
-            particleColor = Color(0xFFF472B6).copy(alpha = 0.45f),
-            particleStyle = UpdateParticleStyle.PETALS,
-            waveCount = 14,
-            waveAmplitudeDp = 5.4f,
             speedMillis = 3_000
         )
-        AppThemeOption.NATURE_SEASONAL -> ThemeUpdateVisuals(
+        AppThemeOption.MATERIAL_YOU,
+        AppThemeOption.WARM_EARTHY -> ThemeUpdateVisuals(
             backdropColor = nothingObsidian,
-            waveColor = Color(0xFF4ADE80),
-            waveSecondaryColor = Color(0xFFA3E635),
+            waveColor = Color(0xFF7CA48C),
+            waveSecondaryColor = Color(0xFFC06040),
             trackColor = nothingTrack,
-            particleColor = Color(0xFF86EFAC).copy(alpha = 0.48f),
+            particleColor = Color(0xFFB5CCBC).copy(alpha = 0.46f),
             particleStyle = UpdateParticleStyle.PETALS,
             waveCount = 14,
-            waveAmplitudeDp = 5.4f,
+            waveAmplitudeDp = 5.2f,
             speedMillis = 3_000
         )
-        AppThemeOption.NEOMORPHIC_GLASS,
-        AppThemeOption.EDITORIAL_IOS,
-        AppThemeOption.APPLE_IOS,
-        AppThemeOption.VIVO_FUNTOUCH,
-        AppThemeOption.OPPO_COLOROS,
-        AppThemeOption.HUAWEI_HARMONYOS -> ThemeUpdateVisuals(
+        AppThemeOption.GLASSMORPHISM -> ThemeUpdateVisuals(
             backdropColor = nothingObsidian,
             waveColor = Color(0xFF60A5FA),
-            waveSecondaryColor = Color(0xFF2DD4BF),
+            waveSecondaryColor = Color(0xFFC084FC),
+            trackColor = nothingTrack,
+            particleColor = Color.White.copy(alpha = 0.42f),
+            particleStyle = UpdateParticleStyle.AURORA,
+            waveCount = 18,
+            waveAmplitudeDp = 5.8f,
+            speedMillis = 2_400
+        )
+        AppThemeOption.NEUMORPHISM,
+        AppThemeOption.CORPORATE_FINTECH -> ThemeUpdateVisuals(
+            backdropColor = nothingObsidian,
+            waveColor = Color(0xFF60A5FA),
+            waveSecondaryColor = Color(0xFF0D9488),
             trackColor = nothingTrack,
             particleColor = Color.White.copy(alpha = 0.36f),
             particleStyle = UpdateParticleStyle.BUBBLES,
@@ -152,32 +172,17 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
             waveAmplitudeDp = 5.0f,
             speedMillis = 2_700
         )
-        AppThemeOption.INTERACTIVE_3D -> ThemeUpdateVisuals(
+        AppThemeOption.EDITORIAL_MAGAZINE,
+        AppThemeOption.ILLUSTRATED_STORYTELLING -> ThemeUpdateVisuals(
             backdropColor = nothingObsidian,
-            waveColor = Color(0xFF818CF8),
-            waveSecondaryColor = Color(0xFF38BDF8),
+            waveColor = Color(0xFFE86F51),
+            waveSecondaryColor = Color(0xFFE9C46A),
             trackColor = nothingTrack,
-            particleColor = Color(0xFF38BDF8).copy(alpha = 0.50f),
-            particleStyle = UpdateParticleStyle.AURORA,
-            waveCount = 18,
-            waveAmplitudeDp = 6.0f,
-            speedMillis = 2_400
-        )
-        AppThemeOption.MINIMAL_VIBRANT,
-        AppThemeOption.OEM_STOCK_HUB,
-        AppThemeOption.SAMSUNG_ONE_UI,
-        AppThemeOption.XIAOMI_HYPEROS,
-        AppThemeOption.GOOGLE_PIXEL,
-        AppThemeOption.SONY_XPERIA -> ThemeUpdateVisuals(
-            backdropColor = nothingObsidian,
-            waveColor = if (theme == AppThemeOption.XIAOMI_HYPEROS) Color(0xFFFF8533) else Color(0xFF60A5FA),
-            waveSecondaryColor = Color.White,
-            trackColor = nothingTrack,
-            particleColor = Color.White.copy(alpha = 0.40f),
+            particleColor = Color(0xFFE9C46A).copy(alpha = 0.42f),
             particleStyle = UpdateParticleStyle.SPARKLES,
-            waveCount = 16,
-            waveAmplitudeDp = 5.2f,
-            speedMillis = 2_600
+            waveCount = 15,
+            waveAmplitudeDp = 5.0f,
+            speedMillis = 2_650
         )
     }
 }

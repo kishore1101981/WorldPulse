@@ -2,6 +2,13 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.11.0 (2026-12-26)
+- **15 Redesigned Themes & 7 Display Modes**: Replaced the previous theme list with Material You, OLED Dark Mode, Minimalist Flat, Glassmorphism, Neumorphism, Editorial / Magazine, Neo-Brutalism, Warm Earthy, Cyberpunk / Neon, Pastel / Cozy, High-Contrast, Corporate / Fintech, Retro / Y2K, Monochrome, and Illustrated Storytelling. Added Follow Phone Settings, Light, Dark, OLED Dark, Pitch Black, Half Light, and Warm Light display modes, compact right-side typography/color previews, and kept the Random Theme button.
+- **Streamlined Settings & Working Update Check**: Removed Currency & Exchange Rates and API Usage & Rate Limits sections, made the Features Guide concise, and added live spinner + status feedback to the Check for update button inside View App Update Screen & Notes.
+- **Top Header Home Screen Widgets**: Added a compact icon-only Widgets button in the header bar for one-tap pinning of Flight, Currency, or World Time widgets.
+- **Expanded Worldwide Destinations & Nearest Airport Suggestions**: Added Antarctica, Greenland, Changzhou (`CZX`), Wuxi (`WUX`), and additional global countries/territories. Removed prefilled example text from search inputs and added nearest-airport suggestions (including for non-airport cities like Weiler and Syke).
+- **Dot-Matrix World Radar & Live Telemetry**: Replaced solid landmass fills with a glowing dot-matrix world map (including Greenland & Antarctica), replaced bulky aircraft map badges with sleek heading-oriented aircraft icons, fixed Cabin Class pill layout clipping, removed external brand names from the UI, and removed simulated flight fallbacks so unavailable live data is clearly indicated.
+
 ## v3.10.3 (2026-12-26)
 - **Pinned Glowing Settings Back Header**: Moved the Settings header bar (including the continuously glowing back button, title, and Expand All / Collapse toggle) outside the scrollable list so your back button stays permanently visible while scrolling through Settings.
 

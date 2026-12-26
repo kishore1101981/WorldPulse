@@ -47,9 +47,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CurrencyExchange
+import androidx.compose.material.icons.outlined.Flight
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -57,6 +63,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -120,15 +127,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
-            val useLightMode = when (state.appearanceMode) {
-                com.example.ui.theme.AppearanceMode.SYSTEM ->
-                    if (state.selectedTheme.isDarkPreferred) false else !systemDark
-                com.example.ui.theme.AppearanceMode.LIGHT -> true
-                com.example.ui.theme.AppearanceMode.DARK -> false
-            }
+            val useLightMode = state.appearanceMode.isDarkOverride?.let { !it }
+                ?: if (state.selectedTheme.isDarkPreferred) false else !systemDark
             QuickPocketTheme(
                 themeOption = state.selectedTheme,
-                useLightMode = useLightMode
+                useLightMode = useLightMode,
+                appearanceMode = state.appearanceMode
             ) {
                 QuickPocketApp(viewModel = viewModel, useLightMode = useLightMode)
             }
@@ -168,6 +172,7 @@ private fun QuickPocketApp(
     val view = LocalView.current
     val context = LocalContext.current
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    var showWidgetsDialog by rememberSaveable { mutableStateOf(false) }
     var recentUpgradeSummary by remember {
         mutableStateOf<AppUpgradeSummary?>(AppUpgradeTracker.checkForRecentUpgrade(context))
     }
@@ -344,6 +349,7 @@ private fun QuickPocketApp(
                         isLight = useLightMode,
                         isSettingsOpen = state.activeMode == AppMode.SETTINGS,
                         compactLandscape = isLandscapeCompact,
+                        onOpenWidgets = { showWidgetsDialog = true },
                         onOpenSettings = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (state.activeMode == AppMode.SETTINGS) {
@@ -562,6 +568,95 @@ private fun QuickPocketApp(
         )
     }
 
+    if (showWidgetsDialog) {
+        AlertDialog(
+            onDismissRequest = { showWidgetsDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.Widgets,
+                    contentDescription = "Home Screen Widgets",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text(
+                    text = "Home Screen Widgets",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Pin a live widget to your home screen:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
+                                    context,
+                                    com.example.widget.FlightWidgetProvider::class.java
+                                )
+                                showWidgetsDialog = false
+                            },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                        ) {
+                            Icon(Icons.Outlined.Flight, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Flight", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
+                                    context,
+                                    com.example.widget.CurrencyWidgetProvider::class.java
+                                )
+                                showWidgetsDialog = false
+                            },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                        ) {
+                            Icon(Icons.Outlined.CurrencyExchange, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("FX", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
+                                    context,
+                                    com.example.widget.WorldTimeWidgetProvider::class.java
+                                )
+                                showWidgetsDialog = false
+                            },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                        ) {
+                            Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Time", maxLines = 1)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showWidgetsDialog = false }) {
+                    Text("Close")
+                }
+            }
+        )
+    }
+
     val pendingRelease = state.availableRelease
     val isShowingUpdatePrompt = !showSplash && state.isUpdateScreenVisible && pendingRelease != null
     if (isShowingUpdatePrompt && pendingRelease != null) {
@@ -569,6 +664,8 @@ private fun QuickPocketApp(
             release = pendingRelease,
             stage = state.updateStage,
             themeOption = state.selectedTheme,
+            isCheckingUpdates = state.isCheckingUpdates,
+            statusHint = state.updateStatusHint,
             onPrimaryAction = viewModel::onUpdatePrimaryAction,
             onDismiss = viewModel::dismissUpdateScreen,
             onDownloadInBrowser = viewModel::openUpdateInBrowser

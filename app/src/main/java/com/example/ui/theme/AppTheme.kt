@@ -11,9 +11,20 @@ import kotlinx.coroutines.flow.map
 private val Context.travelThemeDataStore by preferencesDataStore(name = "travel_theme_prefs")
 
 enum class AppearanceMode(val id: String, val label: String) {
-    SYSTEM("system", "Follow Phone"),
+    SYSTEM("system", "Follow Phone Settings"),
     LIGHT("light", "Light"),
-    DARK("dark", "Dark");
+    DARK("dark", "Dark"),
+    OLED_DARK("oled_dark", "OLED Dark"),
+    PITCH_BLACK("pitch_black", "Pitch Black"),
+    HALF_LIGHT("half_light", "Half Light"),
+    WARM_LIGHT("warm_light", "Warm Light");
+
+    val isDarkOverride: Boolean?
+        get() = when (this) {
+            SYSTEM -> null
+            LIGHT, HALF_LIGHT, WARM_LIGHT -> false
+            DARK, OLED_DARK, PITCH_BLACK -> true
+        }
 
     companion object {
         fun fromId(id: String?): AppearanceMode =
@@ -22,7 +33,7 @@ enum class AppearanceMode(val id: String, val label: String) {
 }
 
 /**
- * 10 curated WorldPulse themes replacing the old 21-theme & wallpaper backdrop system.
+ * 15 curated WorldPulse themes.
  */
 enum class AppTheme(
     val id: String,
@@ -42,104 +53,248 @@ enum class AppTheme(
     val nebulaGlowB: Color,
     val nebulaGlowC: Color
 ) {
-    MINIMAL_VIBRANT(
-        id = "minimal_vibrant",
-        displayName = "Minimal Vibrant",
-        shortTag = "VIBRANT",
-        subtitle = "Clean layouts with punchy accent colors",
-        fontSummary = "Plus Jakarta Sans",
+    MATERIAL_YOU(
+        id = "material_you",
+        displayName = "Material You",
+        shortTag = "M3 SAGE",
+        subtitle = "Sage dynamic colors, 24dp cards & pill navigation",
+        fontSummary = "Roboto Flex",
         isLight = true,
         isDarkPreferred = false,
         isGlassEffect = false,
-        swatchPrimary = Color(0xFF2563EB),
-        swatchSecondary = Color(0xFF10B981),
-        swatchBg = Color(0xFFF7F9FC),
-        logoLetterColor = Color(0xFF0F172A),
-        logoAccentColor = Color(0xFF2563EB),
-        nebulaGlowA = Color(0xFF2563EB),
-        nebulaGlowB = Color(0xFF10B981),
-        nebulaGlowC = Color(0xFFF59E0B)
+        swatchPrimary = Color(0xFF3E6A52),
+        swatchSecondary = Color(0xFF5D7A68),
+        swatchBg = Color(0xFFF3F6F2),
+        logoLetterColor = Color(0xFF19211C),
+        logoAccentColor = Color(0xFF3E6A52),
+        nebulaGlowA = Color(0xFF4C8063),
+        nebulaGlowB = Color(0xFF7CA48C),
+        nebulaGlowC = Color(0xFFB5CCBC)
     ),
-    AMOLED_NEON(
-        id = "amoled_neon",
-        displayName = "Dark / AMOLED Neon",
-        shortTag = "AMOLED",
-        subtitle = "Pitch-black OLED battery saver with neon glow",
-        fontSummary = "Space Grotesk · JetBrains Mono",
+    OLED_DARK(
+        id = "oled_dark",
+        displayName = "OLED Dark Mode",
+        shortTag = "OLED",
+        subtitle = "Pitch-black #000000, #121212 cards & electric blue",
+        fontSummary = "Inter",
         isLight = false,
         isDarkPreferred = true,
         isGlassEffect = false,
-        swatchPrimary = Color(0xFF00F5D4),
-        swatchSecondary = Color(0xFFFF2E93),
+        swatchPrimary = Color(0xFF2979FF),
+        swatchSecondary = Color(0xFF60A5FA),
         swatchBg = Color(0xFF000000),
         logoLetterColor = Color(0xFFFFFFFF),
-        logoAccentColor = Color(0xFF00F5D4),
-        nebulaGlowA = Color(0xFF00F5D4),
-        nebulaGlowB = Color(0xFFFF2E93),
-        nebulaGlowC = Color(0xFF38BDF8)
+        logoAccentColor = Color(0xFF2979FF),
+        nebulaGlowA = Color(0xFF2979FF),
+        nebulaGlowB = Color(0xFF00B0FF),
+        nebulaGlowC = Color(0xFF1E3A8A)
     ),
-    PASTEL_DOVE(
-        id = "pastel_dove",
-        displayName = "Pastel Square-Circle",
-        shortTag = "PASTEL",
-        subtitle = "Soft Dove-style rounded shapes & calm tones",
-        fontSummary = "Poppins",
+    MINIMALIST_FLAT(
+        id = "minimalist_flat",
+        displayName = "Minimalist Flat",
+        shortTag = "FLAT",
+        subtitle = "Clean white, generous whitespace, thin dividers, no shadows",
+        fontSummary = "Inter",
         isLight = true,
         isDarkPreferred = false,
         isGlassEffect = false,
-        swatchPrimary = Color(0xFF8B5CF6),
-        swatchSecondary = Color(0xFFF472B6),
-        swatchBg = Color(0xFFFAF6FB),
-        logoLetterColor = Color(0xFF312E42),
-        logoAccentColor = Color(0xFF8B5CF6),
-        nebulaGlowA = Color(0xFFC4B5FD),
-        nebulaGlowB = Color(0xFFFBCFE8),
-        nebulaGlowC = Color(0xFFBAE6FD)
+        swatchPrimary = Color(0xFF18181B),
+        swatchSecondary = Color(0xFF64748B),
+        swatchBg = Color(0xFFFFFFFF),
+        logoLetterColor = Color(0xFF09090B),
+        logoAccentColor = Color(0xFF18181B),
+        nebulaGlowA = Color(0xFFE2E8F0),
+        nebulaGlowB = Color(0xFFCBD5E1),
+        nebulaGlowC = Color(0xFF94A3B8)
     ),
-    NEOMORPHIC_GLASS(
-        id = "neomorphic_glass",
-        displayName = "Neomorphic / Glass",
+    GLASSMORPHISM(
+        id = "glassmorphism",
+        displayName = "Glassmorphism",
         shortTag = "GLASS",
-        subtitle = "Translucent frosted cards with soft depth",
-        fontSummary = "Inter",
+        subtitle = "Frosted translucent cards & vibrant mesh gradients",
+        fontSummary = "Plus Jakarta Sans",
         isLight = false,
         isDarkPreferred = true,
         isGlassEffect = true,
         swatchPrimary = Color(0xFF60A5FA),
-        swatchSecondary = Color(0xFF2DD4BF),
+        swatchSecondary = Color(0xFFC084FC),
         swatchBg = Color(0xFF0F172A),
         logoLetterColor = Color(0xFFF8FAFC),
         logoAccentColor = Color(0xFF60A5FA),
         nebulaGlowA = Color(0xFF3B82F6),
-        nebulaGlowB = Color(0xFF14B8A6),
-        nebulaGlowC = Color(0xFF94A3B8)
+        nebulaGlowB = Color(0xFFA855F7),
+        nebulaGlowC = Color(0xFF2DD4BF)
     ),
-    RETRO_NEON_80S(
-        id = "retro_neon_80s",
-        displayName = "Retro Neon (80s)",
-        shortTag = "SYNTHWAVE",
-        subtitle = "Bold synthwave magenta, cyan & arcade contrast",
-        fontSummary = "Space Grotesk · IBM Plex Mono",
+    NEUMORPHISM(
+        id = "neumorphism",
+        displayName = "Neumorphism",
+        shortTag = "SOFT UI",
+        subtitle = "Matte gray #E0E5EC with soft extruded surfaces",
+        fontSummary = "Plus Jakarta Sans",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = false,
+        swatchPrimary = Color(0xFF4F6D9A),
+        swatchSecondary = Color(0xFF7B93B5),
+        swatchBg = Color(0xFFE0E5EC),
+        logoLetterColor = Color(0xFF2D3748),
+        logoAccentColor = Color(0xFF4F6D9A),
+        nebulaGlowA = Color(0xFFFFFFFF),
+        nebulaGlowB = Color(0xFFA3B1C6),
+        nebulaGlowC = Color(0xFFCBD5E1)
+    ),
+    EDITORIAL_MAGAZINE(
+        id = "editorial_magazine",
+        displayName = "Editorial / Magazine",
+        shortTag = "SERIF",
+        subtitle = "Warm paper #FAF8F5, serif headlines & clean body text",
+        fontSummary = "Playfair Display · Inter",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = false,
+        swatchPrimary = Color(0xFF8B3A2B),
+        swatchSecondary = Color(0xFF2C2A29),
+        swatchBg = Color(0xFFFAF8F5),
+        logoLetterColor = Color(0xFF1F1D1B),
+        logoAccentColor = Color(0xFF8B3A2B),
+        nebulaGlowA = Color(0xFF8B3A2B),
+        nebulaGlowB = Color(0xFFD9C5B2),
+        nebulaGlowC = Color(0xFFEFE9E0)
+    ),
+    NEO_BRUTALISM(
+        id = "neo_brutalism",
+        displayName = "Neo-Brutalism",
+        shortTag = "BRUTAL",
+        subtitle = "Bright yellow & pink, 3dp black borders & bold type",
+        fontSummary = "Space Grotesk",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = false,
+        swatchPrimary = Color(0xFFFF3E9D),
+        swatchSecondary = Color(0xFFFFE600),
+        swatchBg = Color(0xFFFFFBE6),
+        logoLetterColor = Color(0xFF000000),
+        logoAccentColor = Color(0xFFFF3E9D),
+        nebulaGlowA = Color(0xFFFFE600),
+        nebulaGlowB = Color(0xFFFF3E9D),
+        nebulaGlowC = Color(0xFF000000)
+    ),
+    WARM_EARTHY(
+        id = "warm_earthy",
+        displayName = "Warm Earthy",
+        shortTag = "EARTHY",
+        subtitle = "Sand, terracotta & sage green with soft rounded cards",
+        fontSummary = "Plus Jakarta Sans",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = false,
+        swatchPrimary = Color(0xFFC06040),
+        swatchSecondary = Color(0xFF6B8568),
+        swatchBg = Color(0xFFF6EFE6),
+        logoLetterColor = Color(0xFF2D221B),
+        logoAccentColor = Color(0xFFC06040),
+        nebulaGlowA = Color(0xFFC06040),
+        nebulaGlowB = Color(0xFF6B8568),
+        nebulaGlowC = Color(0xFFDAB894)
+    ),
+    CYBERPUNK_NEON(
+        id = "cyberpunk_neon",
+        displayName = "Cyberpunk / Neon",
+        shortTag = "CYBER",
+        subtitle = "Midnight backdrop, cyan & magenta glow, monospace type",
+        fontSummary = "JetBrains Mono",
         isLight = false,
         isDarkPreferred = true,
         isGlassEffect = false,
-        swatchPrimary = Color(0xFFFF00A8),
-        swatchSecondary = Color(0xFF00E5FF),
-        swatchBg = Color(0xFF140724),
-        logoLetterColor = Color(0xFFFFF7FB),
-        logoAccentColor = Color(0xFFFF00A8),
-        nebulaGlowA = Color(0xFFFF00A8),
-        nebulaGlowB = Color(0xFF00E5FF),
-        nebulaGlowC = Color(0xFFFFB703)
+        swatchPrimary = Color(0xFF00F0FF),
+        swatchSecondary = Color(0xFFFF00C8),
+        swatchBg = Color(0xFF0A0618),
+        logoLetterColor = Color(0xFFF5F3FF),
+        logoAccentColor = Color(0xFF00F0FF),
+        nebulaGlowA = Color(0xFF00F0FF),
+        nebulaGlowB = Color(0xFFFF00C8),
+        nebulaGlowC = Color(0xFF7000FF)
     ),
-    MINIMALIST_MONO(
-        id = "minimalist_mono",
-        displayName = "Nothing Monochrome",
-        shortTag = "MONO",
-        subtitle = "Black, white & grayscale dot-matrix precision",
-        fontSummary = "Space Grotesk · IBM Plex Mono",
+    PASTEL_COZY(
+        id = "pastel_cozy",
+        displayName = "Pastel / Cozy",
+        shortTag = "COZY",
+        subtitle = "Soft lavender, peach & mint on creamy white",
+        fontSummary = "Poppins",
         isLight = true,
         isDarkPreferred = false,
+        isGlassEffect = false,
+        swatchPrimary = Color(0xFF9F7AEA),
+        swatchSecondary = Color(0xFFF6AD8F),
+        swatchBg = Color(0xFFFFFBF7),
+        logoLetterColor = Color(0xFF342E42),
+        logoAccentColor = Color(0xFF9F7AEA),
+        nebulaGlowA = Color(0xFFD6BCFA),
+        nebulaGlowB = Color(0xFFFED7AA),
+        nebulaGlowC = Color(0xFFA7F3D0)
+    ),
+    HIGH_CONTRAST(
+        id = "high_contrast",
+        displayName = "High-Contrast",
+        shortTag = "AAA",
+        subtitle = "WCAG AAA black-on-white, bold 2dp outlines & big targets",
+        fontSummary = "Inter",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = false,
+        swatchPrimary = Color(0xFF000000),
+        swatchSecondary = Color(0xFF0038A8),
+        swatchBg = Color(0xFFFFFFFF),
+        logoLetterColor = Color(0xFF000000),
+        logoAccentColor = Color(0xFF0038A8),
+        nebulaGlowA = Color(0xFF000000),
+        nebulaGlowB = Color(0xFF0038A8),
+        nebulaGlowC = Color(0xFF333333)
+    ),
+    CORPORATE_FINTECH(
+        id = "corporate_fintech",
+        displayName = "Corporate / Fintech",
+        shortTag = "FINTECH",
+        subtitle = "Light slate, navy headers, crisp cards & tabular numbers",
+        fontSummary = "Inter · Tabular",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = false,
+        swatchPrimary = Color(0xFF0F2B5B),
+        swatchSecondary = Color(0xFF0D9488),
+        swatchBg = Color(0xFFF1F5F9),
+        logoLetterColor = Color(0xFF0F172A),
+        logoAccentColor = Color(0xFF0F2B5B),
+        nebulaGlowA = Color(0xFF0F2B5B),
+        nebulaGlowB = Color(0xFF0D9488),
+        nebulaGlowC = Color(0xFF94A3B8)
+    ),
+    RETRO_Y2K(
+        id = "retro_y2k",
+        displayName = "Retro / Y2K",
+        shortTag = "Y2K",
+        subtitle = "Metallic chrome feel, glossy highlights & lime accents",
+        fontSummary = "Space Grotesk · IBM Mono",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFFA3E635),
+        swatchSecondary = Color(0xFFCBD5E1),
+        swatchBg = Color(0xFF1A1E26),
+        logoLetterColor = Color(0xFFF8FAFC),
+        logoAccentColor = Color(0xFFA3E635),
+        nebulaGlowA = Color(0xFFA3E635),
+        nebulaGlowB = Color(0xFFE2E8F0),
+        nebulaGlowC = Color(0xFF64748B)
+    ),
+    MONOCHROME(
+        id = "monochrome",
+        displayName = "Monochrome",
+        shortTag = "MONO",
+        subtitle = "Pure black & white, bold typography & strict grid",
+        fontSummary = "Space Grotesk · IBM Mono",
+        isLight = false,
+        isDarkPreferred = true,
         isGlassEffect = false,
         swatchPrimary = Color(0xFFFFFFFF),
         swatchSecondary = Color(0xFF71717A),
@@ -148,289 +303,44 @@ enum class AppTheme(
         logoAccentColor = Color(0xFFFFFFFF),
         nebulaGlowA = Color(0xFF262626),
         nebulaGlowB = Color(0xFF737373),
-        nebulaGlowC = Color(0xFFD4D4D4)
+        nebulaGlowC = Color(0xFFE5E5E5)
     ),
-    EDITORIAL_IOS(
-        id = "editorial_ios",
-        displayName = "Editorial / iOS-Inspired",
-        shortTag = "EDITORIAL",
-        subtitle = "Structured grid cards & crisp slate typography",
-        fontSummary = "Inter",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFF007AFF),
-        swatchSecondary = Color(0xFF5856D6),
-        swatchBg = Color(0xFFF2F2F7),
-        logoLetterColor = Color(0xFF1C1C1E),
-        logoAccentColor = Color(0xFF007AFF),
-        nebulaGlowA = Color(0xFF007AFF),
-        nebulaGlowB = Color(0xFF5856D6),
-        nebulaGlowC = Color(0xFF34C759)
-    ),
-    NATURE_SEASONAL(
-        id = "nature_seasonal",
-        displayName = "Nature & Seasonal",
-        shortTag = "BOTANICAL",
-        subtitle = "Earthy greens & seasonal botanical calm",
-        fontSummary = "Plus Jakarta Sans",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFF15803D),
-        swatchSecondary = Color(0xFF65A30D),
-        swatchBg = Color(0xFFF3F8F2),
-        logoLetterColor = Color(0xFF14281D),
-        logoAccentColor = Color(0xFF15803D),
-        nebulaGlowA = Color(0xFF16A34A),
-        nebulaGlowB = Color(0xFF84CC16),
-        nebulaGlowC = Color(0xFFD97706)
-    ),
-    INTERACTIVE_3D(
-        id = "interactive_3d",
-        displayName = "Interactive / 3D Depth",
-        shortTag = "DEPTH 3D",
-        subtitle = "Subtle layered depth gradient & electric edge",
-        fontSummary = "Space Grotesk",
-        isLight = false,
-        isDarkPreferred = true,
-        isGlassEffect = true,
-        swatchPrimary = Color(0xFF818CF8),
-        swatchSecondary = Color(0xFF38BDF8),
-        swatchBg = Color(0xFF0B1026),
-        logoLetterColor = Color(0xFFEEF2FF),
-        logoAccentColor = Color(0xFF818CF8),
-        nebulaGlowA = Color(0xFF6366F1),
-        nebulaGlowB = Color(0xFF06B6D4),
-        nebulaGlowC = Color(0xFFEC4899)
-    ),
-    OEM_STOCK_HUB(
-        id = "oem_stock_hub",
-        displayName = "OEM Stock Theme",
-        shortTag = "SYSTEM",
-        subtitle = "Matches your phone & Material You palette",
-        fontSummary = "Roboto Flex",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFF0B57D0),
-        swatchSecondary = Color(0xFF006A6A),
-        swatchBg = Color(0xFFF6F8FC),
-        logoLetterColor = Color(0xFF1F1F1F),
-        logoAccentColor = Color(0xFF0B57D0),
-        nebulaGlowA = Color(0xFF0B57D0),
-        nebulaGlowB = Color(0xFF006A6A),
-        nebulaGlowC = Color(0xFF6750A4)
-    ),
-    APPLE_IOS(
-        id = "apple_ios",
-        displayName = "Apple iOS",
-        shortTag = "IOS 18",
-        subtitle = "Frosted SF minimalism & Cupertino clarity",
-        fontSummary = "Inter",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = true,
-        swatchPrimary = Color(0xFF007AFF),
-        swatchSecondary = Color(0xFF5AC8FA),
-        swatchBg = Color(0xFFF2F2F7),
-        logoLetterColor = Color(0xFF1C1C1E),
-        logoAccentColor = Color(0xFF007AFF),
-        nebulaGlowA = Color(0xFF007AFF),
-        nebulaGlowB = Color(0xFF5AC8FA),
-        nebulaGlowC = Color(0xFF34C759)
-    ),
-    SAMSUNG_ONE_UI(
-        id = "samsung_one_ui",
-        displayName = "Samsung One UI",
-        shortTag = "ONE UI",
-        subtitle = "Airy squircle comfort & vibrant Galaxy blue",
-        fontSummary = "Plus Jakarta Sans",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFF0381FE),
-        swatchSecondary = Color(0xFF20C997),
-        swatchBg = Color(0xFFF2F4F8),
-        logoLetterColor = Color(0xFF121826),
-        logoAccentColor = Color(0xFF0381FE),
-        nebulaGlowA = Color(0xFF0381FE),
-        nebulaGlowB = Color(0xFF20C997),
-        nebulaGlowC = Color(0xFF6366F1)
-    ),
-    VIVO_FUNTOUCH(
-        id = "vivo_funtouch",
-        displayName = "Vivo Funtouch OS",
-        shortTag = "FUNTOUCH",
-        subtitle = "Electric cobalt & lightweight glass surfaces",
+    ILLUSTRATED_STORYTELLING(
+        id = "illustrated_storytelling",
+        displayName = "Illustrated Storytelling",
+        shortTag = "STORY",
+        subtitle = "Overlapping white sheets, warm accents & rounded type",
         fontSummary = "Poppins",
         isLight = true,
         isDarkPreferred = false,
-        isGlassEffect = true,
-        swatchPrimary = Color(0xFF415FFF),
-        swatchSecondary = Color(0xFF00C2FF),
-        swatchBg = Color(0xFFF4F7FF),
-        logoLetterColor = Color(0xFF151C36),
-        logoAccentColor = Color(0xFF415FFF),
-        nebulaGlowA = Color(0xFF415FFF),
-        nebulaGlowB = Color(0xFF00C2FF),
-        nebulaGlowC = Color(0xFF818CF8)
-    ),
-    OPPO_COLOROS(
-        id = "oppo_coloros",
-        displayName = "OPPO ColorOS",
-        shortTag = "COLOROS",
-        subtitle = "Aquamorphic jade greens & smooth fluidity",
-        fontSummary = "Plus Jakarta Sans",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = true,
-        swatchPrimary = Color(0xFF00A870),
-        swatchSecondary = Color(0xFF0EA5E9),
-        swatchBg = Color(0xFFF1FBF7),
-        logoLetterColor = Color(0xFF0F2922),
-        logoAccentColor = Color(0xFF00A870),
-        nebulaGlowA = Color(0xFF00A870),
-        nebulaGlowB = Color(0xFF14B8A6),
-        nebulaGlowC = Color(0xFF0EA5E9)
-    ),
-    XIAOMI_HYPEROS(
-        id = "xiaomi_hyperos",
-        displayName = "Xiaomi HyperOS",
-        shortTag = "HYPEROS",
-        subtitle = "Crisp Mi orange energy & clean layers",
-        fontSummary = "Inter",
-        isLight = true,
-        isDarkPreferred = false,
         isGlassEffect = false,
-        swatchPrimary = Color(0xFFFF6900),
-        swatchSecondary = Color(0xFF3B82F6),
-        swatchBg = Color(0xFFF6F6F9),
-        logoLetterColor = Color(0xFF1E222A),
-        logoAccentColor = Color(0xFFFF6900),
-        nebulaGlowA = Color(0xFFFF6900),
-        nebulaGlowB = Color(0xFF3B82F6),
-        nebulaGlowC = Color(0xFFFBBF24)
-    ),
-    HUAWEI_HARMONYOS(
-        id = "huawei_harmonyos",
-        displayName = "Huawei HarmonyOS",
-        shortTag = "HARMONY",
-        subtitle = "Balanced cobalt, sculpted cards & calm clarity",
-        fontSummary = "Inter",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = true,
-        swatchPrimary = Color(0xFF0A59F7),
-        swatchSecondary = Color(0xFFFF5500),
-        swatchBg = Color(0xFFF1F3F5),
-        logoLetterColor = Color(0xFF182431),
-        logoAccentColor = Color(0xFF0A59F7),
-        nebulaGlowA = Color(0xFF0A59F7),
-        nebulaGlowB = Color(0xFF38BDF8),
-        nebulaGlowC = Color(0xFFFF5500)
-    ),
-    NOTHING_OS(
-        id = "nothing_os",
-        displayName = "Nothing OS",
-        shortTag = "NOTHING",
-        subtitle = "Matte obsidian, dot-matrix type & iconic red",
-        fontSummary = "Space Grotesk · IBM Plex Mono",
-        isLight = false,
-        isDarkPreferred = true,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFFD71921),
-        swatchSecondary = Color(0xFFFFFFFF),
-        swatchBg = Color(0xFF09090B),
-        logoLetterColor = Color(0xFFFFFFFF),
-        logoAccentColor = Color(0xFFD71921),
-        nebulaGlowA = Color(0xFFD71921),
-        nebulaGlowB = Color(0xFF52525B),
-        nebulaGlowC = Color(0xFFFFFFFF)
-    ),
-    ONEPLUS_OXYGENOS(
-        id = "oneplus_oxygenos",
-        displayName = "OnePlus OxygenOS",
-        shortTag = "OXYGEN",
-        subtitle = "Fast slate dark with Never Settle crimson",
-        fontSummary = "Space Grotesk",
-        isLight = false,
-        isDarkPreferred = true,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFFEB0028),
-        swatchSecondary = Color(0xFF22D3EE),
-        swatchBg = Color(0xFF0E1117),
-        logoLetterColor = Color(0xFFF8FAFC),
-        logoAccentColor = Color(0xFFEB0028),
-        nebulaGlowA = Color(0xFFEB0028),
-        nebulaGlowB = Color(0xFF22D3EE),
-        nebulaGlowC = Color(0xFF64748B)
-    ),
-    GOOGLE_PIXEL(
-        id = "google_pixel",
-        displayName = "Google Pixel",
-        shortTag = "PIXEL",
-        subtitle = "Expressive Material You tonal softness",
-        fontSummary = "Roboto Flex",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFF1A73E8),
-        swatchSecondary = Color(0xFF34A853),
-        swatchBg = Color(0xFFF8F9FE),
-        logoLetterColor = Color(0xFF1F2430),
-        logoAccentColor = Color(0xFF1A73E8),
-        nebulaGlowA = Color(0xFF1A73E8),
-        nebulaGlowB = Color(0xFF34A853),
-        nebulaGlowC = Color(0xFFFBBC04)
-    ),
-    SONY_XPERIA(
-        id = "sony_xperia",
-        displayName = "Sony Xperia",
-        shortTag = "XPERIA",
-        subtitle = "Cinema dark pro optics & tactile blue dial",
-        fontSummary = "Space Grotesk · JetBrains Mono",
-        isLight = false,
-        isDarkPreferred = true,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFF38BDF8),
-        swatchSecondary = Color(0xFFF59E0B),
-        swatchBg = Color(0xFF0B0E14),
-        logoLetterColor = Color(0xFFF1F5F9),
-        logoAccentColor = Color(0xFF38BDF8),
-        nebulaGlowA = Color(0xFF38BDF8),
-        nebulaGlowB = Color(0xFFF59E0B),
-        nebulaGlowC = Color(0xFF64748B)
+        swatchPrimary = Color(0xFFE86F51),
+        swatchSecondary = Color(0xFF2A9D8F),
+        swatchBg = Color(0xFFF7F4EE),
+        logoLetterColor = Color(0xFF264653),
+        logoAccentColor = Color(0xFFE86F51),
+        nebulaGlowA = Color(0xFFE86F51),
+        nebulaGlowB = Color(0xFF2A9D8F),
+        nebulaGlowC = Color(0xFFE9C46A)
     );
-
-    val isOsInspired: Boolean
-        get() = this in setOf(
-            APPLE_IOS,
-            SAMSUNG_ONE_UI,
-            VIVO_FUNTOUCH,
-            OPPO_COLOROS,
-            XIAOMI_HYPEROS,
-            HUAWEI_HARMONYOS,
-            NOTHING_OS,
-            ONEPLUS_OXYGENOS,
-            GOOGLE_PIXEL,
-            SONY_XPERIA
-        )
 
     companion object {
         fun fromId(id: String?): AppTheme {
             val normalized = id?.trim()?.lowercase().orEmpty()
             return entries.firstOrNull { it.id == normalized } ?: when (normalized) {
-                "gemini_tonal", "aero_minimalist" -> MINIMAL_VIBRANT
-                "red_eye_cockpit", "glass_obsidian_smoke" -> AMOLED_NEON
-                "glass_rose_quartz", "glass_lavender_haze", "passport_postcard" -> PASTEL_DOVE
-                "glass_crystal_mist", "glass_ocean_abyss", "glass_arctic_glacier" -> NEOMORPHIC_GLASS
-                "departure_board", "glass_coral_reef" -> RETRO_NEON_80S
-                "first_class_lounge", "glass_champagne_silk" -> EDITORIAL_IOS
-                "glass_emerald_jade", "glass_alpine_moss" -> NATURE_SEASONAL
-                "glass_midnight_indigo", "glass_aurora_borealis", "glass_skyline_cyan" -> INTERACTIVE_3D
-                "material_you_native" -> OEM_STOCK_HUB
-                else -> MINIMALIST_MONO
+                "amoled_neon", "red_eye_cockpit", "glass_obsidian_smoke" -> OLED_DARK
+                "minimal_vibrant", "gemini_tonal", "aero_minimalist" -> MINIMALIST_FLAT
+                "neomorphic_glass", "glass_crystal_mist", "glass_ocean_abyss", "glass_arctic_glacier", "apple_ios" -> GLASSMORPHISM
+                "pastel_dove", "glass_rose_quartz", "glass_lavender_haze", "passport_postcard" -> PASTEL_COZY
+                "retro_neon_80s", "departure_board", "glass_coral_reef", "interactive_3d" -> CYBERPUNK_NEON
+                "editorial_ios", "first_class_lounge", "glass_champagne_silk" -> EDITORIAL_MAGAZINE
+                "nature_seasonal", "glass_emerald_jade", "glass_alpine_moss" -> WARM_EARTHY
+                "oem_stock_hub", "google_pixel", "material_you_native" -> MATERIAL_YOU
+                "minimalist_mono", "nothing_os" -> MONOCHROME
+                "samsung_one_ui", "huawei_harmonyos", "sony_xperia" -> CORPORATE_FINTECH
+                "xiaomi_hyperos", "oneplus_oxygenos" -> NEO_BRUTALISM
+                "oppo_coloros", "vivo_funtouch" -> ILLUSTRATED_STORYTELLING
+                else -> MATERIAL_YOU
             }
         }
     }

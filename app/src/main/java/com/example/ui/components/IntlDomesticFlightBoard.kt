@@ -242,7 +242,7 @@ fun IntlDomesticFlightBoard(
                         isEnrichingRoutes = isEnrichingRoutes,
                         isExpanded = expandDomArrivals,
                         isLight = isLight,
-                        emptyText = "No confirmed domestic arrivals at ${airport.iata} right now.",
+                        emptyText = "Live domestic arrival data unavailable for ${airport.iata} right now.",
                         testTag = "board_arrivals_section",
                         onToggleExpand = {
                             expandDomArrivals = !expandDomArrivals
@@ -264,7 +264,7 @@ fun IntlDomesticFlightBoard(
                         isEnrichingRoutes = isEnrichingRoutes,
                         isExpanded = expandDomDepartures,
                         isLight = isLight,
-                        emptyText = "No confirmed domestic departures from ${airport.iata} right now.",
+                        emptyText = "Live domestic departure data unavailable for ${airport.iata} right now.",
                         testTag = "board_departures_section",
                         onToggleExpand = {
                             expandDomDepartures = !expandDomDepartures
@@ -288,7 +288,7 @@ fun IntlDomesticFlightBoard(
                     isEnrichingRoutes = isEnrichingRoutes,
                     isExpanded = expandIntlArrivals,
                     isLight = isLight,
-                    emptyText = "No confirmed international arrivals at ${airport.iata} right now.",
+                    emptyText = "Live international arrival data unavailable for ${airport.iata} right now.",
                     testTag = "board_arrivals_section",
                     onToggleExpand = { expandIntlArrivals = !expandIntlArrivals },
                     onSelectFlight = onSelectFlight
@@ -352,7 +352,7 @@ fun InternationalDeparturesCard(
             isEnrichingRoutes = isEnrichingRoutes,
             isExpanded = expanded,
             isLight = isLight,
-            emptyText = "No live international departures outbound from ${airport.iata} right now.",
+            emptyText = "Live international departure data unavailable for ${airport.iata} right now.",
             testTag = "intl_departures_section",
             onToggleExpand = { expanded = !expanded },
             onSelectFlight = onSelectFlight

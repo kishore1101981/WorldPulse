@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +94,8 @@ fun AppUpdateScreen(
     release: AppUpdateNotifier.ReleaseInfo,
     stage: AppUpdateStage,
     themeOption: AppThemeOption,
+    isCheckingUpdates: Boolean = false,
+    statusHint: String? = null,
     onPrimaryAction: () -> Unit,
     onDismiss: () -> Unit,
     onDownloadInBrowser: () -> Unit,
@@ -178,22 +181,27 @@ fun AppUpdateScreen(
         is AppUpdateStage.Error -> "Tap Retry below"
     }
 
-    val stageStatusCaption = when (stage) {
-        is AppUpdateStage.Downloading -> "Applying update package"
-        is AppUpdateStage.ReleasePreview -> "Up to date"
-        is AppUpdateStage.Ready -> "Ready to download"
-        is AppUpdateStage.PermissionRequired -> "Waiting for permission"
-        is AppUpdateStage.ReadyToInstall -> "Verified & ready"
-        is AppUpdateStage.Error -> "Connection interrupted"
+    val stageStatusCaption = when {
+        isCheckingUpdates -> "Checking latest release…"
+        !statusHint.isNullOrBlank() -> statusHint
+        stage is AppUpdateStage.Downloading -> "Applying update package"
+        stage is AppUpdateStage.ReleasePreview -> "Up to date"
+        stage is AppUpdateStage.Ready -> "Ready to download"
+        stage is AppUpdateStage.PermissionRequired -> "Waiting for permission"
+        stage is AppUpdateStage.ReadyToInstall -> "Verified & ready"
+        stage is AppUpdateStage.Error -> "Connection interrupted"
+        else -> "Up to date"
     }
 
-    val primaryButtonLabel = when (stage) {
-        is AppUpdateStage.ReleasePreview -> "Check for update"
-        is AppUpdateStage.Ready -> "Update now"
-        is AppUpdateStage.Downloading -> "Downloading…"
-        is AppUpdateStage.PermissionRequired -> "Allow & install"
-        is AppUpdateStage.ReadyToInstall -> "Install now"
-        is AppUpdateStage.Error -> "Retry download"
+    val primaryButtonLabel = when {
+        isCheckingUpdates -> "Checking…"
+        stage is AppUpdateStage.ReleasePreview -> "Check for update"
+        stage is AppUpdateStage.Ready -> "Update now"
+        stage is AppUpdateStage.Downloading -> "Downloading…"
+        stage is AppUpdateStage.PermissionRequired -> "Allow & install"
+        stage is AppUpdateStage.ReadyToInstall -> "Install now"
+        stage is AppUpdateStage.Error -> "Retry download"
+        else -> "Check for update"
     }
 
     val changelogLines = release.changelogItems.ifEmpty {
@@ -440,24 +448,35 @@ fun AppUpdateScreen(
                     if (stage !is AppUpdateStage.Downloading) {
                         Button(
                             onClick = onPrimaryAction,
+                            enabled = !isCheckingUpdates,
                             shape = RoundedCornerShape(percent = 50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accentWave,
-                                contentColor = primaryBtnText
+                                contentColor = primaryBtnText,
+                                disabledContainerColor = accentWave.copy(alpha = 0.55f),
+                                disabledContentColor = primaryBtnText.copy(alpha = 0.85f)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 50.dp)
                                 .testTag("update_primary_button")
                         ) {
-                            Icon(
-                                imageVector = when (stage) {
-                                    is AppUpdateStage.ReadyToInstall -> Icons.Rounded.SystemUpdate
-                                    else -> Icons.Rounded.Download
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (isCheckingUpdates) {
+                                CircularProgressIndicator(
+                                    color = primaryBtnText,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = when (stage) {
+                                        is AppUpdateStage.ReadyToInstall -> Icons.Rounded.SystemUpdate
+                                        else -> Icons.Rounded.Download
+                                    },
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = primaryButtonLabel,

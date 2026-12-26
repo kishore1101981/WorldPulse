@@ -881,8 +881,143 @@ object LiveFlightRadarService {
         AirportMeta("LPB", "El Alto International", "La Paz", "Bolivia", -16.5133, -68.1923, "La Paz"),
         AirportMeta("CCS", "Simón Bolívar Intl", "Caracas", "Venezuela", 10.6012, -66.9912, "La Guaira"),
         AirportMeta("BGI", "Grantley Adams Intl", "Bridgetown", "Barbados", 13.0746, -59.4925, "Christ Church"),
-        AirportMeta("POS", "Piarco International", "Port of Spain", "Trinidad and Tobago", 10.5954, -61.3372, "Tunapuna-Piarco")
+        AirportMeta("POS", "Piarco International", "Port of Spain", "Trinidad and Tobago", 10.5954, -61.3372, "Tunapuna-Piarco"),
+
+        // Requested Missing Cities (China)
+        AirportMeta("CZX", "Changzhou Benniu Intl", "Changzhou", "China", 31.9197, 119.7789, "Jiangsu"),
+        AirportMeta("WUX", "Sunan Shuofang Intl", "Wuxi", "China", 31.4944, 120.4294, "Jiangsu"),
+
+        // Greenland & Arctic Territories
+        AirportMeta("GOH", "Nuuk Airport", "Nuuk", "Greenland", 64.1909, -51.6781, "Sermersooq"),
+        AirportMeta("SFJ", "Kangerlussuaq Airport", "Kangerlussuaq", "Greenland", 67.0170, -50.6893, "Qeqqata"),
+        AirportMeta("JAV", "Ilulissat Airport", "Ilulissat", "Greenland", 69.2432, -51.0571, "Avannaata"),
+        AirportMeta("FAE", "Vágar Airport", "Tórshavn / Vágar", "Faroe Islands", 62.0636, -7.2772, "Vágar"),
+        AirportMeta("LYR", "Svalbard Airport", "Longyearbyen", "Svalbard", 78.2461, 15.4656, "Spitsbergen"),
+
+        // Antarctica & Sub-Antarctic
+        AirportMeta("MCM", "McMurdo Williams Field", "McMurdo Station", "Antarctica", -77.8674, 167.0565, "Ross Island"),
+        AirportMeta("TNM", "Teniente R. Marsh Airport", "King George Island", "Antarctica", -62.1908, -58.9867, "South Shetland"),
+        AirportMeta("MPN", "Mount Pleasant Airport", "Stanley", "Falkland Islands", -51.8228, -58.4472, "East Falkland"),
+
+        // Regional European Hubs (serving Weiler, Syke & surrounding towns)
+        AirportMeta("FDH", "Friedrichshafen Airport", "Friedrichshafen", "Germany", 47.6713, 9.5115, "Baden-Württemberg"),
+        AirportMeta("BRE", "Bremen Airport", "Bremen", "Germany", 53.0475, 8.7867, "Bremen"),
+        AirportMeta("HAJ", "Hannover Airport", "Hannover", "Germany", 52.4611, 9.6851, "Lower Saxony"),
+        AirportMeta("STR", "Stuttgart Airport", "Stuttgart", "Germany", 48.6899, 9.2220, "Baden-Württemberg"),
+        AirportMeta("GIB", "Gibraltar International", "Gibraltar", "Gibraltar", 36.1512, -5.3497, "Gibraltar"),
+        AirportMeta("TGD", "Podgorica Airport", "Podgorica", "Montenegro", 42.3594, 19.2519, "Podgorica"),
+        AirportMeta("PRN", "Pristina International", "Pristina", "Kosovo", 42.5728, 21.0358, "Pristina"),
+        AirportMeta("RMO", "Chișinău International", "Chișinău", "Moldova", 46.9277, 28.9310, "Chișinău"),
+        AirportMeta("MSQ", "Minsk National Airport", "Minsk", "Belarus", 53.8825, 28.0307, "Minsk"),
+
+        // Additional Americas, Caribbean & Atlantic Territories
+        AirportMeta("BDA", "L.F. Wade International", "Hamilton", "Bermuda", 32.3640, -64.6787, "St. George's"),
+        AirportMeta("GCM", "Owen Roberts Intl", "George Town", "Cayman Islands", 19.2928, -81.3577, "Grand Cayman"),
+        AirportMeta("AUA", "Queen Beatrix Intl", "Oranjestad", "Aruba", 12.5014, -70.0152, "Aruba"),
+        AirportMeta("CUR", "Curaçao International", "Willemstad", "Curaçao", 12.1889, -68.9598, "Curaçao"),
+        AirportMeta("UVF", "Hewanorra International", "Vieux Fort", "Saint Lucia", 13.7332, -60.9526, "Saint Lucia"),
+        AirportMeta("BZE", "Philip S.W. Goldson Intl", "Belize City", "Belize", 17.5391, -88.3082, "Belize"),
+        AirportMeta("TGU", "Palmerola International", "Tegucigalpa", "Honduras", 14.3824, -87.6212, "Comayagua"),
+        AirportMeta("MGA", "Augusto C. Sandino Intl", "Managua", "Nicaragua", 12.1415, -86.1682, "Managua"),
+        AirportMeta("GEO", "Cheddi Jagan Intl", "Georgetown", "Guyana", 6.4986, -58.2541, "Demerara-Mahaica"),
+        AirportMeta("PBM", "Johan Adolf Pengel Intl", "Paramaribo", "Suriname", 5.4528, -55.1878, "Para"),
+        AirportMeta("CAY", "Cayenne Félix Eboué", "Cayenne", "French Guiana", 4.8198, -52.3604, "French Guiana"),
+
+        // Additional Asia-Pacific & Island Territories
+        AirportMeta("DIL", "Presidente Nicolau Lobato", "Dili", "Timor-Leste", -8.5466, 125.5247, "Dili"),
+        AirportMeta("ASB", "Ashgabat International", "Ashgabat", "Turkmenistan", 37.9868, 58.3610, "Ashgabat"),
+        AirportMeta("ULN", "Chinggis Khaan Intl", "Ulaanbaatar", "Mongolia", 47.6469, 106.8198, "Töv"),
+        AirportMeta("PBH", "Paro International", "Paro / Thimphu", "Bhutan", 27.4032, 89.4246, "Paro"),
+        AirportMeta("VTE", "Wattay International", "Vientiane", "Laos", 17.9883, 102.5633, "Vientiane"),
+        AirportMeta("BWN", "Brunei International", "Bandar Seri Begawan", "Brunei", 4.9442, 114.9283, "Brunei-Muara"),
+        AirportMeta("MLE", "Velana International", "Malé", "Maldives", 4.1918, 73.5291, "Malé"),
+        AirportMeta("POM", "Jacksons International", "Port Moresby", "Papua New Guinea", -9.4434, 147.2200, "National Capital"),
+        AirportMeta("NAN", "Nadi International", "Nadi", "Fiji", -17.7554, 177.4431, "Western"),
+        AirportMeta("APW", "Faleolo International", "Apia", "Samoa", -13.8299, -172.0083, "Tuamasaga"),
+        AirportMeta("TBU", "Fuaʻamotu International", "Nukuʻalofa", "Tonga", -21.2412, -175.1496, "Tongatapu"),
+        AirportMeta("VLI", "Bauerfield International", "Port Vila", "Vanuatu", -17.6993, 168.3198, "Shefa"),
+        AirportMeta("HIR", "Honiara International", "Honiara", "Solomon Islands", -9.4280, 160.0548, "Guadalcanal"),
+        AirportMeta("ROR", "Roman Tmetuchl Intl", "Koror", "Palau", 7.3673, 134.5443, "Airai"),
+        AirportMeta("PNI", "Pohnpei International", "Palikir / Kolonia", "Micronesia", 6.9851, 158.2090, "Pohnpei"),
+        AirportMeta("PPT", "Faaʻa International", "Papeete", "French Polynesia", -17.5537, -149.6070, "Tahiti"),
+        AirportMeta("NOU", "La Tontouta Intl", "Nouméa", "New Caledonia", -22.0146, 166.2130, "South Province"),
+        AirportMeta("GUM", "Antonio B. Won Pat Intl", "Hagåtña / Tamuning", "Guam", 13.4834, 144.7960, "Guam"),
+
+        // Additional Africa & Indian Ocean
+        AirportMeta("MRU", "Sir Seewoosagur Ramgoolam", "Port Louis / Plaine Magnien", "Mauritius", -20.4302, 57.6836, "Grand Port"),
+        AirportMeta("RUN", "Roland Garros Airport", "Saint-Denis", "Réunion", -20.8900, 55.5100, "Réunion"),
+        AirportMeta("SID", "Amílcar Cabral Intl", "Sal / Espargos", "Cabo Verde", 16.7414, -22.9494, "Sal"),
+        AirportMeta("JIB", "Djibouti–Ambouli Intl", "Djibouti City", "Djibouti", 11.5473, 43.1595, "Djibouti"),
+        AirportMeta("MGQ", "Aden Adde International", "Mogadishu", "Somalia", 2.0144, 45.3047, "Banaadir"),
+        AirportMeta("ASM", "Asmara International", "Asmara", "Eritrea", 15.2919, 38.9107, "Maekel"),
+        AirportMeta("JUB", "Juba International", "Juba", "South Sudan", 4.8720, 31.6011, "Central Equatoria"),
+        AirportMeta("MPM", "Maputo International", "Maputo", "Mozambique", -25.9208, 32.5726, "Maputo"),
+        AirportMeta("LLW", "Kamuzu International", "Lilongwe", "Malawi", -13.7894, 33.7810, "Central"),
+        AirportMeta("NKC", "Nouakchott–Oumtounsy Intl", "Nouakchott", "Mauritania", 18.3100, -15.9697, "Nouakchott"),
+        AirportMeta("LBV", "Leon Mba International", "Libreville", "Gabon", 0.4586, 9.4123, "Estuaire"),
+        AirportMeta("DLA", "Douala International", "Douala", "Cameroon", 4.0061, 9.7195, "Littoral"),
+        AirportMeta("COO", "Cadjehoun Airport", "Cotonou", "Benin", 6.3572, 2.3844, "Littoral"),
+        AirportMeta("LFW", "Gnassingbé Eyadéma Intl", "Lomé", "Togo", 6.1656, 1.2545, "Maritime"),
+        AirportMeta("FNA", "Lungi International", "Freetown", "Sierra Leone", 8.6164, -13.1955, "North West"),
+        AirportMeta("ROB", "Roberts International", "Monrovia", "Liberia", 6.2338, -10.3623, "Margibi"),
+        AirportMeta("CKY", "Ahmed Sékou Touré Intl", "Conakry", "Guinea", 9.5769, -13.6120, "Conakry"),
+        AirportMeta("OUA", "Thomas Sankara Intl", "Ouagadougou", "Burkina Faso", 12.3532, -1.5124, "Centre"),
+        AirportMeta("BKO", "Modibo Keïta Intl", "Bamako", "Mali", 12.5335, -7.9499, "Koulikoro"),
+        AirportMeta("NIM", "Diori Hamani Intl", "Niamey", "Niger", 13.4815, 2.1836, "Niamey"),
+        AirportMeta("NDJ", "Hassan Djamous Intl", "N'Djamena", "Chad", 12.1337, 15.0340, "N'Djamena"),
+        AirportMeta("MSU", "Moshoeshoe I Intl", "Maseru", "Lesotho", -29.4623, 27.5525, "Maseru"),
+        AirportMeta("SHO", "King Mswati III Intl", "Manzini / Sikhuphe", "Eswatini", -26.3586, 31.7169, "Lubombo")
     )
+
+    data class NonAirportCity(
+        val name: String,
+        val country: String,
+        val region: String,
+        val lat: Double,
+        val lon: Double
+    )
+
+    /**
+     * Cities and microstates without direct commercial airports, mapped to their nearest commercial hubs.
+     */
+    val nonAirportCities: List<NonAirportCity> = listOf(
+        NonAirportCity("Weiler", "Germany / Austria", "Bavaria / Vorarlberg", 47.5819, 9.8696),
+        NonAirportCity("Syke", "Germany", "Lower Saxony", 52.9122, 8.8186),
+        NonAirportCity("Vatican City", "Vatican City", "Europe", 41.9029, 12.4534),
+        NonAirportCity("Monaco", "Monaco", "Europe", 43.7384, 7.4246),
+        NonAirportCity("Andorra la Vella", "Andorra", "Europe", 42.5063, 1.5218),
+        NonAirportCity("San Marino", "San Marino", "Europe", 43.9424, 12.4578),
+        NonAirportCity("Vaduz", "Liechtenstein", "Europe", 47.1410, 9.5209),
+        NonAirportCity("South Pole", "Antarctica", "Amundsen–Scott", -90.0, 0.0),
+        NonAirportCity("East Antarctica", "Antarctica", "Antarctic Plateau", -75.0, 90.0),
+        NonAirportCity("Thule", "Greenland", "Avannaata", 76.5312, -68.7032)
+    )
+
+    /**
+     * Suggests nearest commercial airports (with distance in km) for a searched city/region
+     * that has no direct commercial airport listing.
+     */
+    fun suggestNearestAirports(
+        rawQuery: String,
+        referenceLat: Double,
+        referenceLon: Double,
+        limit: Int = 3
+    ): Pair<String, List<Pair<AirportMeta, Int>>> {
+        val q = rawQuery.trim().lowercase(Locale.ROOT)
+        val matchedCity = nonAirportCities.firstOrNull {
+            it.name.lowercase(Locale.ROOT).contains(q) ||
+                q.contains(it.name.lowercase(Locale.ROOT)) ||
+                it.country.lowercase(Locale.ROOT).contains(q)
+        }
+        val targetLat = matchedCity?.lat ?: referenceLat
+        val targetLon = matchedCity?.lon ?: referenceLon
+        val label = matchedCity?.let { "${it.name}, ${it.country}" } ?: rawQuery.trim()
+        val nearest = knownAirports
+            .map { it to haversineKm(targetLat, targetLon, it.lat, it.lon).toInt() }
+            .sortedBy { it.second }
+            .take(limit)
+        return label to nearest
+    }
 
     fun nearestAirport(lat: Double, lon: Double): AirportMeta =
         knownAirports.minByOrNull { haversineKm(lat, lon, it.lat, it.lon) } ?: knownAirports.first()
@@ -1074,17 +1209,8 @@ object LiveFlightRadarService {
             }
         }
 
-        if (combined.isEmpty()) {
-            val qUpper = rawQuery.trim().uppercase(Locale.ROOT).replace(" ", "").replace("-", "")
-            val fallbackFlight = generateCuratedFlight(qUpper, originLat, originLon)
-            if (fallbackFlight != null) {
-                combined[fallbackFlight.hex] = fallbackFlight
-                anySucceeded = true
-            }
-        }
-
         if (!anySucceeded && combined.isEmpty()) {
-            LiveRadarResult.Error(lastError)
+            LiveRadarResult.Error("Live flight data unavailable — $lastError")
         } else {
             val enriched = enrichRoutes(combined.values.toList(), maxLookups = 12)
             LiveRadarResult.Success(

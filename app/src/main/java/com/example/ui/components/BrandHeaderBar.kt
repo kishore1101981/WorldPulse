@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -48,9 +49,10 @@ enum class BrandLogoModel {
 }
 
 /**
- * Floating iOS Liquid Glass Top Bar:
- * - Static app name "WorldPulse"
- * - Version pill & direct Settings icon (themes are managed strictly inside Settings)
+ * Floating Top Header Bar:
+ * - App name "WorldPulse" + travelling motto ticker + seasonal event wishes
+ * - Compact icon-only Home Screen Widgets button
+ * - Settings icon with version pill aligned neatly underneath
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -59,6 +61,7 @@ fun BrandHeaderBar(
     isLight: Boolean = themeOption.isLight,
     isSettingsOpen: Boolean = false,
     compactLandscape: Boolean = false,
+    onOpenWidgets: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     logoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     modifier: Modifier = Modifier
@@ -67,7 +70,9 @@ fun BrandHeaderBar(
     val glassShape = RoundedCornerShape(percent = 50)
     val seasonalEvent = androidx.compose.runtime.remember { GlobalSeasonalCalendar.currentEvent() }
     val eventWish = androidx.compose.runtime.remember(seasonalEvent.id) { GlobalSeasonalCalendar.wishFor(seasonalEvent) }
-    val isMono = themeOption == AppThemeOption.MINIMALIST_MONO
+    val isMono = themeOption == AppThemeOption.MONOCHROME ||
+        themeOption == AppThemeOption.MINIMALIST_FLAT ||
+        themeOption == AppThemeOption.HIGH_CONTRAST
 
     Box(
         modifier = modifier
@@ -81,15 +86,19 @@ fun BrandHeaderBar(
                 if (isMono) {
                     if (isLight) Color.White.copy(alpha = 0.94f) else Color(0xFF101012).copy(alpha = 0.94f)
                 } else {
-                    if (isLight) Color.White.copy(alpha = 0.72f) else Color(0xFF141A26).copy(alpha = 0.72f)
+                    MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.82f else 0.78f)
                 }
             )
             .border(
-                width = 0.9.dp,
-                color = if (isMono) {
-                    if (isLight) Color.Black.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.14f)
+                width = if (themeOption == AppThemeOption.NEO_BRUTALISM) 2.5.dp
+                else if (themeOption == AppThemeOption.HIGH_CONTRAST) 1.8.dp
+                else 0.9.dp,
+                color = if (themeOption == AppThemeOption.NEO_BRUTALISM || themeOption == AppThemeOption.HIGH_CONTRAST) {
+                    if (isLight) Color.Black else Color.White
+                } else if (isMono) {
+                    if (isLight) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.16f)
                 } else {
-                    Color.White.copy(alpha = if (isLight) 0.65f else 0.24f)
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isLight) 0.75f else 0.45f)
                 },
                 shape = glassShape
             )
@@ -108,7 +117,7 @@ fun BrandHeaderBar(
                 .fillMaxWidth()
                 .padding(
                     start = 18.dp,
-                    end = 8.dp,
+                    end = 6.dp,
                     top = if (compactLandscape) 4.dp else 8.dp,
                     bottom = if (compactLandscape) 4.dp else 6.dp
                 ),
@@ -127,7 +136,7 @@ fun BrandHeaderBar(
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.8).sp,
-                                fontSize = if (compactLandscape) 19.sp else 23.sp
+                                fontSize = if (compactLandscape) 19.sp else 22.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -140,10 +149,10 @@ fun BrandHeaderBar(
                             style = MaterialTheme.typography.titleLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.8).sp,
-                                fontSize = if (compactLandscape) 19.sp else 23.sp
+                                fontSize = if (compactLandscape) 19.sp else 22.sp
                             ),
                             color = MaterialTheme.colorScheme.onSurface,
-                            ornamentSize = if (compactLandscape) 14.dp else 18.dp,
+                            ornamentSize = if (compactLandscape) 14.dp else 17.dp,
                             offsetX = (-5).dp,
                             offsetY = if (compactLandscape) (-5).dp else (-7).dp,
                             textTestTag = "brand_title_worldpulse"
@@ -213,48 +222,69 @@ fun BrandHeaderBar(
                 }
             }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.padding(end = 2.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
             ) {
+                // Compact icon-only Home Screen Widgets button
                 IconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenSettings()
+                        onOpenWidgets()
                     },
-                    modifier = Modifier.testTag("header_settings_button")
+                    modifier = Modifier.testTag("header_widgets_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Settings,
-                        contentDescription = if (isSettingsOpen) "Close Settings" else "Open Settings",
-                        tint = if (isSettingsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        imageVector = Icons.Outlined.Widgets,
+                        contentDescription = "Home Screen Widgets",
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(percent = 50),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.10f else 0.14f),
-                    modifier = Modifier
-                        .offset(y = (-7).dp)
-                        .border(
-                            width = 0.65.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isMono) 0.24f else 0.35f),
-                            shape = RoundedCornerShape(percent = 50)
-                        )
-                        .testTag("brand_version_badge")
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(end = 2.dp)
                 ) {
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 8.5.sp,
-                            letterSpacing = 0.35.sp,
-                            lineHeight = 10.sp
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
-                    )
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenSettings()
+                        },
+                        modifier = Modifier.testTag("header_settings_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = if (isSettingsOpen) "Close Settings" else "Open Settings",
+                            tint = if (isSettingsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.10f else 0.14f),
+                        modifier = Modifier
+                            .offset(y = (-7).dp)
+                            .border(
+                                width = 0.65.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = if (isMono) 0.24f else 0.35f),
+                                shape = RoundedCornerShape(percent = 50)
+                            )
+                            .testTag("brand_version_badge")
+                    ) {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 8.5.sp,
+                                letterSpacing = 0.35.sp,
+                                lineHeight = 10.sp
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                        )
+                    }
                 }
             }
         }

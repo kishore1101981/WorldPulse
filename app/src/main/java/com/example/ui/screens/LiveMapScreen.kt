@@ -1364,13 +1364,17 @@ private fun LiveOpenMapRadarCanvas(
                     drawAirportLabel(textMeasurer, project(destLat, destLon), destLabel, Color.White, Color(0xFF0A0A0C))
                 }
 
-                // Highlighted active aircraft marker + circular contrast badge
+                // Small crisp heading-oriented active aircraft icon with subtle radar halo (no bulky badge or text clutter)
                 val planePt = project(planeLat, planeLon)
-                drawCircle(color = Color.White.copy(alpha = 0.22f), radius = 20.dp.toPx(), center = planePt)
-                drawCircle(color = Color.White, radius = 14.dp.toPx(), center = planePt)
+                drawCircle(
+                    color = Color(0xFF00F5D4).copy(alpha = 0.24f),
+                    radius = 16.dp.toPx(),
+                    center = planePt,
+                    style = Stroke(width = 1.4.dp.toPx())
+                )
                 val heading = featured.headingDeg?.toFloat() ?: 0f
                 rotate(degrees = heading, pivot = planePt) {
-                    val s = 9.dp.toPx()
+                    val s = 11.dp.toPx()
                     val jet = Path().apply {
                         moveTo(planePt.x, planePt.y - s * 1.1f)
                         lineTo(planePt.x + s * 0.22f, planePt.y - s * 0.32f)
@@ -1390,26 +1394,9 @@ private fun LiveOpenMapRadarCanvas(
                         lineTo(planePt.x - s * 0.22f, planePt.y - s * 0.32f)
                         close()
                     }
-                    drawPath(jet, color = Color(0xFF0A0A0C))
+                    drawPath(jet, color = Color(0xFF04101B).copy(alpha = 0.88f), style = Stroke(width = 2.8.dp.toPx()))
+                    drawPath(jet, color = Color(0xFF00F5D4))
                 }
-
-                val flLabel = featured.altitudeFeet?.let { if (it <= 0) "GND" else "FL${it / 100}" } ?: ""
-                val tag = "${featured.iataCode} $flLabel".trim()
-                val measured = textMeasurer.measure(
-                    tag,
-                    style = TextStyle(color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                )
-                val boxW = measured.size.width + 10.dp.toPx()
-                val boxH = measured.size.height + 4.dp.toPx()
-                val bx = (planePt.x + 16.dp.toPx()).coerceIn(6f, (size.width - boxW - 6f).coerceAtLeast(6f))
-                val by = (planePt.y - boxH / 2f).coerceIn(6f, (size.height - boxH - 6f).coerceAtLeast(6f))
-                drawRoundRect(
-                    color = Color(0xFF0A0A0D).copy(alpha = 0.90f),
-                    topLeft = Offset(bx, by),
-                    size = Size(boxW, boxH),
-                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                )
-                drawText(measured, topLeft = Offset(bx + 5.dp.toPx(), by + 2.dp.toPx()))
             }
         }
 

@@ -10,7 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-private const val THEME_TRANSITION_MS = 360
+private const val THEME_TRANSITION_MS = 320
 
 @Composable
 private fun animateThemeColor(target: Color, label: String): Color =
@@ -43,24 +43,22 @@ private fun animatedColorScheme(target: ColorScheme): ColorScheme = target.copy(
     outlineVariant = animateThemeColor(target.outlineVariant, "outlineVariant")
 )
 
-/**
- * Root theme composable supporting all 7 switchable travel themes, dynamic Material You
- * colors on Android 12+, smooth color animations, and [LocalTravelThemeTokens].
- */
 @Composable
 fun TravelAppTheme(
-    theme: AppTheme = AppTheme.MINIMALIST_MONO,
+    theme: AppTheme = AppTheme.MATERIAL_YOU,
     darkTheme: Boolean = isSystemInDarkTheme(),
+    appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val targetScheme = resolveColorScheme(
+    val baseScheme = resolveColorScheme(
         theme = theme,
         darkTheme = darkTheme,
         dynamicColor = dynamicColor,
         context = context
     )
+    val targetScheme = applyAppearanceMode(baseScheme, appearanceMode)
     val animatedScheme = animatedColorScheme(targetScheme)
     val rawTokens = resolveThemeTokens(
         theme = theme,
@@ -85,19 +83,18 @@ fun TravelAppTheme(
     }
 }
 
-/**
- * App-level alias used across MainActivity & screens.
- */
 @Composable
 fun QuickPocketTheme(
-    themeOption: AppTheme = AppTheme.MINIMALIST_MONO,
+    themeOption: AppTheme = AppTheme.MATERIAL_YOU,
     useLightMode: Boolean = themeOption.isLight,
+    appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     content: @Composable () -> Unit
 ) {
     TravelAppTheme(
         theme = themeOption,
         darkTheme = !useLightMode,
-        dynamicColor = themeOption == AppTheme.OEM_STOCK_HUB,
+        appearanceMode = appearanceMode,
+        dynamicColor = themeOption == AppTheme.MATERIAL_YOU,
         content = content
     )
 }

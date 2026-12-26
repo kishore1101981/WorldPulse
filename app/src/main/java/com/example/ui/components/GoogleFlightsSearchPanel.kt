@@ -1124,7 +1124,7 @@ fun GoogleFlightsSearchPanel(
                 }
             }
 
-            // 7. "Flexible? Discover the best flight deals with AI" Google Flights card
+            // 7. Flexible Dates Deal Finder (no external brand names)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1135,12 +1135,12 @@ fun GoogleFlightsSearchPanel(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Flexible? Discover the best flight deals with AI",
+                    text = "Flexible dates?",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Explore Google Flights deals from ${sourceAirport.city} and compare flexible dates worldwide.",
+                    text = "Compare flexible fare dates departing from ${sourceAirport.city}.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1156,14 +1156,14 @@ fun GoogleFlightsSearchPanel(
                         .testTag("flight_explore_ai_deals_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.Public,
                         contentDescription = null,
                         tint = primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Explore deals with AI",
+                        text = "Explore flexible fares",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
@@ -1777,7 +1777,7 @@ private fun AirportPickerDialog(
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
-                        placeholder = { Text("Search country, state, city, or IATA (e.g. Indonesia, Cairo, MEX)") },
+                        placeholder = { Text("Search country, territory, city, or airport") },
                         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
@@ -1878,6 +1878,79 @@ private fun AirportPickerDialog(
                             .weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        if (groupedByCountryState.isEmpty() && query.isNotBlank()) {
+                            val (label, suggestions) = LiveFlightRadarService.suggestNearestAirports(
+                                rawQuery = query,
+                                referenceLat = nearestAirport.lat,
+                                referenceLon = nearestAirport.lon,
+                                limit = 3
+                            )
+                            item(key = "nearest_airport_fallback_header") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f))
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "No direct airport for \"$label\"",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        text = "Nearest airports with available flights:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                                    )
+                                }
+                            }
+                            items(suggestions, key = { "fallback_${it.first.iata}" }) { (airport, distKm) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onSelect(airport)
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${airport.city} · ${airport.name}",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${airport.country} · Nearest option",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = airport.iata,
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text(
+                                            text = "~$distKm km",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                            }
+                        }
+
                         groupedByCountryState.forEach { (countryStateHeader, groupAirports) ->
                             item(key = "header_$countryStateHeader") {
                                 Row(
@@ -2065,43 +2138,45 @@ private fun CabinFareCard(
             .padding(horizontal = 10.dp, vertical = 9.dp)
             .testTag("flight_fare_card_${cabin.name.lowercase(Locale.ROOT)}")
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            // Top row: pill-bordered auto-resizing cabin label + isolated launch icon with zero overlap
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // Top row: spacious pill label + fixed trailing icon container with zero clipping or collapse
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(percent = 50),
-                    color = if (selected) primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                    color = if (selected) primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
                     modifier = Modifier
                         .weight(1f)
-                        .padding(end = 6.dp)
                         .border(
-                            width = 0.8.dp,
-                            color = if (selected) primary.copy(alpha = 0.55f) else outline.copy(alpha = 0.65f),
+                            width = 0.85.dp,
+                            color = if (selected) primary.copy(alpha = 0.60f) else outline.copy(alpha = 0.65f),
                             shape = RoundedCornerShape(percent = 50)
                         )
                 ) {
-                    AutoSizeSingleLineText(
+                    Text(
                         text = label,
                         style = MaterialTheme.typography.labelMedium.copy(
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            letterSpacing = (-0.1).sp
+                            fontSize = 11.5.sp,
+                            lineHeight = 14.sp
                         ),
                         color = if (selected) primary else MaterialTheme.colorScheme.onSurface,
-                        maxFontSize = 11.5.sp,
-                        minFontSize = 7.5.sp,
-                        step = 0.5.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                     )
                 }
 
-                // Dedicated launch icon pill container completely outside the text pill
                 Box(
                     modifier = Modifier
-                        .size(20.dp)
+                        .size(24.dp)
                         .background(
                             color = if (selected) primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                             shape = CircleShape
@@ -2110,9 +2185,9 @@ private fun CabinFareCard(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Check live $label fare",
-                        tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
-                        modifier = Modifier.size(11.dp)
+                        contentDescription = "Check $label fare",
+                        tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
+                        modifier = Modifier.size(12.dp)
                     )
                 }
             }

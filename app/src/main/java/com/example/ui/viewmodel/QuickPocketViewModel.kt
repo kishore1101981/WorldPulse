@@ -85,7 +85,7 @@ data class QuickPocketUiState(
     val isAddExpenseDialogVisible: Boolean = false,
     val isCreateGroupDialogVisible: Boolean = false,
     val isJoinGroupDialogVisible: Boolean = false,
-    val selectedTheme: AppThemeOption = AppThemeOption.MINIMALIST_MONO,
+    val selectedTheme: AppThemeOption = AppThemeOption.MATERIAL_YOU,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     val isSecretThemeUnlocked: Boolean = false,
@@ -101,6 +101,7 @@ data class QuickPocketUiState(
     val isUpdateScreenVisible: Boolean = false,
     val updateStage: AppUpdateStage = AppUpdateStage.Ready,
     val isCheckingUpdates: Boolean = false,
+    val updateStatusHint: String? = null,
     val autoUpdateEnabled: Boolean = true,
     val lastUpdateCheckMillis: Long = 0L,
     val prefillJoinInput: String = ""
@@ -475,14 +476,29 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     fun checkForUpdatesManually() {
         if (_uiState.value.isCheckingUpdates) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isCheckingUpdates = true) }
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdates = true,
+                    updateStatusHint = "Checking latest release…"
+                )
+            }
             val newer = AppUpdateNotifier.checkAndNotify(
                 getApplication(),
                 forceCheck = true,
                 preDownload = false
             )
             val checkedAt = AppUpdateNotifier.getLastCheckMillis(getApplication())
-            _uiState.update { it.copy(isCheckingUpdates = false, lastUpdateCheckMillis = checkedAt) }
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdates = false,
+                    lastUpdateCheckMillis = checkedAt,
+                    updateStatusHint = if (newer != null) {
+                        "Update ${newer.tagName} available!"
+                    } else {
+                        "Up to date — v${com.example.BuildConfig.VERSION_NAME}"
+                    }
+                )
+            }
             if (newer != null) {
                 presentDetectedUpdate(newer, showScreen = true, forceShow = true)
             } else {
@@ -651,18 +667,19 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "Hold-to-Speak Fullscreen Translate, Airport Food & Amenities, World Time Country Search, 10-Category Converter Hub & 21 Glass/Travel Themes.",
+            notes = "15 redesigned themes, 7 display modes, dot-matrix live flight radar, worldwide airport directory with nearest-airport fallback, and simplified Settings.",
             changelogItems = listOf(
-                "Press-and-hold voice recording + interactive Fullscreen Speak & Translate with instant language reply.",
-                "Airport details, terminal Wi-Fi, and food/lounge/transit amenities directly inside the Flights radar tab.",
-                "55+ country World Time search (Germany, Indonesia WIB/WITA/WIT & more) with grouped cities + Clear button.",
-                "10-category Converter Hub (Currency, Length, Area, Volume, Weight, Temp, Speed, Pressure, Power, BIN/OCT/DEC/HEX) + 21 Travel & Glass themes."
+                "15 curated themes with small typography & color previews, Random Theme button, and 7 display modes.",
+                "Dot-matrix world flight radar with heading-oriented aircraft markers and Antarctica & Greenland coverage.",
+                "Expanded global destination directory including Weiler, Syke, Changzhou, Wuxi, plus nearest-airport suggestions.",
+                "Compact icon-only Home Screen Widgets button in the header and streamlined Settings."
             ),
             isDirectApk = false
         )
         _uiState.update { state ->
             state.copy(
                 availableRelease = infoRelease,
+                updateStatusHint = null,
                 updateStage = if (existingRelease != null &&
                     AppUpdateNotifier.isNewerVersion(existingRelease.tagName, com.example.BuildConfig.VERSION_NAME)
                 ) {
@@ -681,7 +698,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         if (currentRelease != null && state.updateStage !is AppUpdateStage.ReleasePreview) {
             dismissedUpdateTagInSession = currentRelease.tagName
         }
-        _uiState.update { it.copy(isUpdateScreenVisible = false) }
+        _uiState.update { it.copy(isUpdateScreenVisible = false, updateStatusHint = null) }
     }
 
     fun openUpdateInBrowser() {

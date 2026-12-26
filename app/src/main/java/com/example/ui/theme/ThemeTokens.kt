@@ -20,14 +20,13 @@ data class GlanceThemeTokens(
 
 /**
  * Theme-specific design tokens exposed via [LocalTravelThemeTokens].
- * Tuned distinctly for each of the 10 WorldPulse themes.
+ * Tuned distinctly for each of the 15 WorldPulse themes.
  */
 @Immutable
 data class TravelThemeTokens(
     val theme: AppTheme,
     val isDark: Boolean,
     val isGlassEffect: Boolean,
-    // Geometry & surface feel
     val cardCornerRadius: Dp,
     val cardShape: Shape,
     val pillShape: Shape,
@@ -37,7 +36,6 @@ data class TravelThemeTokens(
     val borderWidth: Dp,
     val borderColor: Color,
     val dividerColor: Color,
-    // Motif flags
     val motifBadge: String,
     val hasCenterSplitFlaps: Boolean,
     val hasPerforatedTicketEdge: Boolean,
@@ -46,55 +44,50 @@ data class TravelThemeTokens(
     val hasGlowingArcs: Boolean,
     val isTonalNoShadow: Boolean,
     val usesPillNavBar: Boolean,
-    // Universal subtle module color-coding
     val flightAccent: Color,
     val timeAccent: Color,
     val currencyAccent: Color,
-    // 4 Day/Night Time-Zone card gradients tuned to active theme contrast
     val sunriseGradient: List<Color>,
     val daylightGradient: List<Color>,
     val duskGradient: List<Color>,
     val nightGradient: List<Color>,
-    // Widget-compatible tokens
     val glanceTokens: GlanceThemeTokens
 )
 
 val LocalTravelThemeTokens = staticCompositionLocalOf {
     resolveThemeTokens(
-        theme = AppTheme.MINIMALIST_MONO,
-        isDark = true,
+        theme = AppTheme.MATERIAL_YOU,
+        isDark = false,
         colorScheme = GeminiLightColorScheme
     )
 }
 
 fun shapesForTheme(theme: AppTheme): Shapes = when (theme) {
-    AppTheme.PASTEL_DOVE -> Shapes(
-        small = RoundedCornerShape(14.dp),
-        medium = RoundedCornerShape(24.dp),
-        large = RoundedCornerShape(28.dp),
-        extraLarge = RoundedCornerShape(32.dp)
+    AppTheme.NEO_BRUTALISM,
+    AppTheme.HIGH_CONTRAST -> Shapes(
+        small = RoundedCornerShape(6.dp),
+        medium = RoundedCornerShape(10.dp),
+        large = RoundedCornerShape(12.dp),
+        extraLarge = RoundedCornerShape(16.dp)
     )
-    AppTheme.MINIMALIST_MONO -> Shapes(
-        small = RoundedCornerShape(14.dp),
-        medium = RoundedCornerShape(22.dp),
-        large = RoundedCornerShape(24.dp),
-        extraLarge = RoundedCornerShape(28.dp)
+    AppTheme.CORPORATE_FINTECH,
+    AppTheme.EDITORIAL_MAGAZINE -> Shapes(
+        small = RoundedCornerShape(8.dp),
+        medium = RoundedCornerShape(14.dp),
+        large = RoundedCornerShape(18.dp),
+        extraLarge = RoundedCornerShape(22.dp)
     )
-    AppTheme.AMOLED_NEON,
-    AppTheme.RETRO_NEON_80S -> Shapes(
-        small = RoundedCornerShape(10.dp),
+    AppTheme.CYBERPUNK_NEON,
+    AppTheme.RETRO_Y2K -> Shapes(
+        small = RoundedCornerShape(8.dp),
         medium = RoundedCornerShape(16.dp),
         large = RoundedCornerShape(18.dp),
         extraLarge = RoundedCornerShape(22.dp)
     )
-    AppTheme.EDITORIAL_IOS -> Shapes(
-        small = RoundedCornerShape(10.dp),
-        medium = RoundedCornerShape(18.dp),
-        large = RoundedCornerShape(22.dp),
-        extraLarge = RoundedCornerShape(26.dp)
-    )
-    AppTheme.NEOMORPHIC_GLASS,
-    AppTheme.INTERACTIVE_3D -> Shapes(
+    AppTheme.PASTEL_COZY,
+    AppTheme.ILLUSTRATED_STORYTELLING,
+    AppTheme.WARM_EARTHY,
+    AppTheme.MATERIAL_YOU -> Shapes(
         small = RoundedCornerShape(percent = 50),
         medium = RoundedCornerShape(24.dp),
         large = RoundedCornerShape(28.dp),
@@ -114,92 +107,78 @@ fun resolveThemeTokens(
     colorScheme: ColorScheme
 ): TravelThemeTokens {
     val cardRadius = when (theme) {
-        AppTheme.PASTEL_DOVE,
-        AppTheme.SAMSUNG_ONE_UI -> 26.dp
-        AppTheme.NEOMORPHIC_GLASS,
-        AppTheme.INTERACTIVE_3D,
-        AppTheme.MINIMALIST_MONO,
-        AppTheme.OPPO_COLOROS,
-        AppTheme.VIVO_FUNTOUCH -> 24.dp
-        AppTheme.MINIMAL_VIBRANT,
-        AppTheme.NATURE_SEASONAL,
-        AppTheme.OEM_STOCK_HUB,
-        AppTheme.HUAWEI_HARMONYOS,
-        AppTheme.GOOGLE_PIXEL,
-        AppTheme.XIAOMI_HYPEROS -> 20.dp
-        AppTheme.EDITORIAL_IOS,
-        AppTheme.APPLE_IOS -> 18.dp
-        AppTheme.AMOLED_NEON,
-        AppTheme.RETRO_NEON_80S,
-        AppTheme.NOTHING_OS,
-        AppTheme.ONEPLUS_OXYGENOS,
-        AppTheme.SONY_XPERIA -> 16.dp
+        AppTheme.MATERIAL_YOU,
+        AppTheme.PASTEL_COZY,
+        AppTheme.ILLUSTRATED_STORYTELLING,
+        AppTheme.WARM_EARTHY,
+        AppTheme.GLASSMORPHISM -> 24.dp
+        AppTheme.NEUMORPHISM,
+        AppTheme.MINIMALIST_FLAT,
+        AppTheme.OLED_DARK -> 20.dp
+        AppTheme.EDITORIAL_MAGAZINE,
+        AppTheme.CORPORATE_FINTECH,
+        AppTheme.MONOCHROME -> 16.dp
+        AppTheme.CYBERPUNK_NEON,
+        AppTheme.RETRO_Y2K -> 14.dp
+        AppTheme.HIGH_CONTRAST -> 10.dp
+        AppTheme.NEO_BRUTALISM -> 8.dp
     }
 
     val chipShape = when (theme) {
-        AppTheme.AMOLED_NEON,
-        AppTheme.RETRO_NEON_80S,
-        AppTheme.SONY_XPERIA -> RoundedCornerShape(10.dp)
-        AppTheme.EDITORIAL_IOS,
-        AppTheme.APPLE_IOS,
-        AppTheme.ONEPLUS_OXYGENOS -> RoundedCornerShape(12.dp)
+        AppTheme.NEO_BRUTALISM,
+        AppTheme.HIGH_CONTRAST -> RoundedCornerShape(6.dp)
+        AppTheme.CYBERPUNK_NEON,
+        AppTheme.RETRO_Y2K -> RoundedCornerShape(10.dp)
+        AppTheme.EDITORIAL_MAGAZINE,
+        AppTheme.CORPORATE_FINTECH -> RoundedCornerShape(10.dp)
         else -> RoundedCornerShape(percent = 50)
     }
 
     val borderWidth = when (theme) {
-        AppTheme.AMOLED_NEON,
-        AppTheme.RETRO_NEON_80S,
-        AppTheme.NOTHING_OS -> 1.15.dp
-        AppTheme.NEOMORPHIC_GLASS,
-        AppTheme.INTERACTIVE_3D,
-        AppTheme.MINIMALIST_MONO,
-        AppTheme.APPLE_IOS,
-        AppTheme.OPPO_COLOROS,
-        AppTheme.VIVO_FUNTOUCH,
-        AppTheme.HUAWEI_HARMONYOS -> 1.dp
-        AppTheme.OEM_STOCK_HUB,
-        AppTheme.GOOGLE_PIXEL -> 0.5.dp
-        else -> 0.75.dp
+        AppTheme.NEO_BRUTALISM -> 3.dp
+        AppTheme.HIGH_CONTRAST -> 2.dp
+        AppTheme.CYBERPUNK_NEON,
+        AppTheme.RETRO_Y2K -> 1.2.dp
+        AppTheme.GLASSMORPHISM,
+        AppTheme.MONOCHROME -> 1.dp
+        AppTheme.MINIMALIST_FLAT -> 0.75.dp
+        else -> 0.85.dp
     }
 
     val borderColor = when (theme) {
-        AppTheme.AMOLED_NEON -> colorScheme.primary.copy(alpha = if (isDark) 0.45f else 0.35f)
-        AppTheme.RETRO_NEON_80S -> colorScheme.primary.copy(alpha = if (isDark) 0.50f else 0.35f)
-        AppTheme.NOTHING_OS -> if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
-        AppTheme.MINIMALIST_MONO -> if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.11f)
-        AppTheme.NEOMORPHIC_GLASS,
-        AppTheme.INTERACTIVE_3D,
-        AppTheme.APPLE_IOS,
-        AppTheme.VIVO_FUNTOUCH,
-        AppTheme.OPPO_COLOROS,
-        AppTheme.HUAWEI_HARMONYOS -> if (isDark) Color.White.copy(alpha = 0.24f) else colorScheme.primary.copy(alpha = 0.22f)
-        AppTheme.PASTEL_DOVE,
-        AppTheme.ONEPLUS_OXYGENOS -> colorScheme.primary.copy(alpha = 0.28f)
-        else -> colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.75f)
+        AppTheme.NEO_BRUTALISM -> if (isDark) colorScheme.primary else Color.Black
+        AppTheme.HIGH_CONTRAST -> if (isDark) Color.White else Color.Black
+        AppTheme.CYBERPUNK_NEON -> colorScheme.primary.copy(alpha = if (isDark) 0.58f else 0.42f)
+        AppTheme.RETRO_Y2K -> colorScheme.secondary.copy(alpha = 0.50f)
+        AppTheme.GLASSMORPHISM -> if (isDark) Color.White.copy(alpha = 0.24f) else colorScheme.primary.copy(alpha = 0.24f)
+        AppTheme.MONOCHROME -> if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
+        else -> colorScheme.outlineVariant.copy(alpha = if (isDark) 0.65f else 0.80f)
     }
 
     val dividerColor = when (theme) {
-        AppTheme.MINIMALIST_MONO -> if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)
+        AppTheme.HIGH_CONTRAST -> if (isDark) Color.White else Color.Black
+        AppTheme.MINIMALIST_FLAT -> colorScheme.outlineVariant
+        AppTheme.MONOCHROME -> if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)
         else -> colorScheme.outlineVariant.copy(alpha = 0.65f)
     }
 
-    val isMono = theme == AppTheme.MINIMALIST_MONO
+    val isMono = theme == AppTheme.MONOCHROME || theme == AppTheme.MINIMALIST_FLAT || theme == AppTheme.HIGH_CONTRAST
     val sunriseGradient = if (isMono) {
-        if (isDark) listOf(Color(0xFF151517), Color(0xFF1F1F23)) else listOf(Color(0xFFFFFFFF), Color(0xFFECECF0))
+        if (isDark) listOf(Color(0xFF141416), Color(0xFF1E1E22)) else listOf(Color(0xFFFFFFFF), Color(0xFFECECF0))
     } else if (isDark) {
         listOf(colorScheme.surface, Color(0xFF281F18).copy(alpha = 0.90f))
     } else {
         listOf(Color(0xFFFFF8EC), Color(0xFFFCE9CF))
     }
     val daylightGradient = if (isMono) {
-        if (isDark) listOf(Color(0xFF141416), Color(0xFF242428)) else listOf(Color(0xFFFFFFFF), Color(0xFFE6E6EC))
+        if (isDark) listOf(Color(0xFF141416), Color(0xFF232327)) else listOf(Color(0xFFFFFFFF), Color(0xFFE7E7EE))
     } else if (isDark) {
         listOf(colorScheme.surface, Color(0xFF152538).copy(alpha = 0.90f))
     } else {
         listOf(Color(0xFFF2F8FF), Color(0xFFE0EEFD))
     }
     val duskGradient = if (isMono) {
-        if (isDark) listOf(Color(0xFF121214), Color(0xFF1D1D21)) else listOf(Color(0xFFFAFAFC), Color(0xFFE4E4EA))
+        if (isDark) listOf(Color(0xFF121214), Color(0xFF1C1C20)) else listOf(Color(0xFFFAFAFC), Color(0xFFE4E4EA))
     } else if (isDark) {
         listOf(colorScheme.surface, Color(0xFF281B33).copy(alpha = 0.90f))
     } else {
@@ -214,19 +193,20 @@ fun resolveThemeTokens(
     }
 
     val tonalElevation = when (theme) {
-        AppTheme.OEM_STOCK_HUB,
-        AppTheme.MINIMAL_VIBRANT,
-        AppTheme.EDITORIAL_IOS -> 2.dp
-        AppTheme.PASTEL_DOVE,
-        AppTheme.NATURE_SEASONAL -> 1.dp
+        AppTheme.MATERIAL_YOU,
+        AppTheme.ILLUSTRATED_STORYTELLING,
+        AppTheme.CORPORATE_FINTECH -> 2.dp
+        AppTheme.NEUMORPHISM,
+        AppTheme.PASTEL_COZY,
+        AppTheme.WARM_EARTHY -> 1.dp
         else -> 0.dp
     }
 
     val shadowElevation = when (theme) {
-        AppTheme.NEOMORPHIC_GLASS,
-        AppTheme.INTERACTIVE_3D -> 3.dp
-        AppTheme.EDITORIAL_IOS,
-        AppTheme.PASTEL_DOVE -> 1.dp
+        AppTheme.NEUMORPHISM,
+        AppTheme.GLASSMORPHISM -> 3.dp
+        AppTheme.NEO_BRUTALISM -> 4.dp
+        AppTheme.ILLUSTRATED_STORYTELLING -> 2.dp
         else -> 0.dp
     }
 
@@ -244,12 +224,12 @@ fun resolveThemeTokens(
         borderColor = borderColor,
         dividerColor = dividerColor,
         motifBadge = theme.shortTag,
-        hasCenterSplitFlaps = theme == AppTheme.RETRO_NEON_80S,
-        hasPerforatedTicketEdge = theme == AppTheme.EDITORIAL_IOS || theme == AppTheme.MINIMALIST_MONO,
-        hasGoldHairlineDividers = false,
-        hasPassportStampBadges = theme == AppTheme.PASTEL_DOVE || theme == AppTheme.NATURE_SEASONAL,
-        hasGlowingArcs = theme == AppTheme.AMOLED_NEON || theme == AppTheme.RETRO_NEON_80S || theme == AppTheme.INTERACTIVE_3D,
-        isTonalNoShadow = theme == AppTheme.MINIMAL_VIBRANT || theme == AppTheme.OEM_STOCK_HUB || theme == AppTheme.MINIMALIST_MONO,
+        hasCenterSplitFlaps = theme == AppTheme.RETRO_Y2K,
+        hasPerforatedTicketEdge = theme == AppTheme.EDITORIAL_MAGAZINE || theme == AppTheme.MONOCHROME,
+        hasGoldHairlineDividers = theme == AppTheme.EDITORIAL_MAGAZINE,
+        hasPassportStampBadges = theme == AppTheme.PASTEL_COZY || theme == AppTheme.WARM_EARTHY || theme == AppTheme.ILLUSTRATED_STORYTELLING,
+        hasGlowingArcs = theme == AppTheme.CYBERPUNK_NEON || theme == AppTheme.OLED_DARK || theme == AppTheme.GLASSMORPHISM,
+        isTonalNoShadow = theme == AppTheme.MINIMALIST_FLAT || theme == AppTheme.MONOCHROME || theme == AppTheme.HIGH_CONTRAST,
         usesPillNavBar = true,
         flightAccent = colorScheme.primary,
         timeAccent = colorScheme.tertiary,

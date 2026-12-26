@@ -33,32 +33,26 @@ object ThemeLauncherIconManager {
     )
 
     private fun aliasFor(themeOption: AppTheme): String = when (themeOption) {
-        AppTheme.MINIMAL_VIBRANT,
-        AppTheme.EDITORIAL_IOS,
-        AppTheme.APPLE_IOS,
-        AppTheme.SAMSUNG_ONE_UI -> "com.example.LauncherDaylight"
+        AppTheme.MATERIAL_YOU,
+        AppTheme.WARM_EARTHY,
+        AppTheme.ILLUSTRATED_STORYTELLING -> "com.example.LauncherCanisMajor"
 
-        AppTheme.AMOLED_NEON,
-        AppTheme.NEOMORPHIC_GLASS,
-        AppTheme.SONY_XPERIA,
-        AppTheme.VIVO_FUNTOUCH -> "com.example.LauncherAqua"
+        AppTheme.OLED_DARK,
+        AppTheme.MONOCHROME -> "com.example.LauncherSapphire"
 
-        AppTheme.PASTEL_DOVE,
-        AppTheme.RETRO_NEON_80S -> "com.example.LauncherViolet"
+        AppTheme.MINIMALIST_FLAT,
+        AppTheme.HIGH_CONTRAST,
+        AppTheme.EDITORIAL_MAGAZINE,
+        AppTheme.NEUMORPHISM -> "com.example.LauncherDaylight"
 
-        AppTheme.MINIMALIST_MONO,
-        AppTheme.NOTHING_OS,
-        AppTheme.HUAWEI_HARMONYOS -> "com.example.LauncherSapphire"
+        AppTheme.GLASSMORPHISM,
+        AppTheme.CORPORATE_FINTECH -> "com.example.LauncherAqua"
 
-        AppTheme.NATURE_SEASONAL,
-        AppTheme.OPPO_COLOROS -> "com.example.LauncherCanisMajor"
+        AppTheme.CYBERPUNK_NEON,
+        AppTheme.PASTEL_COZY -> "com.example.LauncherViolet"
 
-        AppTheme.INTERACTIVE_3D,
-        AppTheme.XIAOMI_HYPEROS,
-        AppTheme.ONEPLUS_OXYGENOS -> "com.example.LauncherSunset"
-
-        AppTheme.OEM_STOCK_HUB,
-        AppTheme.GOOGLE_PIXEL -> "com.example.LauncherDynamic"
+        AppTheme.NEO_BRUTALISM,
+        AppTheme.RETRO_Y2K -> "com.example.LauncherSunset"
     }
 
     fun applyIfNeeded(context: Context, themeOption: AppThemeOption) {

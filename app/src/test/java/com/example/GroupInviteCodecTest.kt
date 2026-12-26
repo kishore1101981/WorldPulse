@@ -93,43 +93,50 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun travelThemeSystem_hasAll20ThemesAndTabularNumerals() {
-        assertEquals(20, AppTheme.entries.size)
+    fun travelThemeSystem_hasAll15Themes7ModesAndGlobalAirports() {
+        assertEquals(15, AppTheme.entries.size)
+        assertEquals(7, com.example.ui.theme.AppearanceMode.entries.size)
         assertTrue(
             AppTheme.entries.containsAll(
                 listOf(
-                    AppTheme.MINIMAL_VIBRANT,
-                    AppTheme.AMOLED_NEON,
-                    AppTheme.PASTEL_DOVE,
-                    AppTheme.NEOMORPHIC_GLASS,
-                    AppTheme.RETRO_NEON_80S,
-                    AppTheme.MINIMALIST_MONO,
-                    AppTheme.EDITORIAL_IOS,
-                    AppTheme.NATURE_SEASONAL,
-                    AppTheme.INTERACTIVE_3D,
-                    AppTheme.OEM_STOCK_HUB,
-                    AppTheme.APPLE_IOS,
-                    AppTheme.SAMSUNG_ONE_UI,
-                    AppTheme.VIVO_FUNTOUCH,
-                    AppTheme.OPPO_COLOROS,
-                    AppTheme.XIAOMI_HYPEROS,
-                    AppTheme.HUAWEI_HARMONYOS,
-                    AppTheme.NOTHING_OS,
-                    AppTheme.ONEPLUS_OXYGENOS,
-                    AppTheme.GOOGLE_PIXEL,
-                    AppTheme.SONY_XPERIA
+                    AppTheme.MATERIAL_YOU,
+                    AppTheme.OLED_DARK,
+                    AppTheme.MINIMALIST_FLAT,
+                    AppTheme.GLASSMORPHISM,
+                    AppTheme.NEUMORPHISM,
+                    AppTheme.EDITORIAL_MAGAZINE,
+                    AppTheme.NEO_BRUTALISM,
+                    AppTheme.WARM_EARTHY,
+                    AppTheme.CYBERPUNK_NEON,
+                    AppTheme.PASTEL_COZY,
+                    AppTheme.HIGH_CONTRAST,
+                    AppTheme.CORPORATE_FINTECH,
+                    AppTheme.RETRO_Y2K,
+                    AppTheme.MONOCHROME,
+                    AppTheme.ILLUSTRATED_STORYTELLING
                 )
             )
         )
         assertEquals(AppTheme.entries.size, AppTheme.entries.map { it.id }.toSet().size)
-        assertTrue(LiveFlightRadarService.knownAirports.map { it.country }.distinct().size >= 95)
-        assertEquals(AppTheme.MINIMALIST_MONO, AppTheme.fromId("unknown_theme"))
-        assertEquals(AppTheme.AMOLED_NEON, AppTheme.fromId("red_eye_cockpit"))
+        assertEquals(AppTheme.MATERIAL_YOU, AppTheme.fromId("unknown_theme"))
+        assertEquals(AppTheme.OLED_DARK, AppTheme.fromId("red_eye_cockpit"))
         assertEquals("tnum", TextStyle.Default.tabular().fontFeatureSettings)
 
-        val tokens = resolveThemeTokens(AppTheme.RETRO_NEON_80S, isDark = true, colorScheme = GeminiLightColorScheme)
+        val countries = LiveFlightRadarService.knownAirports.map { it.country }.distinct()
+        assertTrue(countries.size >= 115)
+        assertTrue(countries.contains("Antarctica"))
+        assertTrue(countries.contains("Greenland"))
+        assertTrue(LiveFlightRadarService.knownAirports.any { it.city == "Changzhou" && it.iata == "CZX" })
+        assertTrue(LiveFlightRadarService.knownAirports.any { it.city == "Wuxi" && it.iata == "WUX" })
+
+        val (_, weilerNearest) = LiveFlightRadarService.suggestNearestAirports("Weiler", 0.0, 0.0)
+        assertTrue(weilerNearest.any { it.first.iata == "FDH" })
+        val (_, sykeNearest) = LiveFlightRadarService.suggestNearestAirports("Syke", 0.0, 0.0)
+        assertTrue(sykeNearest.any { it.first.iata == "BRE" })
+
+        val tokens = resolveThemeTokens(AppTheme.RETRO_Y2K, isDark = true, colorScheme = GeminiLightColorScheme)
         assertTrue(tokens.hasCenterSplitFlaps)
-        val glassTokens = resolveThemeTokens(AppTheme.NEOMORPHIC_GLASS, isDark = false, colorScheme = GeminiLightColorScheme)
+        val glassTokens = resolveThemeTokens(AppTheme.GLASSMORPHISM, isDark = false, colorScheme = GeminiLightColorScheme)
         assertTrue(glassTokens.isGlassEffect)
         assertEquals(4, listOf(tokens.sunriseGradient, tokens.daylightGradient, tokens.duskGradient, tokens.nightGradient).size)
     }

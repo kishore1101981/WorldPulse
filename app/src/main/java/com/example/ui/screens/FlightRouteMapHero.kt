@@ -423,7 +423,18 @@ private val OfflineWorldPolygons: List<List<Pair<Double, Double>>> = listOf(
         -32.0 to 132.0, -34.5 to 115.0, -21.5 to 114.0, -14.0 to 126.0
     ),
     // New Zealand
-    listOf(-35.0 to 173.5, -39.0 to 178.0, -46.5 to 168.0, -41.5 to 172.0)
+    listOf(-35.0 to 173.5, -39.0 to 178.0, -46.5 to 168.0, -41.5 to 172.0),
+    // Greenland
+    listOf(
+        82.0 to -32.0, 77.0 to -18.0, 68.0 to -22.0, 60.0 to -44.0,
+        66.0 to -54.0, 76.0 to -68.0, 81.0 to -58.0
+    ),
+    // Antarctica
+    listOf(
+        -63.0 to -60.0, -68.0 to -20.0, -70.0 to 20.0, -67.0 to 65.0,
+        -66.0 to 110.0, -70.0 to 160.0, -78.0 to 178.0, -82.0 to 178.0,
+        -82.0 to -178.0, -76.0 to -145.0, -72.0 to -100.0
+    )
 )
 
 private fun pointInPolygon(lat: Double, lon: Double, poly: List<Pair<Double, Double>>): Boolean {
@@ -443,17 +454,17 @@ private fun pointInPolygon(lat: Double, lon: Double, poly: List<Pair<Double, Dou
 }
 
 private val OfflineDottedMatrixPoints: List<Pair<Double, Double>> by lazy {
-    val pts = ArrayList<Pair<Double, Double>>(2400)
-    var lat = -54.0
-    while (lat <= 72.0) {
-        var lon = -168.0
+    val pts = ArrayList<Pair<Double, Double>>(3600)
+    var lat = -82.0
+    while (lat <= 82.0) {
+        var lon = -176.0
         while (lon <= 178.0) {
             if (OfflineWorldPolygons.any { poly -> pointInPolygon(lat, lon, poly) }) {
                 pts.add(lat to lon)
             }
-            lon += 2.2
+            lon += 2.6
         }
-        lat += 2.2
+        lat += 2.6
     }
     pts
 }
@@ -630,39 +641,35 @@ private fun OfflineVectorFlightMap(
                 }
             }
 
-            // 2. Realistic radar landmass silhouettes with glowing cyan coastline edge
-            OfflineWorldPolygons.forEach { poly ->
-                val pts = poly.map { (lat, lon) -> project(lat, lon) }
-                val path = Path().apply {
-                    moveTo(pts.first().x, pts.first().y)
-                    for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y)
-                    close()
-                }
-                drawPath(path, color = landFillColor)
-                if (!isLight) {
-                    drawPath(
-                        path,
-                        color = landBorderColor.copy(alpha = 0.20f),
-                        style = Stroke(width = 3.2.dp.toPx(), join = StrokeJoin.Round)
-                    )
-                }
-                drawPath(path, color = landBorderColor, style = Stroke(width = 1.05.dp.toPx(), join = StrokeJoin.Round))
-            }
-
-            // 3. Subtle terrain elevation radar dots
-            val visibleDots = ArrayList<Offset>(600)
+            // 2. Crisp Dot-Matrix World Map (continents, Greenland & Antarctica rendered purely as glowing dots)
+            val dotRadiusPx = (if (zoomFloat >= 4.0f) 2.4f else 1.9f).dp.toPx()
+            val visibleDots = ArrayList<Offset>(1800)
             OfflineDottedMatrixPoints.forEach { (dLat, dLon) ->
                 val pt = project(dLat, dLon)
-                if (pt.x in -6f..(size.width + 6f) && pt.y in -6f..(size.height + 6f)) {
+                if (pt.x in -8f..(size.width + 8f) && pt.y in -8f..(size.height + 8f)) {
                     visibleDots.add(pt)
                 }
             }
             if (visibleDots.isNotEmpty()) {
+                val matrixColor = if (isLight) {
+                    Color(0xFF1E3A5F).copy(alpha = 0.50f)
+                } else {
+                    Color(0xFF38BDF8).copy(alpha = 0.58f)
+                }
+                if (!isLight) {
+                    drawPoints(
+                        points = visibleDots,
+                        pointMode = PointMode.Points,
+                        color = matrixColor.copy(alpha = 0.22f),
+                        strokeWidth = dotRadiusPx * 2.1f,
+                        cap = StrokeCap.Round
+                    )
+                }
                 drawPoints(
                     points = visibleDots,
                     pointMode = PointMode.Points,
-                    color = dotMatrixColor,
-                    strokeWidth = 1.7.dp.toPx(),
+                    color = matrixColor,
+                    strokeWidth = dotRadiusPx,
                     cap = StrokeCap.Round
                 )
             }
@@ -768,32 +775,16 @@ private fun OfflineVectorFlightMap(
                 drawRadarAirportNode(textMeasurer, destPt, destLabel, destAccent, isLight)
             }
 
-            // 8. Live pulsing aircraft beacon + rotating jet silhouette
-            val pulseRadius = (16f + radarPulse * 18f).dp.toPx()
+            // 8. Live pulsing beacon + small heading-oriented aircraft icon (no bulky badge circle)
+            val pulseRadius = (12f + radarPulse * 18f).dp.toPx()
             drawCircle(
-                color = arcPastColor.copy(alpha = (1f - radarPulse) * 0.42f),
+                color = arcPastColor.copy(alpha = (1f - radarPulse) * 0.45f),
                 radius = pulseRadius,
                 center = planePt,
-                style = Stroke(width = 1.6.dp.toPx())
-            )
-            drawCircle(
-                color = arcPastColor.copy(alpha = 0.18f),
-                radius = 21.dp.toPx(),
-                center = planePt
-            )
-            drawCircle(
-                color = badgeBg,
-                radius = 14.dp.toPx(),
-                center = planePt
-            )
-            drawCircle(
-                color = if (isLight) Color.White else Color(0xFF050B16),
-                radius = 14.dp.toPx(),
-                center = planePt,
-                style = Stroke(width = 1.2.dp.toPx())
+                style = Stroke(width = 1.4.dp.toPx())
             )
             rotate(degrees = heading, pivot = planePt) {
-                val s = 8.5.dp.toPx()
+                val s = 10.5.dp.toPx()
                 val jet = Path().apply {
                     moveTo(planePt.x, planePt.y - s * 1.08f)
                     lineTo(planePt.x + s * 0.20f, planePt.y - s * 0.30f)
@@ -813,7 +804,12 @@ private fun OfflineVectorFlightMap(
                     lineTo(planePt.x - s * 0.20f, planePt.y - s * 0.30f)
                     close()
                 }
-                drawPath(jet, color = badgeFg)
+                drawPath(
+                    jet,
+                    color = if (isLight) Color.White.copy(alpha = 0.90f) else Color(0xFF04131E).copy(alpha = 0.88f),
+                    style = Stroke(width = 2.6.dp.toPx(), join = StrokeJoin.Round)
+                )
+                drawPath(jet, color = if (isLight) Color(0xFF0F172A) else Color(0xFF00F5D4))
             }
         }
 

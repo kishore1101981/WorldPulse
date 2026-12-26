@@ -167,7 +167,7 @@ enum class FlightTab(val label: String) {
 @Composable
 fun FlightModeScreen(
     modifier: Modifier = Modifier,
-    activeTheme: AppTheme = AppTheme.MINIMALIST_MONO,
+    activeTheme: AppTheme = AppTheme.MATERIAL_YOU,
     rateSnapshot: RateSnapshot = RateSnapshot(emptyMap(), 0L, false, ""),
     onOpenLiveMap: () -> Unit = {},
     onBranchToConvert: (String) -> Unit = {},
@@ -1153,7 +1153,7 @@ fun FlightModeScreen(
                         },
                         placeholder = {
                             Text(
-                                "Flight no. (AS1463, 6E214), airline, or aircraft…",
+                                "Search flight number, airline, or aircraft",
                                 style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
