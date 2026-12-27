@@ -81,7 +81,21 @@ class OnDeviceTranslatorEngine(
         val srcMeta = LanguageCatalog.byCode(sourceLang)
         val dstMeta = LanguageCatalog.byCode(targetLang)
 
-        // 1. Check oral/unwritten-script curated + downloaded offline pack entries first if either side has no NMT
+        // 1. Saurashtra (saz) full-sentence conversational translation
+        if (dstMeta.code == "saz") {
+            val sazSentence = SaurashtraNaturalEngine.translateEnglishSentence(clean)
+            if (sazSentence != null) {
+                return Result.success(
+                    RichTranslationResult(
+                        translatedText = sazSentence.nativeText,
+                        transliteration = sazSentence.phonetic,
+                        engineLabel = "Saurashtra Spoken Engine"
+                    )
+                )
+            }
+        }
+
+        // 2. Check oral/unwritten-script curated + downloaded offline pack entries
         val hasDirectNmt = (srcMeta.nmtTag != null && dstMeta.nmtTag != null)
         val srcPackEntries = packManager?.loadPackEntries(srcMeta.code).orEmpty()
         val dstPackEntries = packManager?.loadPackEntries(dstMeta.code).orEmpty()
@@ -146,8 +160,8 @@ class OnDeviceTranslatorEngine(
         if (hasDirectNmt) {
             val onlineResult = translateViaPublicNmt(
                 text = clean,
-                sourceTag = srcMeta.nmtTag!!,
-                targetTag = dstMeta.nmtTag!!
+                sourceTag = srcMeta.nmtTag,
+                targetTag = dstMeta.nmtTag
             )
             if (onlineResult != null && onlineResult.translatedText.isNotBlank()) {
                 packManager?.saveCachedMemory(
@@ -189,6 +203,16 @@ class OnDeviceTranslatorEngine(
             val bridgeDst = dstMeta.nmtTag ?: cognate
             val bridgeResult = translateViaPublicNmt(clean, bridgeSrc, bridgeDst)
             if (bridgeResult != null && bridgeResult.translatedText.isNotBlank()) {
+                if (dstMeta.code == "saz") {
+                    val adapted = SaurashtraNaturalEngine.adaptIndoAryanToSaurashtra(bridgeResult.translatedText, clean)
+                    return Result.success(
+                        RichTranslationResult(
+                            translatedText = adapted.nativeText,
+                            transliteration = adapted.phonetic,
+                            engineLabel = "Saurashtra Natural Translation"
+                        )
+                    )
+                }
                 return Result.success(
                     bridgeResult.copy(
                         engineLabel = "${dstMeta.label} (${LanguageCatalog.byCode(cognate).label} cognate assist)"

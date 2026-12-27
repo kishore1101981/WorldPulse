@@ -373,7 +373,7 @@ class GroupInviteCodecTest {
         assertEquals("v${BuildConfig.VERSION_NAME}", milestones.last().shortVersion)
         milestones.forEach { m ->
             assertTrue(m.highlights.isNotEmpty())
-            assertTrue(m.tabLabels.isNotEmpty())
+            assertTrue(m.developerNote.isNotEmpty())
         }
     }
 

@@ -57,9 +57,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -115,7 +122,7 @@ fun TranslateModeScreen(
     onDownloadLanguagePack: (String) -> Unit = {},
     onDeleteLanguagePack: (String) -> Unit = {},
     onSetOfflinePacksVisible: (Boolean) -> Unit = {},
-    onStartVoiceInput: (holdMode: Boolean) -> Unit,
+    onStartVoiceInput: (holdMode: Boolean, fromTargetSpeaker: Boolean) -> Unit = { _, _ -> },
     onFinishVoiceInput: () -> Unit,
     onSpeak: (text: String, langCode: String) -> Unit,
     onSetFullscreenVisible: (Boolean) -> Unit,
@@ -125,11 +132,13 @@ fun TranslateModeScreen(
     val haptic = LocalHapticFeedback.current
     var pickingSource by remember { mutableStateOf(false) }
     var pickingTarget by remember { mutableStateOf(false) }
+    var isConversationMode by remember { mutableStateOf(false) }
+    var pendingFromTargetSpeaker by remember { mutableStateOf(false) }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) onStartVoiceInput(false)
+        if (granted) onStartVoiceInput(false, pendingFromTargetSpeaker)
     }
 
     fun hasMicPermission(): Boolean = ContextCompat.checkSelfPermission(
@@ -171,6 +180,25 @@ fun TranslateModeScreen(
     val isPairOfflineReady = (srcMeta.code in installedPacks || isSourceModelReady) &&
         (dstMeta.code in installedPacks)
 
+    val conversationHistory = remember { mutableStateListOf<ConversationTurn>() }
+
+    LaunchedEffect(inputText, translatedOutput) {
+        if (inputText.isNotBlank() && translatedOutput.isNotBlank()) {
+            val last = conversationHistory.lastOrNull()
+            if (last == null || last.spokenText != inputText || last.translatedText != translatedOutput) {
+                conversationHistory.add(
+                    ConversationTurn(
+                        isSource = true,
+                        speakerLangShort = srcMeta.shortCode,
+                        spokenText = inputText,
+                        translatedText = translatedOutput,
+                        transliteration = translatedTransliteration
+                    )
+                )
+            }
+        }
+    }
+
     if (isFullscreenVisible) {
         FullscreenSpeakAndTranslateDialog(
             sourceLabel = srcMeta.label,
@@ -188,7 +216,7 @@ fun TranslateModeScreen(
             onPickTarget = { pickingTarget = true },
             onPressSpeak = { holdMode ->
                 if (hasMicPermission()) {
-                    onStartVoiceInput(holdMode)
+                    onStartVoiceInput(holdMode, false)
                 } else {
                     micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                 }
@@ -296,6 +324,57 @@ fun TranslateModeScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+        }
+
+        // Real-time Conversation Mode / Split View mode toggle
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(percent = 50))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = if (!isConversationMode) MaterialTheme.colorScheme.primary else Color.Transparent,
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        isConversationMode = false
+                    }
+                    .testTag("translate_tab_split")
+            ) {
+                Text(
+                    text = "Split Cards",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (!isConversationMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = if (isConversationMode) MaterialTheme.colorScheme.primary else Color.Transparent,
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        isConversationMode = true
+                    }
+                    .testTag("translate_tab_conversation")
+            ) {
+                Text(
+                    text = "💬 Live Conversation",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = if (isConversationMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
             }
         }
 
@@ -435,7 +514,7 @@ fun TranslateModeScreen(
                             listeningLabel = "Listening…",
                             onPressStart = { holdMode ->
                                 if (hasMicPermission()) {
-                                    onStartVoiceInput(holdMode)
+                                    onStartVoiceInput(holdMode, false)
                                 } else {
                                     micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                 }
@@ -514,11 +593,9 @@ fun TranslateModeScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = translatedOutput.ifBlank { "Translation appears here" },
+                                text = translatedOutput,
                                 style = if (isLandscapeCompact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-                                color = if (translatedOutput.isBlank())
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                else MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             if (translatedTransliteration.isNotBlank() &&
                                 translatedOutput.isNotBlank() &&
@@ -580,7 +657,29 @@ fun TranslateModeScreen(
             }
         }
 
-        if (isLandscapeCompact) {
+        if (isConversationMode) {
+            ConversationModeView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                srcMeta = srcMeta,
+                dstMeta = dstMeta,
+                conversationHistory = conversationHistory,
+                isListeningVoice = isListeningVoice,
+                isTranslating = isTranslating,
+                onStartMic = { fromTarget ->
+                    pendingFromTargetSpeaker = fromTarget
+                    if (hasMicPermission()) {
+                        onStartVoiceInput(false, fromTarget)
+                    } else {
+                        micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                },
+                onFinishMic = onFinishVoiceInput,
+                onSpeak = onSpeak,
+                onClear = { conversationHistory.clear() }
+            )
+        } else if (isLandscapeCompact) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -959,12 +1058,8 @@ private fun FullscreenSpeakAndTranslateDialog(
                             }
                         } else {
                             Text(
-                                text = translatedOutput.ifBlank { "Hold Speak below to translate aloud" },
-                                color = if (translatedOutput.isBlank()) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
-                                } else {
-                                    onBg
-                                },
+                                text = translatedOutput,
+                                color = onBg,
                                 fontSize = if (translatedOutput.length > 60) 28.sp else 38.sp,
                                 lineHeight = if (translatedOutput.length > 60) 36.sp else 46.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1061,3 +1156,252 @@ private fun FullscreenSpeakAndTranslateDialog(
         }
     }
 }
+
+data class ConversationTurn(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val isSource: Boolean,
+    val speakerLangShort: String,
+    val spokenText: String,
+    val translatedText: String,
+    val transliteration: String = ""
+)
+
+@Composable
+private fun ConversationModeView(
+    modifier: Modifier = Modifier,
+    srcMeta: LanguageOption,
+    dstMeta: LanguageOption,
+    conversationHistory: List<ConversationTurn>,
+    isListeningVoice: Boolean,
+    isTranslating: Boolean,
+    onStartMic: (fromTarget: Boolean) -> Unit,
+    onFinishMic: () -> Unit,
+    onSpeak: (String, String) -> Unit,
+    onClear: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(conversationHistory.size) {
+        if (conversationHistory.isNotEmpty()) {
+            listState.animateScrollToItem(conversationHistory.size - 1)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), RoundedCornerShape(24.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Conversation History Header + Clear Button
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+                Text(
+                    text = "Live Dialogue (${conversationHistory.size})",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (conversationHistory.isNotEmpty()) {
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClear()
+                    },
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Clear conversation",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+
+        // Scrollable Chat Stream
+        if (conversationHistory.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(20.dp)
+                ) {
+                    Text(
+                        text = "Real-Time Natural Conversation",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Speak complete sentences in ${srcMeta.label} or ${dstMeta.label}. Translates naturally in real-time preserving full context and grammar.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(conversationHistory, key = { it.id }) { item ->
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (item.isSource) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (item.isSource) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                            else MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (item.isSource) "${srcMeta.label} (${item.speakerLangShort})"
+                                    else "${dstMeta.label} (${item.speakerLangShort})",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (item.isSource) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.secondary
+                                )
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val targetLangCode = if (item.isSource) dstMeta.code else srcMeta.code
+                                        onSpeak(item.translatedText, targetLangCode)
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                        contentDescription = "Speak translation",
+                                        tint = if (item.isSource) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
+                            // Original Spoken Sentence
+                            Text(
+                                text = item.spokenText,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            HorizontalDivider(
+                                color = if (item.isSource) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                else MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f)
+                            )
+
+                            // Complete Natural Translated Sentence
+                            Text(
+                                text = item.translatedText,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (item.isSource) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.secondary
+                            )
+
+                            if (item.transliteration.isNotBlank() &&
+                                !item.transliteration.equals(item.translatedText, ignoreCase = true)
+                            ) {
+                                Text(
+                                    text = "Phonetic: ${item.transliteration}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isTranslating) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+                Text(
+                    text = "Translating sentence naturally…",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        // Bottom Dual-Mic Deck
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Mic 1: Person A (Source)
+            PressAndSpeakPillButton(
+                isListening = isListeningVoice,
+                idleLabel = "Speak ${srcMeta.shortCode}",
+                listeningLabel = "Listening…",
+                onPressStart = { _ -> onStartMic(false) },
+                onPressEnd = onFinishMic,
+                modifier = Modifier.weight(1f)
+            )
+
+            // Mic 2: Person B (Target)
+            PressAndSpeakPillButton(
+                isListening = isListeningVoice,
+                idleLabel = "Speak ${dstMeta.shortCode}",
+                listeningLabel = "Listening…",
+                onPressStart = { _ -> onStartMic(true) },
+                onPressEnd = onFinishMic,
+                containerColorOverride = MaterialTheme.colorScheme.secondary,
+                contentColorOverride = MaterialTheme.colorScheme.onSecondary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+

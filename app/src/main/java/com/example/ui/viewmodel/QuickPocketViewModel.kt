@@ -97,7 +97,7 @@ data class QuickPocketUiState(
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     val isSecretThemeUnlocked: Boolean = false,
     val logoTapCount: Int = 0,
-    val logoTapTarget: Int = 3,
+    val logoTapTarget: Int = 5,
     val isEvolutionEasterEggVisible: Boolean = false,
     val monthEndAutoEnabled: Boolean = true,
     val nextMonthEndLabel: String = MonthEndReportScheduler.formatNextTriggerLabel(),
@@ -403,6 +403,20 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             if (nextCount == target - 1) {
                 _events.tryEmit(UiEvent.Toast("1 more tap on WorldPulse for UI Time Machine"))
             }
+        }
+    }
+
+    fun triggerEvolutionEasterEgg() {
+        _uiState.update {
+            it.copy(
+                logoTapCount = 0,
+                isSecretThemeUnlocked = true,
+                isEvolutionEasterEggVisible = true
+            )
+        }
+        _events.tryEmit(UiEvent.HapticConfirm)
+        viewModelScope.launch {
+            repository.unlockSecretTheme()
         }
     }
 
@@ -1407,9 +1421,11 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun startVoiceTranslateInput(holdMode: Boolean = false) {
+    fun startVoiceTranslateInput(holdMode: Boolean = false, fromTargetSpeaker: Boolean = false) {
         val state = _uiState.value
-        val locale = LanguageOption.byCode(state.sourceLang).bcp47
+        val srcCode = if (fromTargetSpeaker) state.targetLang else state.sourceLang
+        val dstCode = if (fromTargetSpeaker) state.sourceLang else state.targetLang
+        val locale = LanguageOption.byCode(srcCode).bcp47
         speechHelper.startListening(
             bcp47Locale = locale,
             holdMode = holdMode,
@@ -1417,19 +1433,41 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
                 _uiState.update { it.copy(isListeningVoice = listening) }
             },
             onResult = { partialTranscript ->
-                onTranslateInputChange(partialTranscript)
+                if (!fromTargetSpeaker) {
+                    onTranslateInputChange(partialTranscript)
+                }
             },
             onFinalResult = { finalTranscript ->
                 translateDebounceJob?.cancel()
-                _uiState.update { it.copy(translateInput = finalTranscript) }
-                val latest = _uiState.value
-                viewModelScope.launch {
-                    runTranslation(
-                        text = finalTranscript,
-                        sourceLang = latest.sourceLang,
-                        targetLang = latest.targetLang,
-                        speakAfter = true
-                    )
+                if (fromTargetSpeaker) {
+                    viewModelScope.launch {
+                        _uiState.update { it.copy(isTranslating = true) }
+                        val res = translatorEngine.translateRich(finalTranscript, srcCode, dstCode, true)
+                        res.onSuccess { translated ->
+                            _uiState.update {
+                                it.copy(
+                                    translateInput = translated.translatedText,
+                                    translatedOutput = finalTranscript,
+                                    translatedTransliteration = translated.transliteration,
+                                    isTranslating = false
+                                )
+                            }
+                            speakTranslation(translated.translatedText, dstCode)
+                        }.onFailure {
+                            _uiState.update { s -> s.copy(isTranslating = false) }
+                        }
+                    }
+                } else {
+                    _uiState.update { it.copy(translateInput = finalTranscript) }
+                    val latest = _uiState.value
+                    viewModelScope.launch {
+                        runTranslation(
+                            text = finalTranscript,
+                            sourceLang = latest.sourceLang,
+                            targetLang = latest.targetLang,
+                            speakAfter = true
+                        )
+                    }
                 }
             },
             onError = { msg -> _events.tryEmit(UiEvent.Toast(msg)) }

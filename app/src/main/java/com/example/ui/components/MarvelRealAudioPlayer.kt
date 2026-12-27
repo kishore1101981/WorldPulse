@@ -12,7 +12,7 @@ class MarvelRealAudioPlayer(private val context: Context) {
 
     init {
         try {
-            mediaPlayer = MediaPlayer.create(context, com.example.R.raw.avengers_theme)?.apply {
+            mediaPlayer = MediaPlayer.create(context, com.example.R.raw.minor_ostinato)?.apply {
                 isLooping = true
                 setVolume(1f, 1f)
             }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -118,6 +119,7 @@ fun SettingsModeScreen(
     onCheckUpdates: () -> Unit,
     onOpenUpdateInfo: () -> Unit,
     onRefreshRates: () -> Unit,
+    onAppNameTap: () -> Unit = {},
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -927,6 +929,12 @@ fun SettingsModeScreen(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                com.example.ui.components.AnimatedVersionFooterTrigger(
+                    onUnlock = onAppNameTap
+                )
             }
             }
         }

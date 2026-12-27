@@ -347,7 +347,7 @@ object LanguageCatalog {
             scriptNote = "Oral-primary · Phonetic Roman & cognates",
             mlKitTag = null,
             nmtTag = null,
-            cognateCode = "ta",
+            cognateCode = "gu",
             searchAliases = "saurashtri sourashtra madurai thanjavur salem tamilnadu oral unwritten"
         ),
         LanguageOption(

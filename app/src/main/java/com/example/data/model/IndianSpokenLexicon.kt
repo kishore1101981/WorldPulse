@@ -115,9 +115,26 @@ object IndianSpokenLexicon {
                 LexiconEntry("what is your name?", "Tuvo naav kai?", "tu-vo naav kai"),
                 LexiconEntry("my name is", "Mavo naav", "ma-vo naav"),
                 LexiconEntry("welcome", "Swagat / Aavo", "aa-vo"),
+                LexiconEntry("welcome my friend", "Aavo, mavo sangi! Swagatam", "aa-vo, ma-vo san-gi! swaa-ga-tam"),
+                LexiconEntry("welcome, my friend", "Aavo, mavo sangi! Swagatam", "aa-vo, ma-vo san-gi! swaa-ga-tam"),
+                LexiconEntry("welcome to my home", "Mavo ghar ma aavo, swagatam", "ma-vo ghar ma aa-vo, swaa-ga-tam"),
+                LexiconEntry("my friend", "Mavo sangi", "ma-vo san-gi"),
+                LexiconEntry("my", "Mavo", "ma-vo"),
+                LexiconEntry("your", "Tuvo", "tu-vo"),
                 LexiconEntry("goodbye", "Jey Ho / Aavjo", "aav-jo"),
                 LexiconEntry("help", "Madaat / Udavi", "ma-daat"),
                 LexiconEntry("please help me", "Moko madaat karo", "mo-ko ma-daat ka-ro"),
+                LexiconEntry("can you help me?", "Moko madaat karthos kai?", "mo-ko ma-daat kar-thos kai?"),
+                LexiconEntry("can you help me", "Moko madaat karthos kai?", "mo-ko ma-daat kar-thos kai?"),
+                LexiconEntry("how are you today?", "Aaj koso setho?", "aaj ko-so se-tho?"),
+                LexiconEntry("how are you today", "Aaj koso setho?", "aaj ko-so se-tho?"),
+                LexiconEntry("nice to meet you", "Tumko bhette bahut anand", "tum-ko bhet-te ba-hut aa-nand"),
+                LexiconEntry("see you tomorrow", "Kaal bhetun, aavjo", "kaal bhe-tun, aav-jo"),
+                LexiconEntry("i do not understand", "Moko samaj nako", "mo-ko sa-maj na-ko"),
+                LexiconEntry("do you speak english?", "Tu English bolthos kai?", "tu english bol-thos kai?"),
+                LexiconEntry("speak slowly please", "Konjam dhir se bolo", "kon-jam dheer se bo-lo"),
+                LexiconEntry("i need water", "Moko pivako pani pahi", "mo-ko pi-vaa-ko paa-ni pa-hi"),
+                LexiconEntry("i am hungry", "Moko bhook lagli, jevan pahi", "mo-ko bhook lag-li, je-van pa-hi"),
                 LexiconEntry("where is the airport?", "Airport kitho se?", "airport ki-tho se"),
                 LexiconEntry("where is the hotel?", "Hotel kitho se?", "hotel ki-tho se"),
                 LexiconEntry("where is the hospital?", "Aspatri kitho se?", "as-pa-tri ki-tho se"),
@@ -509,19 +526,8 @@ object IndianSpokenLexicon {
         val sourceAll = (downloadedPackEntries + builtInEntriesFor(sourceCode))
 
         if (sourceCode.equals("en", ignoreCase = true)) {
+            // Direct full phrase or idiom match
             targetAll.firstOrNull { normalizeQuery(it.en) == norm }?.let { return it }
-            // Partial word/phrase match across vocabulary
-            val words = norm.split(" ").filter { it.length > 1 }
-            if (words.size in 2..8) {
-                val mappedWords = words.mapNotNull { w ->
-                    targetAll.firstOrNull { normalizeQuery(it.en) == w }
-                }
-                if (mappedWords.isNotEmpty() && mappedWords.size * 2 >= words.size) {
-                    val joinedNative = mappedWords.joinToString(" ") { it.nativeText }
-                    val joinedPhonetic = mappedWords.mapNotNull { it.phonetic.takeIf(String::isNotBlank) }.joinToString(" ")
-                    return LexiconEntry(en = text, nativeText = joinedNative, phonetic = joinedPhonetic)
-                }
-            }
         } else if (targetCode.equals("en", ignoreCase = true)) {
             sourceAll.firstOrNull { entry ->
                 normalizeQuery(entry.nativeText) == norm ||

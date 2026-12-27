@@ -466,8 +466,7 @@ private fun QuickPocketApp(
                             onDownloadPack = viewModel::downloadCurrentLanguagePack,
                             onDownloadLanguagePack = viewModel::downloadLanguagePack,
                             onDeleteLanguagePack = viewModel::deleteLanguagePack,
-                            onSetOfflinePacksVisible = viewModel::setOfflinePacksDialogVisible,
-                            onStartVoiceInput = { holdMode -> viewModel.startVoiceTranslateInput(holdMode) },
+                            onStartVoiceInput = { holdMode, fromTargetSpeaker -> viewModel.startVoiceTranslateInput(holdMode, fromTargetSpeaker) },
                             onFinishVoiceInput = viewModel::finishVoiceTranslateInput,
                             onSpeak = viewModel::speakTranslation,
                             onSetFullscreenVisible = viewModel::setFullscreenTranslationVisible,
@@ -493,6 +492,7 @@ private fun QuickPocketApp(
                             onCheckUpdates = viewModel::checkForUpdatesManually,
                             onOpenUpdateInfo = viewModel::openUpdateInfoScreen,
                             onRefreshRates = viewModel::manualRefreshRates,
+                            onAppNameTap = viewModel::triggerEvolutionEasterEgg,
                             onBack = { viewModel.selectMode(AppMode.FLIGHTS) }
                         )
                     }
@@ -675,7 +675,7 @@ private fun QuickPocketApp(
 
     val pendingRelease = state.availableRelease
     val isShowingUpdatePrompt = !showSplash && state.isUpdateScreenVisible && pendingRelease != null
-    if (isShowingUpdatePrompt && pendingRelease != null) {
+    if (isShowingUpdatePrompt) {
         AppUpdateScreen(
             release = pendingRelease,
             stage = state.updateStage,
