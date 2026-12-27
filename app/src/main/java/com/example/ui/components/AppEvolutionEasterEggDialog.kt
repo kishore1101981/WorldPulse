@@ -109,144 +109,128 @@ object AppEvolutionTimeline {
                 title = "QuickPocket Origins",
                 eraTag = "Act I · Offline FX Utility",
                 summary = "Matte M3 clean currency converter with flat numeric keypad & SQLite Pocket log.",
-                highlights = listOf(
-                    "Two-card FX calculator (100 THB = ₹242 INR)",
-                    "Zero ads, offline DataStore cache & 2-tab bar"
-                ),
-                screenBg = Color(0xFFECEFF4),
-                surfaceBg = Color(0xFFFFFFFF),
-                accent = Color(0xFF3B82F6),
-                onScreen = Color(0xFF0F172A),
-                isDark = false,
-                cardCornerDp = 12,
-                tabLabels = listOf("Convert", "Split")
+                highlights = listOf("Two-card FX calculator (100 THB = ₹242 INR)", "Zero ads, offline DataStore cache"),
+                screenBg = Color(0xFFECEFF4), surfaceBg = Color(0xFFFFFFFF), accent = Color(0xFF3B82F6), onScreen = Color(0xFF0F172A), isDark = false, cardCornerDp = 12, tabLabels = listOf("Convert", "Split")
+            ),
+            AppEvolutionMilestone(
+                shortVersion = "v1.1",
+                title = "QuickPocket Split & Share",
+                eraTag = "Act II · Expense Splitting",
+                summary = "Added group expense sharing codes and instant currency conversion history.",
+                highlights = listOf("Group expense splitting codes", "Recent transaction cache"),
+                screenBg = Color(0xFFE2E8F0), surfaceBg = Color(0xFFFFFFFF), accent = Color(0xFF2563EB), onScreen = Color(0xFF0F172A), isDark = false, cardCornerDp = 14, tabLabels = listOf("Convert", "Split")
             ),
             AppEvolutionMilestone(
                 shortVersion = "v2.0",
                 title = "WorldPulse Glass Hub",
-                eraTag = "Act II · Frosted Liquid Glass",
+                eraTag = "Act III · Frosted Liquid Glass",
                 summary = "Renamed to WorldPulse with 14 glass themes, GPS World Time, Voice Translate & Radar.",
-                highlights = listOf(
-                    "Translucent frosted glass gradient cards",
-                    "Voice Translator, World Time & early Flight Radar"
-                ),
-                screenBg = Color(0xFF0F172A),
-                surfaceBg = Color(0xFF1E293B),
-                accent = Color(0xFF38BDF8),
-                onScreen = Color(0xFFF8FAFC),
-                isDark = true,
-                cardCornerDp = 22,
-                tabLabels = listOf("Flights", "Time", "FX", "Speak")
+                highlights = listOf("Translucent frosted glass gradient cards", "Voice Translator & World Time"),
+                screenBg = Color(0xFF0F172A), surfaceBg = Color(0xFF1E293B), accent = Color(0xFF38BDF8), onScreen = Color(0xFFF8FAFC), isDark = true, cardCornerDp = 22, tabLabels = listOf("Flights", "Time", "FX", "Speak")
             ),
             AppEvolutionMilestone(
                 shortVersion = "v3.0",
                 title = "Seasonal & Jet Takeoff",
-                eraTag = "Act III · Ornaments & Local Bookings",
+                eraTag = "Act IV · Ornaments & Bookings",
                 summary = "Festive ornaments perched on the W, animated jet splash, ticker motto & bookings.",
-                highlights = listOf(
-                    "Seasonal title ornament & travelling motto ticker",
-                    "Airport guides + location-aware Hotels, Cabs & Dining"
-                ),
-                screenBg = Color(0xFF1E132D),
-                surfaceBg = Color(0xFF2D1E42),
-                accent = Color(0xFFF59E0B),
-                onScreen = Color(0xFFFAF5FF),
-                isDark = true,
-                cardCornerDp = 24,
-                tabLabels = listOf("Flights", "Time", "FX", "Speak")
+                highlights = listOf("Seasonal title ornament & travelling motto ticker", "Airport guides + location-aware Hotels"),
+                screenBg = Color(0xFF1E132D), surfaceBg = Color(0xFF2D1E42), accent = Color(0xFFF59E0B), onScreen = Color(0xFFFAF5FF), isDark = true, cardCornerDp = 24, tabLabels = listOf("Flights", "Time", "FX", "Speak")
+            ),
+            AppEvolutionMilestone(
+                shortVersion = "v3.3",
+                title = "Google Flights & 55 Currencies",
+                eraTag = "Act V · Route Search & Fares",
+                summary = "Google Flights-inspired route search with cabin classes and 55 global currencies with markup estimator.",
+                highlights = listOf("Google Flights route search with cabin classes", "55 currencies with markup estimator & 10 themes"),
+                screenBg = Color(0xFF111827), surfaceBg = Color(0xFF1F2937), accent = Color(0xFF60A5FA), onScreen = Color(0xFFF9FAFB), isDark = true, cardCornerDp = 20, tabLabels = listOf("Flights", "Time", "FX", "Speak")
+            ),
+            AppEvolutionMilestone(
+                shortVersion = "v3.4",
+                title = "Clean 4-Tab Dock",
+                eraTag = "Act VI · Top-Only Settings",
+                summary = "Removed Settings from bottom dock and added dedicated top back navigation.",
+                highlights = listOf("Clean 4-tab bottom navigation dock", "Top-only Settings access with dedicated back button"),
+                screenBg = Color(0xFF090D16), surfaceBg = Color(0xFF111827), accent = Color(0xFF34D399), onScreen = Color(0xFFF3F4F6), isDark = true, cardCornerDp = 20, tabLabels = listOf("Flights", "Time", "FX", "Speak")
             ),
             AppEvolutionMilestone(
                 shortVersion = "v3.5",
                 title = "Route Arcs & Live Map",
-                eraTag = "Act IV · Open-Map Workspace",
+                eraTag = "Act VII · Open-Map Workspace",
                 summary = "Stacked FROM/TO cards, parabolic flight arc, 14-day dotted forecast & Live Map tab.",
-                highlights = listOf(
-                    "Round Trip / One Way switcher & FROM/TO route arc",
-                    "Terrain, Satellite & Street Live Map layers"
-                ),
-                screenBg = Color(0xFF0A1F26),
-                surfaceBg = Color(0xFF12323D),
-                accent = Color(0xFF10B981),
-                onScreen = Color(0xFFECFDF5),
-                isDark = true,
-                cardCornerDp = 22,
-                tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
+                highlights = listOf("Round Trip / One Way switcher & FROM/TO route arc", "Terrain & Satellite Live Map layers"),
+                screenBg = Color(0xFF0A1F26), surfaceBg = Color(0xFF12323D), accent = Color(0xFF10B981), onScreen = Color(0xFFECFDF5), isDark = true, cardCornerDp = 22, tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
+            ),
+            AppEvolutionMilestone(
+                shortVersion = "v3.6",
+                title = "Spring Morph & Branch Connectors",
+                eraTag = "Act VIII · Fluid Animations",
+                summary = "Smooth spring size transitions and curved node-to-node branch connectors across converter and flight views.",
+                highlights = listOf("Smooth spring size transitions & animations", "Curved node-to-node branch connector lines"),
+                screenBg = Color(0xFF171321), surfaceBg = Color(0xFF231B32), accent = Color(0xFFA78BFA), onScreen = Color(0xFFFAF5FF), isDark = true, cardCornerDp = 22, tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
+            ),
+            AppEvolutionMilestone(
+                shortVersion = "v3.7",
+                title = "Landscape & Global Search",
+                eraTag = "Act IX · Landscape Fit",
+                summary = "Full landscape mode fit, global country/state airport search, and inbuilt flight results sheet.",
+                highlights = listOf("Full landscape mode fit & cutout support", "Global country/state airport search & transit flights"),
+                screenBg = Color(0xFF0F172A), surfaceBg = Color(0xFF1E293B), accent = Color(0xFF38BDF8), onScreen = Color(0xFFF8FAFC), isDark = true, cardCornerDp = 22, tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
+            ),
+            AppEvolutionMilestone(
+                shortVersion = "v3.8",
+                title = "Radar & Bento Fares",
+                eraTag = "Act X · Realistic Radar",
+                summary = "Realistic radar chart with animated dotted flight paths, auto-collapsing accordions, and cabin label auto-resize.",
+                highlights = listOf("Realistic radar chart with flowing dotted paths", "Auto-collapsing single-open accordions"),
+                screenBg = Color(0xFF0A0F1D), surfaceBg = Color(0xFF131B2E), accent = Color(0xFFF43F5E), onScreen = Color(0xFFFFFFFF), isDark = true, cardCornerDp = 20, tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
+            ),
+            AppEvolutionMilestone(
+                shortVersion = "v3.9",
+                title = "Ticker Motto & Glowing Back",
+                eraTag = "Act XI · Glowing Settings Back",
+                summary = "Continuous Settings back button glow, brand header ticker, and faster opening takeoff splash.",
+                highlights = listOf("Continuous glowing Settings back button", "Brand header scrolling motto ticker"),
+                screenBg = Color(0xFF120B1D), surfaceBg = Color(0xFF1C142B), accent = Color(0xFFC084FC), onScreen = Color(0xFFF4F4F5), isDark = true, cardCornerDp = 24, tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
             ),
             AppEvolutionMilestone(
                 shortVersion = "v3.11",
                 title = "Dot-Matrix & 15 Themes",
-                eraTag = "Act V · Luminous Halo Dock",
+                eraTag = "Act XII · Luminous Halo Dock",
                 summary = "Glowing dot-matrix continents, pulsing active-tab dock halo & 15 designer themes.",
-                highlights = listOf(
-                    "Dot-matrix globe map + 7 display luminance modes",
-                    "Pinned glowing Settings back button & home widgets"
-                ),
-                screenBg = Color(0xFF120B1D),
-                surfaceBg = Color(0xFF1C142B),
-                accent = Color(0xFFC084FC),
-                onScreen = Color(0xFFF4F4F5),
-                isDark = true,
-                cardCornerDp = 24,
-                tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
+                highlights = listOf("Dot-matrix globe map + 7 display luminance modes", "Pinned glowing Settings back button & home widgets"),
+                screenBg = Color(0xFF120B1D), surfaceBg = Color(0xFF1C142B), accent = Color(0xFFC084FC), onScreen = Color(0xFFF4F4F5), isDark = true, cardCornerDp = 24, tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
             ),
             AppEvolutionMilestone(
                 shortVersion = "v3.12",
                 title = "Nothing OS Dark Radar",
-                eraTag = "Act VI · Zero-Key Public Tiles",
+                eraTag = "Act XIII · Zero-Key Public Tiles",
                 summary = "Matte obsidian Nothing OS radar with 1-second live aircraft vectors & 37 UTC zones.",
-                highlights = listOf(
-                    "Zero-key Esri/OSM dark radar + live ADS-B aircraft",
-                    "135+ countries wrapped clearly across 37 UTC timezones"
-                ),
-                screenBg = Color(0xFF09090C),
-                surfaceBg = Color(0xFF18181D),
-                accent = Color(0xFFEF4444),
-                onScreen = Color(0xFFFFFFFF),
-                isDark = true,
-                cardCornerDp = 20,
-                tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
+                highlights = listOf("Zero-key Esri/OSM dark radar + live ADS-B aircraft", "135+ countries wrapped clearly across 37 UTC timezones"),
+                screenBg = Color(0xFF09090C), surfaceBg = Color(0xFF18181D), accent = Color(0xFFEF4444), onScreen = Color(0xFFFFFFFF), isDark = true, cardCornerDp = 20, tabLabels = listOf("Flights", "Map", "Time", "FX", "Speak")
             ),
             AppEvolutionMilestone(
                 shortVersion = "v3.13",
-                title = "115+ Global & Indian Translate",
-                eraTag = "Act VII · Oral Scripts & Offline Packs",
+                title = "115+ Global Translate",
+                eraTag = "Act XIV · Oral Scripts & Offline",
                 summary = "Expanded to 115+ languages incl. Saurashtra, Tulu, Maithili, Meitei, Odia & Offline Packs.",
-                highlights = listOf(
-                    "All 22 Scheduled Indian + oral tongues with phonetics",
-                    "Downloadable Offline Language Packs & Indian TTS voices"
-                ),
-                screenBg = Color(0xFF0B1622),
-                surfaceBg = Color(0xFF13263A),
-                accent = Color(0xFF38BDF8),
-                onScreen = Color(0xFFF8FAFC),
-                isDark = true,
-                cardCornerDp = 22,
-                tabLabels = listOf("Flights", "Map", "Time", "FX", "Translate")
+                highlights = listOf("All 22 Scheduled Indian + oral tongues with phonetics", "Downloadable Offline Language Packs & Indian TTS voices"),
+                screenBg = Color(0xFF0B1622), surfaceBg = Color(0xFF13263A), accent = Color(0xFF38BDF8), onScreen = Color(0xFFF8FAFC), isDark = true, cardCornerDp = 22, tabLabels = listOf("Flights", "Map", "Time", "FX", "Translate")
             ),
             AppEvolutionMilestone(
                 shortVersion = "v${BuildConfig.VERSION_NAME}",
-                title = "Marvel Cinema & Sound Egg",
+                title = "Marvel Avengers Theme",
                 eraTag = "Finale · WorldPulse Assemble",
-                summary = "3-tap Marvel-style UI evolution cinema with orchestral brass fanfare, flip SFX & Assemble lock-up.",
-                highlights = listOf(
-                    "60 FPS UI flipbook montage + extruded 3D pullback",
-                    "Synthesized brass fanfare score + live Assemble reel"
-                ),
-                screenBg = Color(0xFF180407),
-                surfaceBg = Color(0xFF280A0F),
-                accent = Color(0xFFE11D48),
-                onScreen = Color(0xFFFFFFFF),
-                isDark = true,
-                cardCornerDp = 24,
-                tabLabels = listOf("Flights", "Map", "Time", "FX", "Translate")
+                summary = "3-tap Marvel-style UI evolution cinema with real Avengers ringtone audio synchronized perfectly to timeline.",
+                highlights = listOf("60 FPS UI flipbook montage + extruded 3D pullback", "Synchronized real Avengers theme audio playback & auto-exit"),
+                screenBg = Color(0xFF180407), surfaceBg = Color(0xFF280A0F), accent = Color(0xFFE11D48), onScreen = Color(0xFFFFFFFF), isDark = true, cardCornerDp = 24, tabLabels = listOf("Flights", "Map", "Time", "FX", "Translate")
             )
         )
     }
 }
 
-private const val TOTAL_MOVIE_DURATION_SEC = 16.5f
-private const val ACT_1_END_SEC = 6.2f   // Rapid 3D Comic/UI Page Flipbook
-private const val ACT_2_END_SEC = 11.4f  // 3D Extruded "WORLDPULSE" Camera Pullback
+private const val TOTAL_MOVIE_DURATION_SEC = 26.0f
+private const val ACT_1_END_SEC = 10.0f   // Rapid 3D Comic/UI Page Flipbook across all 15 versions
+private const val ACT_2_END_SEC = 18.5f  // 3D Extruded "WORLDPULSE" Camera Pullback
 
 /**
  * Marvel / Avengers-inspired cinematic 60 FPS Easter Egg reel:
@@ -258,29 +242,31 @@ private const val ACT_2_END_SEC = 11.4f  // 3D Extruded "WORLDPULSE" Camera Pull
 fun AppEvolutionEasterEggDialog(
     onDismiss: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val haptic = LocalHapticFeedback.current
     val milestones = AppEvolutionTimeline.milestones
     var elapsedSec by remember { mutableFloatStateOf(0f) }
     var isPlaying by remember { mutableStateOf(true) }
     var isMuted by remember { mutableStateOf(false) }
     var lastActIndex by remember { mutableIntStateOf(0) }
-    val audioController = remember { MarvelCinemaAudioController() }
+    val audioPlayer = remember { MarvelRealAudioPlayer(context) }
 
     DisposableEffect(Unit) {
-        audioController.startIfNeeded()
-        audioController.setPlaying(true)
+        audioPlayer.setPlaying(true)
         onDispose {
-            audioController.release()
+            audioPlayer.release()
         }
     }
 
     LaunchedEffect(isPlaying) {
-        audioController.setPlaying(isPlaying)
+        audioPlayer.setPlaying(isPlaying)
     }
 
     LaunchedEffect(isMuted) {
-        audioController.setMuted(isMuted)
+        audioPlayer.setMuted(isMuted)
     }
+
+    val speedFactor = 1.5f
 
     LaunchedEffect(isPlaying) {
         if (!isPlaying) return@LaunchedEffect
@@ -288,12 +274,13 @@ fun AppEvolutionEasterEggDialog(
         while (isPlaying) {
             withFrameMillis { nowMs ->
                 if (lastFrameMs >= 0L) {
-                    val deltaSec = ((nowMs - lastFrameMs).coerceIn(0L, 64L)) / 1000f
-                    val nextSec = (elapsedSec + deltaSec) % TOTAL_MOVIE_DURATION_SEC
-                    if (nextSec < elapsedSec) {
-                        audioController.seekToSec(nextSec)
-                    } else {
-                        audioController.syncPlayheadIfDrifted(nextSec)
+                    val rawDelta = ((nowMs - lastFrameMs).coerceIn(0L, 64L)) / 1000f
+                    val deltaSec = rawDelta * speedFactor
+                    val nextSec = elapsedSec + deltaSec
+                    if (nextSec >= TOTAL_MOVIE_DURATION_SEC) {
+                        audioPlayer.release()
+                        onDismiss()
+                        return@withFrameMillis
                     }
                     elapsedSec = nextSec
                 }
@@ -412,7 +399,7 @@ fun AppEvolutionEasterEggDialog(
                         IconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                audioController.release()
+                                audioPlayer.release()
                                 requestDismiss()
                             },
                             modifier = Modifier.testTag("easter_egg_close_button")
@@ -469,14 +456,13 @@ fun AppEvolutionEasterEggDialog(
                                     .clip(RoundedCornerShape(percent = 50))
                                     .clickable {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        // Jump straight into that version highlight cleanly
                                         val jumpSec = if (idx == milestones.lastIndex) {
                                             ACT_2_END_SEC + 0.35f
                                         } else {
                                             ((idx.toFloat() / milestones.size.toFloat()) * ACT_1_END_SEC) + 0.1f
                                         }
                                         elapsedSec = jumpSec
-                                        audioController.seekToSec(jumpSec)
+                                        audioPlayer.seekToSec(jumpSec)
                                     }
                                     .testTag("evolution_step_${item.shortVersion}")
                             ) {
@@ -555,7 +541,7 @@ fun AppEvolutionEasterEggDialog(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 val jumpSec = ACT_1_END_SEC + 0.2f
                                 elapsedSec = jumpSec
-                                audioController.seekToSec(jumpSec)
+                                audioPlayer.seekToSec(jumpSec)
                                 isPlaying = true
                             },
                             modifier = Modifier.minimumInteractiveComponentSize()
@@ -599,7 +585,7 @@ fun AppEvolutionEasterEggDialog(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 elapsedSec = 0f
-                                audioController.seekToSec(0f)
+                                audioPlayer.seekToSec(0f)
                                 isPlaying = true
                             },
                             modifier = Modifier.testTag("evolution_replay_button")

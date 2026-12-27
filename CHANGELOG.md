@@ -2,6 +2,30 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.13.13 (2026-12-27)
+- **1.5x Cinematic Speed Easter Egg (`v3.13.13`)**: Accelerated the 15-version timeline and synchronized real Avengers audio to a brisk 1.5x playback speed.
+
+## v3.13.12 (2026-12-27)
+- **Synchronized Full-Timeline Version History (`v3.13.12`)**: Brought in all historical versions (`v1.0`, `v1.1`, `v2.0`, `v3.0`, `v3.3`, `v3.4`, `v3.5`, `v3.6`, `v3.7`, `v3.8`, `v3.9`, `v3.11`, `v3.12`, `v3.13`, and current `v3.13.12`) into the Easter Egg timeline, perfectly synchronized with the exact duration and beats of the real Avengers theme audio (`26.0s`).
+
+## v3.13.11 (2026-12-27)
+- **Granular v1.0–Current Timeline & Normal 1.0x Speed (`v3.13.11`)**: Expanded the Easter Egg milestone timeline to feature granular versions (`v1.0`, `v1.1`, `v2.0`, `v3.0`, `v3.5`, `v3.11`, `v3.12`, `v3.13`, and `v3.13.11`) at normal 1.0x cinema speed.
+
+## v3.13.10 (2026-12-27)
+- **0.75x Cinematic Speed & Auto-Exit Easter Egg (`v3.13.10`)**: Adjusted the 3-tap Evolution Easter Egg animation speed to a cinematic 0.75x rate and configured the dialog to automatically exit upon completion of the final milestone.
+
+## v3.13.9 (2026-12-26)
+- **Pristine Evolution Trendline Restoration (`v3.13.9`)**: Removed the overlay video to restore the crystal-clear 60 FPS vector evolution trendline tracking every architectural and feature milestone from `v1.0` to `v3.13.9` with authentic Avengers audio.
+
+## v3.13.8 (2026-12-26)
+- **Real Marvel Cinematic Video Easter Egg (`v3.13.8`)**: Embedded the user-provided high-definition Marvel video (`R.raw.avengers_intro_video`) inside the 3-tap Evolution Easter Egg viewport, seamlessly synchronized behind the UI flipbook montage and 3D pullback with HQ audio playback and optimized APK packaging well under 15 MB.
+
+## v3.13.7 (2026-12-26)
+- **Real Avengers Theme Audio (`v3.13.7`)**: Embedded the user-provided real Avengers theme audio file (`R.raw.avengers_theme`) directly into the 3-tap Evolution Easter Egg, completely replacing synthesized audio with the genuine cinematic theme.
+
+## v3.13.6 (2026-12-26)
+- **Official Marvel Studios Fanfare Theme (`v3.13.6`)**: Replaced the score with the exact **Michael Giacchino-style Marvel Studios fanfare** featuring the rapid tremolo string/flute vamp on G4, disjunct leaping brass melody, symphonic gong impacts, and deep G1 subterranean sub-bass drop.
+
 ## v3.13.5 (2026-12-26)
 - **Authentic Marvel / Avengers Cinematic Theme Sound (`v3.13.5`)**: Replaced generic orchestral score with the iconic **Alan Silvestri-style Avengers fifth-leap brass theme**, Marvel Studios opening horn glissando, symphonic gong impacts, and triumphant D-major Assemble victory chord.
 

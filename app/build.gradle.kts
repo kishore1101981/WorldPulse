@@ -12,8 +12,8 @@ android {
     applicationId = "com.aistudio.quickpocket.kpwrmn"
     minSdk = 24
     targetSdk = 37
-    versionCode = 65
-    versionName = "3.13.5"
+    versionCode = 73
+    versionName = "3.13.13"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
@@ -148,6 +148,8 @@ dependencies {
 
   // Compact offline QR code matrix generation (shrunk by R8)
   implementation(libs.zxing.core)
+  implementation(libs.media3.exoplayer)
+  implementation(libs.media3.ui)
 
   // Coroutines
   implementation(libs.kotlinx.coroutines.android)

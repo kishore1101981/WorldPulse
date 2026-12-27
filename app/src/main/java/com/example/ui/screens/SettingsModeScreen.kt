@@ -637,17 +637,17 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
-                    date = "Authentic Marvel & Avengers Theme Sound",
+                    date = "1.5x Cinematic Speed Easter Egg",
                     highlights = listOf(
-                        "Upgraded the Easter Egg cinema score to feature the exact Alan Silvestri-style Avengers fifth-leap brass theme, Marvel Studios opening horn glissando, symphonic gong impacts, and Assemble victory chord."
+                        "Accelerated the 15-version evolution timeline and synchronized real Avengers theme audio to a brisk 1.5x playback speed."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 ChangelogVersionRow(
-                    version = "v3.13.4",
-                    date = "Realistic Movie-Grade Cinematic Score",
+                    version = "v3.13.12",
+                    date = "Synchronized Full-Timeline Version History",
                     highlights = listOf(
-                        "Upgraded the 3-tap Evolution Easter Egg audio engine to 44.1 kHz studio mastering with thunderous THX/Marvel trailer sub-bass booms, foley paper page-flip friction, and epic cinematic horn brass."
+                        "Brought in all 15 historical versions (v1.0 through current) into the Easter Egg timeline, perfectly synchronized with the exact duration and beats of the real Avengers audio (26.0s)."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
