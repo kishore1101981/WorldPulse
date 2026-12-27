@@ -165,6 +165,17 @@ class GroupInviteCodecTest {
         assertTrue(indonesia.any { it.primaryCity.contains("Jakarta") })
         assertTrue(indonesia.any { it.primaryCity.contains("Bali") })
         assertTrue(indonesia.any { it.primaryCity.contains("Jayapura") })
+
+        val allZones = WorldTimeDirectory.filterAndGroup(
+            query = "",
+            normalizedLocalZone = "Asia/Kolkata",
+            localOffsetSeconds = 19800,
+            currentInstant = now
+        )
+        assertTrue("Expected >= 30 global timezone rows, was ${allZones.size}", allZones.size >= 30)
+        assertTrue("Expected >= 100 countries, was ${WorldTimeDirectory.totalCountriesCount}", WorldTimeDirectory.totalCountriesCount >= 100)
+        assertTrue(allZones.any { it.primaryCity.contains("Nepal") })
+        assertTrue(allZones.any { it.primaryCity.contains("New Zealand") })
     }
 
     @Test

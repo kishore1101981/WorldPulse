@@ -2,10 +2,12 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.12.4 (2026-12-26)
+- **Zero-Key Nothing OS Dark Open-Map Flight Radar**: Removed Google Maps SDK and API key requirements completely so Flight Radar and Live Map run 100% on free public Open Map tiles and public ADS-B live feeds in a matte obsidian Nothing OS design with clear labels and 1-second real-time aircraft motion.
+- **Expanded & Wrapped World Timezones**: Expanded the World Time directory to 135+ countries across 37 global UTC timezones (`UTC-11:00` to `UTC+14:00`) and enabled clean multi-line wrapping so every country and city in each timezone is legible without truncation.
+
 ## v3.12.3 (2026-12-26)
-- **Nothing OS Dark Open-Map Flight Radar**: Replaced the dotted world map and radar map theme presets with a dark Google Maps-style Open Map background featuring matte obsidian tones, Nothing Red live beacons, crisp airport & flight telemetry labels, minimalist controls, and 1-second real-time aircraft movement across Flight Radar and Live Map.
-- **Automatic Launch Update Prompt**: Automatically checks GitHub releases (with web fallback) when the app opens and launches the App Update screen right away whenever a new version is available.
-- **Streamlined Settings Features Guide**: Removed theme references from the Features Guide section while keeping the app Appearance & Themes picker cleanly separated.
+- **Nothing OS Dark Open-Map Flight Radar & Auto-Update**: Added dark Open Map Nothing OS styling across Flight Radar and Live Map, automatic GitHub launch update prompts with web fallback, and removed theme references from the Features Guide.
 
 ## v3.12.2 (2026-12-26)
 - **App-Theme-Adaptive Flight Radar & Live Map**: Updated the default **App Theme** radar option so Flight Radar (inline & fullscreen) and Live Map automatically harmonize with all 15 app themes and 7 display modes alongside the 9 dedicated radar/map presets.

@@ -2,7 +2,6 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.secrets)
 }
 
 android {
@@ -13,12 +12,11 @@ android {
     applicationId = "com.aistudio.quickpocket.kpwrmn"
     minSdk = 24
     targetSdk = 37
-    versionCode = 58
-    versionName = "3.12.3"
+    versionCode = 59
+    versionName = "3.12.4"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
-    manifestPlaceholders["MAPS_API_KEY"] = "UNSET"
     androidResources {
       localeFilters += listOf("en", "ta", "hi", "th")
     }
@@ -112,12 +110,6 @@ android {
   }
 }
 
-secrets {
-  propertiesFileName = ".env"
-  defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
-}
-
 // Ultra-lightweight dependencies — zero bundled ML models, zero HTTP/JSON bloat.
 // Network calls use HttpURLConnection + org.json built into Android.
 dependencies {
@@ -160,10 +152,6 @@ dependencies {
   // Coroutines
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
-
-  // Google Maps SDK for Android & Compose
-  implementation("com.google.maps.android:maps-compose:6.2.1")
-  implementation("com.google.android.gms:play-services-maps:19.0.0")
 
   // Local JVM testing
   testImplementation(libs.junit)

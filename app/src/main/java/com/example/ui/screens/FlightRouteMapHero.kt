@@ -79,7 +79,6 @@ import com.example.data.remote.DistanceUnit
 import com.example.data.remote.LiveAircraftFlight
 import com.example.data.remote.LiveFlightRadarService
 import com.example.ui.theme.tabular
-import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -122,14 +121,49 @@ internal object SlippyTileCache {
         val key = "${layer.name}_$z/$x/$y"
         cache.get(key)?.let { return it }
 
+        if (layer == FlightMapLayer.DARK_RADAR) {
+            return withContext(Dispatchers.IO) {
+                val baseBmp = downloadBitmap(
+                    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x",
+                    preferredConfig = Bitmap.Config.ARGB_8888
+                )
+                if (baseBmp != null) {
+                    val out = baseBmp.copy(Bitmap.Config.ARGB_8888, true) ?: baseBmp
+                    if (out !== baseBmp) {
+                        baseBmp.recycle()
+                    }
+                    val refBmp = downloadBitmap(
+                        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/$z/$y/$x",
+                        preferredConfig = Bitmap.Config.ARGB_8888
+                    )
+                    if (refBmp != null && out.isMutable) {
+                        android.graphics.Canvas(out).drawBitmap(refBmp, 0f, 0f, null)
+                        refBmp.recycle()
+                    } else {
+                        refBmp?.recycle()
+                    }
+                    val img = out.asImageBitmap()
+                    cache.put(key, img)
+                    return@withContext img
+                }
+
+                // Zero-key OpenStreetMap fallback rendered into high-contrast Nothing OS dark radar tone
+                val osmBmp = downloadBitmap(
+                    "https://tile.openstreetmap.org/$z/$x/$y.png",
+                    preferredConfig = Bitmap.Config.ARGB_8888
+                )
+                if (osmBmp != null) {
+                    val darkOsm = toDarkMonochromeBitmap(osmBmp)
+                    val img = darkOsm.asImageBitmap()
+                    cache.put(key, img)
+                    return@withContext img
+                }
+                null
+            }
+        }
+
         val urls = when (layer) {
-            FlightMapLayer.DARK_RADAR -> listOf(
-                "https://basemaps.cartocdn.com/dark_all/$z/$x/$y.png",
-                "https://a.basemaps.cartocdn.com/dark_all/$z/$x/$y.png",
-                "https://b.basemaps.cartocdn.com/dark_all/$z/$x/$y.png",
-                "https://c.basemaps.cartocdn.com/dark_all/$z/$x/$y.png",
-                "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x"
-            )
+            FlightMapLayer.DARK_RADAR -> emptyList()
             FlightMapLayer.TERRAIN -> listOf(
                 "https://tile.opentopomap.org/$z/$x/$y.png",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x",
@@ -158,18 +192,41 @@ internal object SlippyTileCache {
         }
     }
 
-    private fun downloadBitmap(urlString: String): Bitmap? {
+    private fun toDarkMonochromeBitmap(source: Bitmap): Bitmap {
+        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(out)
+        val paint = android.graphics.Paint()
+        val invertContrast = android.graphics.ColorMatrix(
+            floatArrayOf(
+                -0.90f, 0f, 0f, 0f, 234f,
+                0f, -0.90f, 0f, 0f, 236f,
+                0f, 0f, -0.88f, 0f, 242f,
+                0f, 0f, 0f, 1f, 0f
+            )
+        )
+        val desat = android.graphics.ColorMatrix().apply { setSaturation(0.18f) }
+        desat.preConcat(invertContrast)
+        paint.colorFilter = android.graphics.ColorMatrixColorFilter(desat)
+        canvas.drawBitmap(source, 0f, 0f, paint)
+        source.recycle()
+        return out
+    }
+
+    private fun downloadBitmap(
+        urlString: String,
+        preferredConfig: Bitmap.Config = Bitmap.Config.RGB_565
+    ): Bitmap? {
         var conn: HttpURLConnection? = null
         return try {
             conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 6_000
                 readTimeout = 6_000
-                setRequestProperty("User-Agent", "WorldPulse/3.12 (OpenStreetMap Radar)")
+                setRequestProperty("User-Agent", "WorldPulse/3.12.4 (OpenMap Radar)")
             }
             if (conn.responseCode in 200..299) {
                 val opts = BitmapFactory.Options().apply {
-                    inPreferredConfig = Bitmap.Config.RGB_565
+                    inPreferredConfig = preferredConfig
                 }
                 conn.inputStream.use { BitmapFactory.decodeStream(it, null, opts) }
             } else null
@@ -181,13 +238,15 @@ internal object SlippyTileCache {
     }
 }
 
+internal data class GeoPoint(val latitude: Double, val longitude: Double)
+
 internal fun sampleGreatCircleLatLngs(
     lat1Deg: Double,
     lon1Deg: Double,
     lat2Deg: Double,
     lon2Deg: Double,
     steps: Int = 48
-): List<LatLng> {
+): List<GeoPoint> {
     val lat1 = Math.toRadians(lat1Deg)
     val lon1 = Math.toRadians(lon1Deg)
     val lat2 = Math.toRadians(lat2Deg)
@@ -203,7 +262,7 @@ internal fun sampleGreatCircleLatLngs(
     val dot = (x1 * x2 + y1 * y2 + z1 * z2).coerceIn(-1.0, 1.0)
     val omega = atan2(sqrt((1.0 - dot * dot).coerceAtLeast(0.0)), dot)
     if (omega < 1e-4) {
-        return listOf(LatLng(lat1Deg, lon1Deg), LatLng(lat2Deg, lon2Deg))
+        return listOf(GeoPoint(lat1Deg, lon1Deg), GeoPoint(lat2Deg, lon2Deg))
     }
     val sinOmega = sin(omega)
     return (0..steps).map { i ->
@@ -213,7 +272,7 @@ internal fun sampleGreatCircleLatLngs(
         val x = a * x1 + b * x2
         val y = a * y1 + b * y2
         val z = a * z1 + b * z2
-        LatLng(
+        GeoPoint(
             Math.toDegrees(atan2(z, sqrt(x * x + y * y))),
             Math.toDegrees(atan2(y, x))
         )
@@ -367,9 +426,9 @@ private fun SlippyFlightTerrainMap(
     planeLat: Double,
     planeLon: Double,
     hasRouteCoords: Boolean,
-    gcPoints: List<LatLng>,
-    flownPoints: List<LatLng>,
-    remainingPoints: List<LatLng>,
+    gcPoints: List<GeoPoint>,
+    flownPoints: List<GeoPoint>,
+    remainingPoints: List<GeoPoint>,
     heading: Float,
     isFullscreen: Boolean = false,
     onSelectFlight: ((LiveAircraftFlight) -> Unit)? = null,

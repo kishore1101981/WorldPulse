@@ -692,12 +692,12 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "Nothing OS Dark Open-Map Live Flight Radar, automatic launch update prompts, and a streamlined Features Guide.",
+            notes = "Zero-key Nothing OS Dark Open-Map Radar, 135+ wrapped World Timezones, and automatic launch update prompts.",
             changelogItems = listOf(
-                "Replaced the dotted radar map and map theme options with a realistic dark Open Map background styled after Nothing OS with minimalist controls and clear labels.",
-                "Live ADS-B aircraft silhouettes glide across open airspace with 1-second interpolation on both Flight Radar and Live Map.",
-                "Automatically detects new releases on app launch (including GitHub web fallback) and displays the App Update screen when an update is available.",
-                "Removed theme references from the Settings Features Guide."
+                "Removed Google Maps SDK and API key requirements so Flight Radar and Live Map run on free public Open Map tiles and open ADS-B feeds.",
+                "Expanded World Time to 135+ countries across 37 UTC timezones with full multi-line country and city wrapping.",
+                "Live ADS-B aircraft silhouettes glide smoothly with 1-second interpolation in a Nothing OS dark design.",
+                "Automatically detects new releases on app launch and opens the App Update screen when an update is available."
             ),
             isDirectApk = false
         )

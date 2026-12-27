@@ -637,11 +637,18 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Zero-Key Open Radar & 135+ Wrapped World Timezones",
+                    highlights = listOf(
+                        "Removed Google Maps SDK and API key dependencies completely so Flight Radar and Live Map run directly on free public Open Map tiles and open ADS-B live feeds.",
+                        "Expanded the World Time directory to 135+ countries across 37 global UTC timezones and enabled full multi-line country & city wrapping."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.12.3",
                     date = "Nothing OS Dark Open-Map Radar & Auto-Update",
                     highlights = listOf(
-                        "Replaced the dotted radar map and map theme strip with a realistic dark Open Map background styled in a minimalist Nothing OS dark design with clear airport/aircraft labels and smooth 1-second live aircraft movement.",
-                        "App Update screen now opens automatically on launch whenever a newer release is available on GitHub (with web release fallback against API rate limits).",
-                        "Removed theme references from the Settings Features Guide for a cleaner overview."
+                        "Nothing OS dark Open-Map styling with 1-second live aircraft motion, automatic GitHub update prompts on launch, and a streamlined Features Guide."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

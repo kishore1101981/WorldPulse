@@ -666,10 +666,16 @@ fun WorldTimeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (searchQuery.isBlank()) "World Zones (${filteredZones.size})"
-                else "Matching Countries & Zones (${filteredZones.size})",
+                text = if (searchQuery.isBlank()) {
+                    "World Zones (${filteredZones.size} zones · ${WorldTimeDirectory.totalCountriesCount} countries)"
+                } else {
+                    "Matching Zones (${filteredZones.size})"
+                },
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
             Text(
                 text = if (searchQuery.isBlank()) "Local zone hidden" else "Grouped by timezone",
@@ -881,88 +887,110 @@ fun CountryZoneCard(
             .clickable(onClick = onToggleExpand)
             .testTag("zone_card_${zone.country.replace(" ", "_")}")
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 9.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 10.dp)
                 ) {
-                    Text(
-                        text = zone.flag,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = zone.country,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = zone.abbreviation,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
                         Text(
-                            text = zone.abbreviation,
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            text = zone.flag,
+                            fontSize = 14.sp,
+                            maxLines = 1
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(3.dp))
+
+                    Text(
+                        text = zone.country,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = 18.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        softWrap = true
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = if (isDaytime) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                            contentDescription = if (isDaytime) "Daytime" else "Nighttime",
+                            tint = if (isDaytime) tokens.timeAccent else MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = targetZoned.format(timeFormatter),
+                            style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isBusinessHour) Color(0xFF34C759) else Color(0xFF8E8E93),
-                        modifier = Modifier.size(5.dp)
-                    ) {}
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "${zone.primaryCity} · $diffText · $dayDiffText",
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = targetZoned.format(dateFormatter),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            Column(horizontalAlignment = Alignment.End) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (isDaytime) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = if (isDaytime) "Daytime" else "Nighttime",
-                        tint = if (isDaytime) tokens.timeAccent else MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = targetZoned.format(timeFormatter),
-                        style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
+            Spacer(modifier = Modifier.height(5.dp))
 
+            // Full-width wrapped list of every country and city in this time zone
+            Text(
+                text = zone.primaryCity,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                softWrap = true
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    shape = CircleShape,
+                    color = if (isBusinessHour) Color(0xFF34C759) else Color(0xFF8E8E93),
+                    modifier = Modifier.size(5.dp)
+                ) {}
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = targetZoned.format(dateFormatter),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "$diffText · $dayDiffText" + if (isBusinessHour) " · Business hours" else "",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    softWrap = true
                 )
             }
         }

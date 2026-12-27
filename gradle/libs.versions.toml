@@ -25,7 +25,6 @@ cameraView = "1.5.0"
 cameraCore = "1.5.0"
 datastorePreferences = "1.1.7"
 robolectric = "4.16.1"
-secretsGradlePlugin = "2.0.1"
 mlkitTextRecognition = "19.0.1"
 mlkitTranslate = "17.0.3"
 glance = "1.1.1"
@@ -74,4 +73,3 @@ robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "
 android-application = { id = "com.android.application", version.ref = "agp" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 google-devtools-ksp = { id = "com.google.devtools.ksp", version.ref = "googleDevtoolsKsp" }
-secrets = { id = "com.google.android.libraries.mapsplatform.secrets-gradle-plugin", version.ref = "secretsGradlePlugin" }

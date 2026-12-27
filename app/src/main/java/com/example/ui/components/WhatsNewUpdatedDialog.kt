@@ -57,10 +57,10 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "Nothing OS Dark Open-Map Radar: Realistic dark Google Maps-style open-map tiles with crisp white/red route overlays, clear airport & telemetry labels, and minimalist controls.",
-        "Real-Time 1-Second Aircraft Motion: Live ADS-B aircraft silhouettes glide smoothly across Flight Radar and Live Map with tap-to-focus selection.",
-        "Automatic Update Detection on Launch: Automatically checks for new builds when opening the app and displays the update screen right away.",
-        "Clean Features Guide: Removed theme clutter from the Settings Features Guide."
+        "Zero-Key Open Radar: Flight Radar and Live Map use free public Open Map tiles and live ADS-B traffic without any API key.",
+        "135+ Countries Across 37 Timezones: Expanded World Time coverage with wrapped multi-line country and city labels so every country is clearly visible.",
+        "Nothing OS Dark Design & 1-Second Motion: Crisp white/red route overlays, clear airport & telemetry badges, and smooth live aircraft motion.",
+        "Automatic Update Detection on Launch: Automatically checks for new builds when opening the app and displays the update screen right away."
     )
 
     /**
