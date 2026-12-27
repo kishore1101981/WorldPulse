@@ -326,4 +326,42 @@ class GroupInviteCodecTest {
         assertTrue(autoZoomShort > autoZoomLong)
         assertEquals(com.example.ui.screens.FlightMapLayer.DARK_RADAR.label, "Dark")
     }
+
+    @Test
+    fun translationCatalog_prioritizesAllIndianLanguagesIncludingOralScripts() {
+        val all = com.example.data.model.LanguageCatalog.all
+        assertTrue("Expected >= 100 global languages, was ${all.size}", all.size >= 100)
+
+        val requiredIndianCodes = listOf(
+            "hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "or", "pa",
+            "as", "ur", "mai", "mni-Mtei", "gom", "doi", "sat", "brx",
+            "ks", "sd", "ne", "sa", "saz", "tcy", "bho", "kha", "lus", "kfa", "gon"
+        )
+        requiredIndianCodes.forEach { code ->
+            val opt = all.firstOrNull { it.code == code }
+            assertNotNull("Missing Indian priority language: $code", opt)
+            assertTrue("Expected $code to be Indian priority", opt!!.isIndianPriority)
+        }
+
+        val saurashtra = com.example.data.model.LanguageCatalog.byCode("saz")
+        assertTrue(saurashtra.isOralOrPhonetic)
+
+        val sazHit = com.example.data.model.IndianSpokenLexicon.lookupOffline(
+            text = "How are you?",
+            sourceCode = "en",
+            targetCode = "saz",
+            downloadedPackEntries = emptyList()
+        )
+        assertNotNull(sazHit)
+        assertTrue(sazHit!!.nativeText.contains("Koso", ignoreCase = true))
+
+        val tcyReverseHit = com.example.data.model.IndianSpokenLexicon.lookupOffline(
+            text = "Solmelu",
+            sourceCode = "tcy",
+            targetCode = "en",
+            downloadedPackEntries = emptyList()
+        )
+        assertNotNull(tcyReverseHit)
+        assertEquals("Thank you", tcyReverseHit!!.nativeText)
+    }
 }

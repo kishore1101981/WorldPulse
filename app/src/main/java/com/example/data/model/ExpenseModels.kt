@@ -385,34 +385,7 @@ object GroupInviteCodec {
     }
 }
 
-/**
- * Represents a language supported by ML Kit On-Device Translation & SpeechRecognizer.
- */
-data class LanguageOption(
-    val code: String,
-    val label: String,
-    val shortCode: String,
-    val bcp47: String
-) {
-    companion object {
-        val supported: List<LanguageOption> = listOf(
-            LanguageOption("en", "English", "EN", "en-US"),
-            LanguageOption("hi", "Hindi", "HI", "hi-IN"),
-            LanguageOption("es", "Spanish", "ES", "es-ES"),
-            LanguageOption("fr", "French", "FR", "fr-FR"),
-            LanguageOption("de", "German", "DE", "de-DE"),
-            LanguageOption("ja", "Japanese", "JA", "ja-JP"),
-            LanguageOption("it", "Italian", "IT", "it-IT"),
-            LanguageOption("ko", "Korean", "KO", "ko-KR"),
-            LanguageOption("zh", "Chinese", "ZH", "zh-CN"),
-            LanguageOption("pt", "Portuguese", "PT", "pt-PT"),
-            LanguageOption("th", "Thai", "TH", "th-TH")
-        )
-
-        fun byCode(code: String): LanguageOption =
-            supported.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: supported.first()
-    }
-}
+// LanguageOption is defined in LanguageCatalog.kt with 115+ worldwide & Indian-priority languages.
 
 /**
  * An interactive OCR-detected item pairing translated name and converted home currency price.

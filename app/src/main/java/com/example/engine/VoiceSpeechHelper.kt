@@ -280,13 +280,20 @@ class VoiceSpeechHelper(context: Context) {
         }
         runCatching {
             val locale = Locale.forLanguageTag(bcp47Locale)
-            val langResult = tts?.setLanguage(locale)
+            var langResult = tts?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
             if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                // Retry with base language tag (e.g., zh instead of zh-CN if voice pack prefers base)
                 val baseTag = bcp47Locale.substringBefore('-')
                 if (baseTag.isNotBlank()) {
-                    tts?.setLanguage(Locale.forLanguageTag(baseTag))
+                    langResult = tts?.setLanguage(Locale.forLanguageTag(baseTag)) ?: TextToSpeech.LANG_NOT_SUPPORTED
                 }
+            }
+            if ((langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) &&
+                bcp47Locale.endsWith("-IN", ignoreCase = true)
+            ) {
+                langResult = tts?.setLanguage(Locale.forLanguageTag("hi-IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+            }
+            if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                tts?.setLanguage(Locale.forLanguageTag("en-IN"))
             }
             tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "qp_tts_${System.currentTimeMillis()}")
         }

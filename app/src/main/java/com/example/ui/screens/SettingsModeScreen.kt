@@ -637,6 +637,15 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "115+ Languages, Indian Priority & Offline Packs",
+                    highlights = listOf(
+                        "Expanded Voice & Text Translator to 115+ worldwide languages, prioritizing all 22 Scheduled Indian languages and oral/phonetic tongues (Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, Santali, Kodava, Gondi, Khasi, Mizo, and more) with pronunciation guides.",
+                        "Added an Offline Language Packs manager with search, filters, live download progress, and pack deletion for offline travel use."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.12.4",
                     date = "Zero-Key Open Radar & 135+ Wrapped World Timezones",
                     highlights = listOf(
                         "Removed Google Maps SDK and API key dependencies completely so Flight Radar and Live Map run directly on free public Open Map tiles and open ADS-B live feeds.",

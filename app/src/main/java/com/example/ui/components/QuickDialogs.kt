@@ -136,56 +136,126 @@ fun CurrencyPickerDialog(
 }
 
 /**
- * Dialog for picking a translation language supported by ML Kit On-Device Translation.
+ * Dialog for picking a translation language across 115+ worldwide & Indian-priority languages.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LanguagePickerDialog(
     title: String,
     selectedCode: String,
+    downloadedCodes: Set<String> = emptySet(),
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var query by remember { mutableStateOf("") }
+    var filterMode by remember { mutableStateOf("ALL") }
+
+    val filtered = remember(query, filterMode, downloadedCodes) {
+        val matches = com.example.data.model.LanguageCatalog.search(
+            query = query,
+            onlyIndian = filterMode == "INDIA",
+            onlyOral = filterMode == "ORAL"
+        )
+        if (filterMode == "OFFLINE") {
+            matches.filter { it.code in downloadedCodes }
+        } else {
+            matches
+        }
+    }
+
     AnimatedRightAlertDialog(
         onDismiss = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text(title, style = MaterialTheme.typography.titleLarge) },
         text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 340.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(LanguageOption.supported) { lang ->
-                    val isSelected = lang.code.equals(selectedCode, ignoreCase = true)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onSelect(lang.code)
-                                onDismiss()
-                            }
-                    ) {
-                        Row(
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search 115+ (Saurashtra, Tulu, Odia, Hindi…)") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("language_picker_search")
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = filterMode == "ALL",
+                        onClick = { filterMode = "ALL" },
+                        label = { Text("All (${LanguageOption.supported.size})") }
+                    )
+                    FilterChip(
+                        selected = filterMode == "INDIA",
+                        onClick = { filterMode = "INDIA" },
+                        label = { Text("Indian (${com.example.data.model.LanguageCatalog.indianCount})") }
+                    )
+                    FilterChip(
+                        selected = filterMode == "ORAL",
+                        onClick = { filterMode = "ORAL" },
+                        label = { Text("Oral / Phonetic") }
+                    )
+                    FilterChip(
+                        selected = filterMode == "OFFLINE",
+                        onClick = { filterMode = "OFFLINE" },
+                        label = { Text("Offline (${downloadedCodes.size})") }
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(filtered, key = { it.code }) { lang ->
+                        val isSelected = lang.code.equals(selectedCode, ignoreCase = true)
+                        val isOffline = lang.code in downloadedCodes
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .clickable {
+                                    onSelect(lang.code)
+                                    onDismiss()
+                                }
                         ) {
-                            Text(
-                                text = lang.label,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = lang.shortCode,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = if (lang.nativeName != lang.label) "${lang.label} · ${lang.nativeName}" else lang.label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    val sub = buildString {
+                                        append(lang.region.title)
+                                        if (lang.isOralOrPhonetic) append(" · Oral/Phonetic")
+                                        if (isOffline) append(" · Offline Ready")
+                                    }
+                                    Text(
+                                        text = sub,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isOffline) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Text(
+                                    text = lang.shortCode,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }

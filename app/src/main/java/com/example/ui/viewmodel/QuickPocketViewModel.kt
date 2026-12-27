@@ -17,6 +17,8 @@ import com.example.data.model.ScannedItem
 import com.example.data.model.SettlementTransfer
 import com.example.data.repository.QuickPocketRepository
 import com.example.data.settlement.SettlementCalculator
+import com.example.engine.OfflineLanguagePackManager
+import com.example.engine.OfflinePackInfo
 import com.example.engine.OnDeviceTranslatorEngine
 import com.example.engine.PriceParser
 import com.example.engine.SmartScannerPipeline
@@ -69,9 +71,14 @@ data class QuickPocketUiState(
     val targetLang: String = "en",
     val translateInput: String = "",
     val translatedOutput: String = "",
+    val translatedTransliteration: String = "",
+    val translationEngineLabel: String = "",
     val isTranslating: Boolean = false,
     val isSourceModelReady: Boolean = false,
     val isDownloadingModel: Boolean = false,
+    val installedLanguagePacks: Map<String, OfflinePackInfo> = emptyMap(),
+    val downloadingPackProgress: Map<String, Int> = emptyMap(),
+    val isOfflinePacksDialogVisible: Boolean = false,
     val isFullscreenTranslationVisible: Boolean = false,
     val isListeningVoice: Boolean = false,
     // Scan mode state
@@ -202,7 +209,8 @@ sealed interface UiEvent {
 class QuickPocketViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = QuickPocketRepository.getInstance(application)
-    private val translatorEngine = OnDeviceTranslatorEngine()
+    private val offlinePackManager = OfflineLanguagePackManager(application)
+    private val translatorEngine = OnDeviceTranslatorEngine(offlinePackManager)
     private val scannerPipeline = SmartScannerPipeline(translatorEngine)
     private val speechHelper = VoiceSpeechHelper(application)
 
@@ -233,6 +241,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         }
         observeLocalStreams()
         refreshRates()
+        refreshOfflinePacks()
         if (autoEnabled) {
             AppUpdateNotifier.schedulePeriodicChecks(getApplication())
         }
@@ -692,12 +701,12 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "Zero-key Nothing OS Dark Open-Map Radar, 135+ wrapped World Timezones, and automatic launch update prompts.",
+            notes = "115+ worldwide & Indian-priority translation languages (incl. Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali) with downloadable offline packs.",
             changelogItems = listOf(
-                "Removed Google Maps SDK and API key requirements so Flight Radar and Live Map run on free public Open Map tiles and open ADS-B feeds.",
-                "Expanded World Time to 135+ countries across 37 UTC timezones with full multi-line country and city wrapping.",
-                "Live ADS-B aircraft silhouettes glide smoothly with 1-second interpolation in a Nothing OS dark design.",
-                "Automatically detects new releases on app launch and opens the App Update screen when an update is available."
+                "Expanded the Translator from 11 to 115+ global languages, prioritizing all 22 Scheduled Indian languages plus oral/unwritten-script languages (Saurashtra, Tulu, Kodava, Gondi, Khasi, Mizo, Kokborok, and more).",
+                "Added a searchable Offline Language Packs manager to download and remove on-device neural and offline phrasebook/phonetic packages.",
+                "Added Romanized phonetic pronunciation output and regional Indian TTS fallback for oral & regional languages.",
+                "Includes Zero-Key Open Map Flight Radar and 135+ wrapped World Timezones."
             ),
             isDirectApk = false
         )
@@ -1100,7 +1109,14 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         translateDebounceJob?.cancel()
         if (newText.isBlank()) {
             translateRequestId++
-            _uiState.update { it.copy(translatedOutput = "", isTranslating = false) }
+            _uiState.update {
+                it.copy(
+                    translatedOutput = "",
+                    translatedTransliteration = "",
+                    translationEngineLabel = "",
+                    isTranslating = false
+                )
+            }
             return
         }
         translateDebounceJob = viewModelScope.launch {
@@ -1123,30 +1139,39 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     ) {
         val requestId = ++translateRequestId
         _uiState.update { it.copy(isTranslating = true) }
-        val result = translatorEngine.translate(
+        val result = translatorEngine.translateRich(
             text = text,
             sourceLang = sourceLang,
             targetLang = targetLang,
             allowDownload = true
         )
         if (requestId != translateRequestId) return
-        result.onSuccess { output ->
+        result.onSuccess { res ->
             _uiState.update {
                 it.copy(
-                    translatedOutput = output,
-                    isTranslating = false,
-                    isSourceModelReady = true
+                    translatedOutput = res.translatedText,
+                    translatedTransliteration = res.transliteration,
+                    translationEngineLabel = res.engineLabel,
+                    isTranslating = false
                 )
             }
-            if (speakAfter && output.isNotBlank()) {
-                speakTranslation(output, targetLang)
+            if (speakAfter && res.translatedText.isNotBlank()) {
+                val dstMeta = LanguageOption.byCode(targetLang)
+                val speakText = if (dstMeta.isOralOrPhonetic && res.transliteration.isNotBlank() && dstMeta.nmtTag == null) {
+                    res.transliteration
+                } else {
+                    res.translatedText
+                }
+                speakTranslation(speakText, targetLang)
             }
         }.onFailure { err ->
             _uiState.update {
                 it.copy(
                     isTranslating = false,
+                    translatedTransliteration = "",
+                    translationEngineLabel = "",
                     translatedOutput = it.translatedOutput.ifBlank {
-                        "Connect once to download ${LanguageOption.byCode(sourceLang).label} offline pack."
+                        "Connect once or download the ${LanguageOption.byCode(targetLang).label} offline pack."
                     }
                 )
             }
@@ -1161,7 +1186,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         translateDebounceJob?.cancel()
         translateRequestId++
 
-        // Changing source language (e.g., Chinese -> Hindi) clears old source & translated text.
+        // Changing source language (e.g., Hindi -> Saurashtra) clears old source & translated text.
         // Changing only target language keeps the source text and re-translates into the new target.
         if (sourceChanged) {
             _uiState.update {
@@ -1170,6 +1195,8 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
                     targetLang = target,
                     translateInput = "",
                     translatedOutput = "",
+                    translatedTransliteration = "",
+                    translationEngineLabel = "",
                     isTranslating = false
                 )
             }
@@ -1178,7 +1205,9 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
                 it.copy(
                     sourceLang = source,
                     targetLang = target,
-                    translatedOutput = ""
+                    translatedOutput = "",
+                    translatedTransliteration = "",
+                    translationEngineLabel = ""
                 )
             }
         }
@@ -1201,7 +1230,6 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         val state = _uiState.value
         val newSource = state.targetLang
         val newTarget = state.sourceLang
-        // Move translated output into the input when available; otherwise carry the existing input text over.
         val hasTranslated = state.translatedOutput.isNotBlank()
         val movedInput = if (hasTranslated) state.translatedOutput else state.translateInput
         val movedOutput = if (hasTranslated) state.translateInput else ""
@@ -1215,6 +1243,8 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
                 targetLang = newTarget,
                 translateInput = movedInput,
                 translatedOutput = movedOutput,
+                translatedTransliteration = "",
+                translationEngineLabel = "",
                 isTranslating = false
             )
         }
@@ -1234,16 +1264,95 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun downloadCurrentLanguagePack() {
-        val lang = _uiState.value.sourceLang
+        val state = _uiState.value
+        val toDownload = listOf(state.sourceLang, state.targetLang).distinct()
         viewModelScope.launch {
             _uiState.update { it.copy(isDownloadingModel = true) }
-            val result = translatorEngine.ensureModelDownloaded(lang)
-            _uiState.update { it.copy(isDownloadingModel = false, isSourceModelReady = result.isSuccess) }
+            var allOk = true
+            for (code in toDownload) {
+                if (code !in _uiState.value.installedLanguagePacks) {
+                    val res = downloadLanguagePackInternal(code)
+                    if (res.isFailure) allOk = false
+                }
+            }
+            val packs = offlinePackManager.getInstalledPackMap()
+            _uiState.update {
+                it.copy(
+                    isDownloadingModel = false,
+                    installedLanguagePacks = packs,
+                    isSourceModelReady = state.sourceLang in packs
+                )
+            }
+            if (allOk) {
+                _events.tryEmit(UiEvent.HapticConfirm)
+                _events.tryEmit(UiEvent.Toast("Offline packs ready"))
+            } else {
+                _events.tryEmit(UiEvent.Toast("Connect to internet to finish pack download"))
+            }
+        }
+    }
+
+    fun downloadLanguagePack(code: String) {
+        viewModelScope.launch {
+            val result = downloadLanguagePackInternal(code)
+            val packs = offlinePackManager.getInstalledPackMap()
+            _uiState.update {
+                it.copy(
+                    installedLanguagePacks = packs,
+                    isSourceModelReady = it.sourceLang in packs
+                )
+            }
             result.onSuccess {
                 _events.tryEmit(UiEvent.HapticConfirm)
-                _events.tryEmit(UiEvent.Toast("${LanguageOption.byCode(lang).label} ready offline"))
-            }.onFailure {
-                _events.tryEmit(UiEvent.Toast("Download needs internet connection"))
+                _events.tryEmit(UiEvent.Toast("${LanguageOption.byCode(code).label} offline pack ready"))
+            }.onFailure { err ->
+                _events.tryEmit(UiEvent.Toast(err.localizedMessage ?: "Download needs internet connection"))
+            }
+        }
+    }
+
+    private suspend fun downloadLanguagePackInternal(code: String): Result<OfflinePackInfo> {
+        _uiState.update {
+            it.copy(downloadingPackProgress = it.downloadingPackProgress + (code to 5))
+        }
+        val result = offlinePackManager.downloadPack(code) { pct ->
+            _uiState.update {
+                it.copy(downloadingPackProgress = it.downloadingPackProgress + (code to pct))
+            }
+        }
+        _uiState.update {
+            it.copy(downloadingPackProgress = it.downloadingPackProgress - code)
+        }
+        return result
+    }
+
+    fun deleteLanguagePack(code: String) {
+        viewModelScope.launch {
+            offlinePackManager.deletePack(code)
+            val packs = offlinePackManager.getInstalledPackMap()
+            _uiState.update {
+                it.copy(
+                    installedLanguagePacks = packs,
+                    isSourceModelReady = it.sourceLang in packs
+                )
+            }
+            _events.tryEmit(UiEvent.Toast("${LanguageOption.byCode(code).label} pack removed"))
+        }
+    }
+
+    fun setOfflinePacksDialogVisible(visible: Boolean) {
+        _uiState.update { it.copy(isOfflinePacksDialogVisible = visible) }
+        if (visible) refreshOfflinePacks()
+    }
+
+    private fun refreshOfflinePacks() {
+        viewModelScope.launch {
+            val packs = offlinePackManager.getInstalledPackMap()
+            _uiState.update {
+                it.copy(
+                    installedLanguagePacks = packs,
+                    isSourceModelReady = it.sourceLang in packs
+                )
             }
         }
     }
@@ -1251,7 +1360,13 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     private fun checkTranslationModelReady(langCode: String) {
         viewModelScope.launch {
             val ready = translatorEngine.isModelDownloaded(langCode)
-            _uiState.update { it.copy(isSourceModelReady = ready) }
+            val packs = offlinePackManager.getInstalledPackMap()
+            _uiState.update {
+                it.copy(
+                    isSourceModelReady = ready,
+                    installedLanguagePacks = packs
+                )
+            }
         }
     }
 

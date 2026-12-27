@@ -2,6 +2,10 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.13.0 (2026-12-26)
+- **115+ Worldwide & Indian-Priority Languages**: Expanded the Translator from 11 languages to 115+ global languages, prioritizing all 22 Scheduled Indian languages plus oral and regional tongues without standardized digital scripts (including **Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, Konkani, Dogri, Santali, Bodo, Kashmiri, Bhojpuri, Marwari, Awadhi, Khasi, Mizo, Kokborok, Kodava, Gondi, Badaga**, and more) with Romanized phonetics and multi-stage Indian voice playback.
+- **Downloadable Offline Language Packages**: Added an **Offline Language Packs** manager (`Packs`) with search, Indian Priority / Oral / Downloaded / Worldwide filters, storage tracking, one-tap download progress, and package removal for offline travel translation.
+
 ## v3.12.4 (2026-12-26)
 - **Zero-Key Nothing OS Dark Open-Map Flight Radar**: Removed Google Maps SDK and API key requirements completely so Flight Radar and Live Map run 100% on free public Open Map tiles and public ADS-B live feeds in a matte obsidian Nothing OS design with clear labels and 1-second real-time aircraft motion.
 - **Expanded & Wrapped World Timezones**: Expanded the World Time directory to 135+ countries across 37 global UTC timezones (`UTC-11:00` to `UTC+14:00`) and enabled clean multi-line wrapping so every country and city in each timezone is legible without truncation.

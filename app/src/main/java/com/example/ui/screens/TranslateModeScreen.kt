@@ -76,20 +76,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.model.LanguageOption
+import com.example.engine.OfflinePackInfo
 import com.example.ui.components.AnimatedRightPopupDialog
 import com.example.ui.components.LanguagePickerDialog
+import com.example.ui.components.OfflineLanguagePacksDialog
 
 /**
  * Translate Mode: Split-card live text & press-and-hold voice translator powered by
- * on-demand ML Kit language packs, TextToSpeech playback, and an interactive
- * two-way Fullscreen Speak & Translate mode.
+ * multi-engine translation (ML Kit Neural, Global NMT, and Offline Spoken/Phonetic packs),
+ * TextToSpeech playback, and Fullscreen Speak & Translate mode.
  */
 @Composable
 fun TranslateModeScreen(
@@ -97,15 +98,23 @@ fun TranslateModeScreen(
     targetLang: String,
     inputText: String,
     translatedOutput: String,
+    translatedTransliteration: String = "",
+    translationEngineLabel: String = "",
     isTranslating: Boolean,
     isSourceModelReady: Boolean,
     isDownloadingModel: Boolean,
+    installedPacks: Map<String, OfflinePackInfo> = emptyMap(),
+    downloadingPackProgress: Map<String, Int> = emptyMap(),
+    isOfflinePacksVisible: Boolean = false,
     isListeningVoice: Boolean,
     isFullscreenVisible: Boolean,
     onInputChange: (String) -> Unit,
     onSelectLanguages: (source: String, target: String) -> Unit,
     onSwapLanguages: () -> Unit,
     onDownloadPack: () -> Unit,
+    onDownloadLanguagePack: (String) -> Unit = {},
+    onDeleteLanguagePack: (String) -> Unit = {},
+    onSetOfflinePacksVisible: (Boolean) -> Unit = {},
     onStartVoiceInput: (holdMode: Boolean) -> Unit,
     onFinishVoiceInput: () -> Unit,
     onSpeak: (text: String, langCode: String) -> Unit,
@@ -131,6 +140,7 @@ fun TranslateModeScreen(
         LanguagePickerDialog(
             title = "Translate From",
             selectedCode = sourceLang,
+            downloadedCodes = installedPacks.keys,
             onSelect = { onSelectLanguages(it, targetLang) },
             onDismiss = { pickingSource = false }
         )
@@ -139,13 +149,27 @@ fun TranslateModeScreen(
         LanguagePickerDialog(
             title = "Translate To",
             selectedCode = targetLang,
+            downloadedCodes = installedPacks.keys,
             onSelect = { onSelectLanguages(sourceLang, it) },
             onDismiss = { pickingTarget = false }
+        )
+    }
+    if (isOfflinePacksVisible) {
+        OfflineLanguagePacksDialog(
+            installedPacks = installedPacks,
+            downloadingProgress = downloadingPackProgress,
+            activeSourceCode = sourceLang,
+            activeTargetCode = targetLang,
+            onDownloadPack = onDownloadLanguagePack,
+            onDeletePack = onDeleteLanguagePack,
+            onDismiss = { onSetOfflinePacksVisible(false) }
         )
     }
 
     val srcMeta = LanguageOption.byCode(sourceLang)
     val dstMeta = LanguageOption.byCode(targetLang)
+    val isPairOfflineReady = (srcMeta.code in installedPacks || isSourceModelReady) &&
+        (dstMeta.code in installedPacks)
 
     if (isFullscreenVisible) {
         FullscreenSpeakAndTranslateDialog(
@@ -155,6 +179,7 @@ fun TranslateModeScreen(
             targetShort = dstMeta.shortCode,
             inputText = inputText,
             translatedOutput = translatedOutput,
+            translatedTransliteration = translatedTransliteration,
             isTranslating = isTranslating,
             isListeningVoice = isListeningVoice,
             onInputChange = onInputChange,
@@ -170,7 +195,14 @@ fun TranslateModeScreen(
             },
             onReleaseSpeak = onFinishVoiceInput,
             onSpeakSource = { onSpeak(inputText, sourceLang) },
-            onSpeakTarget = { onSpeak(translatedOutput, targetLang) },
+            onSpeakTarget = {
+                val speakText = if (dstMeta.isOralOrPhonetic && translatedTransliteration.isNotBlank() && dstMeta.nmtTag == null) {
+                    translatedTransliteration
+                } else {
+                    translatedOutput
+                }
+                onSpeak(speakText, targetLang)
+            },
             onDismiss = {
                 if (isListeningVoice) onFinishVoiceInput()
                 onSetFullscreenVisible(false)
@@ -213,13 +245,15 @@ fun TranslateModeScreen(
                     .testTag("translate_source_lang_pill")
             ) {
                 Box(
-                    modifier = Modifier.padding(vertical = 13.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 13.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = srcMeta.label,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -251,67 +285,104 @@ fun TranslateModeScreen(
                     .testTag("translate_target_lang_pill")
             ) {
                 Box(
-                    modifier = Modifier.padding(vertical = 13.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 13.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = dstMeta.label,
                         style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
 
-        // On-demand offline ML Kit model indicator
+        // Offline package status & Offline Language Packs manager trigger
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
                 Icon(
-                    imageVector = if (isSourceModelReady) Icons.Rounded.CloudDone else Icons.Rounded.Download,
+                    imageVector = if (isPairOfflineReady) Icons.Rounded.CloudDone else Icons.Rounded.Download,
                     contentDescription = null,
-                    tint = if (isSourceModelReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                    tint = if (isPairOfflineReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isSourceModelReady) "${srcMeta.label} · ${stringResource(R.string.translate_offline_ready)}"
-                    else "${srcMeta.label} pack not downloaded",
+                    text = when {
+                        isPairOfflineReady -> "${srcMeta.shortCode} ↔ ${dstMeta.shortCode} ready offline"
+                        dstMeta.isOralOrPhonetic -> "${dstMeta.label} · ${dstMeta.scriptNote}"
+                        else -> "${dstMeta.label} offline pack available"
+                    },
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            if (!isSourceModelReady) {
-                Surface(
-                    shape = RoundedCornerShape(percent = 50),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onDownloadPack()
-                    },
-                    enabled = !isDownloadingModel
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (!isPairOfflineReady) {
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onDownloadPack()
+                        },
+                        enabled = !isDownloadingModel,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("translate_download_pack_button")
                     ) {
-                        if (isDownloadingModel) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        } else {
-                            Text(
-                                text = stringResource(R.string.translate_download_model),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isDownloadingModel) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.translate_download_model),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
                         }
                     }
+                }
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSetOfflinePacksVisible(true)
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("translate_manage_packs_button")
+                ) {
+                    Text(
+                        text = "Packs (${installedPacks.size})",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
                 }
             }
         }
@@ -430,22 +501,36 @@ fun TranslateModeScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Translating on-device…",
+                                text = "Translating…",
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                     } else {
-                        Text(
-                            text = translatedOutput.ifBlank { "Translation appears here" },
-                            style = if (isLandscapeCompact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-                            color = if (translatedOutput.isBlank())
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            else MaterialTheme.colorScheme.onSurface,
+                        Column(
                             modifier = Modifier
                                 .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState())
-                        )
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = translatedOutput.ifBlank { "Translation appears here" },
+                                style = if (isLandscapeCompact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
+                                color = if (translatedOutput.isBlank())
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                            if (translatedTransliteration.isNotBlank() &&
+                                translatedOutput.isNotBlank() &&
+                                !translatedTransliteration.equals(translatedOutput, ignoreCase = true)
+                            ) {
+                                Text(
+                                    text = "Phonetic: $translatedTransliteration",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
 
                     Row(
@@ -453,15 +538,33 @@ fun TranslateModeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val badgeText = buildString {
+                            append(dstMeta.shortCode)
+                            if (translationEngineLabel.isNotBlank()) {
+                                append(" · ")
+                                append(translationEngineLabel)
+                            } else if (dstMeta.scriptNote.isNotBlank()) {
+                                append(" · ")
+                                append(dstMeta.scriptNote)
+                            }
+                        }
                         Text(
-                            text = dstMeta.shortCode,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                         IconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onSpeak(translatedOutput, targetLang)
+                                val speakText = if (dstMeta.isOralOrPhonetic && translatedTransliteration.isNotBlank() && dstMeta.nmtTag == null) {
+                                    translatedTransliteration
+                                } else {
+                                    translatedOutput
+                                }
+                                onSpeak(speakText, targetLang)
                             },
                             enabled = translatedOutput.isNotBlank()
                         ) {
@@ -622,6 +725,7 @@ private fun FullscreenSpeakAndTranslateDialog(
     targetShort: String,
     inputText: String,
     translatedOutput: String,
+    translatedTransliteration: String = "",
     isTranslating: Boolean,
     isListeningVoice: Boolean,
     onInputChange: (String) -> Unit,
@@ -867,6 +971,17 @@ private fun FullscreenSpeakAndTranslateDialog(
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(vertical = 12.dp)
                             )
+                            if (translatedTransliteration.isNotBlank() &&
+                                translatedOutput.isNotBlank() &&
+                                !translatedTransliteration.equals(translatedOutput, ignoreCase = true)
+                            ) {
+                                Text(
+                                    text = translatedTransliteration,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = primary,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 }
