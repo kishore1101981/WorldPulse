@@ -25,8 +25,10 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Flight
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -61,6 +64,8 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -81,6 +86,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -115,6 +121,8 @@ import com.example.ui.theme.QuickPocketTheme
 import com.example.ui.theme.ThemeLauncherIconManager
 import com.example.ui.viewmodel.QuickPocketViewModel
 import com.example.ui.viewmodel.UiEvent
+import com.example.update.OverheadFlightAlertManager
+import com.example.widget.WidgetDataBridge
 
 class MainActivity : ComponentActivity() {
 
@@ -585,6 +593,22 @@ private fun QuickPocketApp(
     }
 
     if (showWidgetsDialog) {
+        var overheadEnabled by remember(showWidgetsDialog) {
+            mutableStateOf(OverheadFlightAlertManager.isEnabled(context))
+        }
+        var overheadRadiusKm by remember(showWidgetsDialog) {
+            mutableStateOf(OverheadFlightAlertManager.getRadiusKm(context))
+        }
+        val latestOverhead = remember(showWidgetsDialog) {
+            WidgetDataBridge.readOverheadSnapshot(context)
+        }
+        val hasNotifPerm = remember(showWidgetsDialog) {
+            OverheadFlightAlertManager.hasNotificationPermission(context)
+        }
+        val hasLocPerm = remember(showWidgetsDialog) {
+            OverheadFlightAlertManager.hasLocationPermission(context)
+        }
+
         AlertDialog(
             onDismissRequest = { showWidgetsDialog = false },
             icon = {
@@ -596,12 +620,12 @@ private fun QuickPocketApp(
             },
             title = {
                 Text(
-                    text = "Home Screen Widgets",
+                    text = "Widgets & Overhead Alerts",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "Pin a live widget to your home screen:",
                         style = MaterialTheme.typography.bodySmall,
@@ -619,15 +643,39 @@ private fun QuickPocketApp(
                                 )
                                 showWidgetsDialog = false
                             },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
+                                .testTag("widgets_pin_flight")
                         ) {
                             Icon(Icons.Outlined.Flight, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text("Flight", maxLines = 1)
                         }
+                        OutlinedButton(
+                            onClick = {
+                                com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
+                                    context,
+                                    com.example.widget.OverheadFlightWidgetProvider::class.java
+                                )
+                                showWidgetsDialog = false
+                            },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("widgets_pin_overhead")
+                        ) {
+                            Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Overhead", maxLines = 1)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedButton(
                             onClick = {
                                 com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
@@ -636,13 +684,14 @@ private fun QuickPocketApp(
                                 )
                                 showWidgetsDialog = false
                             },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
+                                .testTag("widgets_pin_fx")
                         ) {
                             Icon(Icons.Outlined.CurrencyExchange, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text("FX", maxLines = 1)
                         }
                         OutlinedButton(
@@ -653,14 +702,142 @@ private fun QuickPocketApp(
                                 )
                                 showWidgetsDialog = false
                             },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
+                                .testTag("widgets_pin_time")
                         ) {
                             Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text("Time", maxLines = 1)
+                        }
+                    }
+
+                    // Overhead Flight Alerts Allow/Toggle Card inside Widgets section
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        border = BorderStroke(
+                            0.75.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        val next = !overheadEnabled
+                                        overheadEnabled = next
+                                        OverheadFlightAlertManager.setEnabled(context, next)
+                                    }
+                                    .testTag("widgets_overhead_alerts_row"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Overhead Flight Alerts",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = when {
+                                            !overheadEnabled -> "Paused — toggle on to allow alerts & widget updates."
+                                            !hasNotifPerm -> "Notification permission needed."
+                                            !hasLocPerm -> "Allow location in Flight Radar to detect overhead flights."
+                                            latestOverhead != null -> "Latest: ${latestOverhead.title}"
+                                            else -> "Active within $overheadRadiusKm km overhead."
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Switch(
+                                    checked = overheadEnabled,
+                                    onCheckedChange = { checked ->
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        overheadEnabled = checked
+                                        OverheadFlightAlertManager.setEnabled(context, checked)
+                                    },
+                                    modifier = Modifier.testTag("widgets_overhead_alerts_switch")
+                                )
+                            }
+
+                            if (overheadEnabled) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OverheadFlightAlertManager.RADIUS_OPTIONS_KM.forEach { km ->
+                                        val selected = overheadRadiusKm == km
+                                        Surface(
+                                            shape = RoundedCornerShape(percent = 50),
+                                            color = if (selected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                                            },
+                                            contentColor = if (selected) {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            border = BorderStroke(
+                                                0.75.dp,
+                                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                            ),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    overheadRadiusKm = km
+                                                    OverheadFlightAlertManager.setRadiusKm(context, km)
+                                                }
+                                                .testTag("widgets_overhead_radius_${km}km")
+                                        ) {
+                                            Text(
+                                                text = "$km km",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (overheadEnabled && !hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                TextButton(
+                                    onClick = {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("widgets_allow_notifications_btn")
+                                ) {
+                                    Text("Allow Notifications")
+                                }
+                            }
                         }
                     }
                 }

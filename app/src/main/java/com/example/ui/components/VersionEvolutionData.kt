@@ -407,7 +407,7 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFF38BDF8)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
+                version = "v3.13.17",
                 uniqueName = "Hyper Drive",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
@@ -420,6 +420,36 @@ object AppEvolutionTimeline {
                 improvements = listOf("Real-time resampled SFX & tempo"),
                 fixes = listOf("Fixed speed audio cap at 2.5×"),
                 accentColor = Color(0xFF34D399)
+            ),
+            VersionEvolutionEntry(
+                version = "v3.13.18",
+                uniqueName = "Skyline Alert",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Overhead flight notifications",
+                    "Live route, altitude & speed",
+                    "10 / 25 / 50 km alert radius"
+                ),
+                tagline = "Instant notifications when flights pass overhead on radar",
+                newFeatures = listOf("Overhead Flight Alerts", "Configurable 10–50 km radius", "Periodic radar job checks"),
+                improvements = listOf("45-min per-aircraft cooldown", "Deep link directly to Flight Radar"),
+                fixes = listOf("Separate alert channel protects pinned chips"),
+                accentColor = Color(0xFF38BDF8)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Overhead Widget",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Overhead home-screen widget",
+                    "Toggle & radius inside Widgets",
+                    "Live synced flight readout"
+                ),
+                tagline = "Overhead Flight Alerts directly inside Widgets & Home Screen",
+                newFeatures = listOf("WorldPulse Overhead widget", "In-app Widgets alert controls"),
+                improvements = listOf("2×2 pin grid with live status", "Syncs instantly with Settings"),
+                fixes = listOf("One-tap Allow Notifications prompt"),
+                accentColor = Color(0xFF22D3EE)
             )
         )
     }

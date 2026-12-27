@@ -59,6 +59,52 @@ class FlightWidgetProvider : AppWidgetProvider() {
     }
 }
 
+class OverheadFlightWidgetProvider : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
+        appWidgetIds.forEach { id -> updateWidget(context, manager, id) }
+    }
+
+    companion object {
+        fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
+            val enabled = com.example.update.OverheadFlightAlertManager.isEnabled(context)
+            val radiusKm = com.example.update.OverheadFlightAlertManager.getRadiusKm(context)
+            val latest = WidgetDataBridge.readOverheadSnapshot(context)
+            val hasLoc = com.example.update.OverheadFlightAlertManager.hasLocationPermission(context)
+            val hasNotif = com.example.update.OverheadFlightAlertManager.hasNotificationPermission(context)
+
+            val badge = if (enabled) "ON · $radiusKm KM" else "PAUSED"
+            val title = when {
+                latest != null -> latest.title
+                !enabled -> "Overhead alerts paused"
+                !hasLoc -> "Enable location access"
+                !hasNotif -> "Enable notifications"
+                else -> "Scanning overhead…"
+            }
+            val route = when {
+                latest != null && latest.route.isNotBlank() -> latest.route
+                !enabled -> "Tap to enable in WorldPulse Widgets"
+                else -> "Watching flights within $radiusKm km"
+            }
+            val telemetry = when {
+                latest != null && latest.telemetry.isNotBlank() -> latest.telemetry
+                else -> "Tap to open live Flight Radar"
+            }
+
+            val views = RemoteViews(context.packageName, R.layout.widget_overhead).apply {
+                setTextViewText(R.id.widget_overhead_badge, badge)
+                setTextViewText(R.id.widget_overhead_title, title)
+                setTextViewText(R.id.widget_overhead_route, route)
+                setTextViewText(R.id.widget_overhead_telemetry, telemetry)
+                setOnClickPendingIntent(
+                    R.id.widget_overhead_root,
+                    buildTabPendingIntent(context, "flights", 3104)
+                )
+            }
+            manager.updateAppWidget(widgetId, views)
+        }
+    }
+}
+
 class CurrencyWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         appWidgetIds.forEach { id -> updateWidget(context, manager, id) }

@@ -379,6 +379,18 @@
         </receiver>
 
         <receiver
+            android:name=".widget.OverheadFlightWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_overhead_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_overhead_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.CurrencyWidgetProvider"
             android:exported="true"
             android:label="@string/widget_currency_label">
@@ -443,6 +455,20 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.example.action.DISMISS_FLIGHT_LIVE_ALERT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Periodic overhead flight radar alerts (uses last-known location without background location permission) -->
+        <service
+            android:name=".update.OverheadFlightJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".update.OverheadFlightBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
     </application>

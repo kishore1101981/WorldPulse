@@ -30,6 +30,7 @@ import com.example.ui.screens.AppUpdateStage
 import com.example.ui.theme.AppThemeOption
 import com.example.ui.theme.AppearanceMode
 import com.example.update.AppUpdateNotifier
+import com.example.update.OverheadFlightAlertManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -246,6 +247,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         if (autoEnabled) {
             AppUpdateNotifier.schedulePeriodicChecks(getApplication())
         }
+        OverheadFlightAlertManager.schedulePeriodicChecks(getApplication())
         viewModelScope.launch {
             var newer = AppUpdateNotifier.checkAndNotify(
                 getApplication(),
@@ -719,6 +721,8 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             if (newer != null) {
                 presentDetectedUpdate(newer, showScreen = true, forceShow = false)
             }
+            OverheadFlightAlertManager.schedulePeriodicChecks(getApplication())
+            OverheadFlightAlertManager.checkOverheadNow(getApplication())
         }
     }
 

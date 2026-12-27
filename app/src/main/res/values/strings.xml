@@ -20,6 +20,8 @@
     <string name="widget_description">Live flight radar, World Time zone converter, Currency, Translate, and Settings tools.</string>
     <string name="widget_flight_label">WorldPulse Flights</string>
     <string name="widget_flight_desc">Quick access to live flight radar, arrivals, and departures.</string>
+    <string name="widget_overhead_label">WorldPulse Overhead</string>
+    <string name="widget_overhead_desc">Live alerts and details for airborne flights passing above your location.</string>
     <string name="widget_currency_label">WorldPulse Currency</string>
     <string name="widget_currency_desc">Shows your latest synced exchange rate with one-tap converter access.</string>
     <string name="widget_time_label">WorldPulse World Time</string>

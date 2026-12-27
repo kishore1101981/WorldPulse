@@ -92,6 +92,7 @@ import com.example.ui.theme.LocalTravelThemeTokens
 import com.example.ui.theme.ThemePickerPreviewSection
 import com.example.update.AppApkSharer
 import com.example.update.FlightLiveAlertNotifier
+import com.example.update.OverheadFlightAlertManager
 import kotlinx.coroutines.launch
 
 /**
@@ -139,6 +140,12 @@ fun SettingsModeScreen(
     var expandFeatures by remember { mutableStateOf(false) }
     var expandChangelog by remember { mutableStateOf(false) }
     var expandDeveloper by remember { mutableStateOf(false) }
+    var overheadAlertsEnabled by remember(context, expandUpdates) {
+        mutableStateOf(OverheadFlightAlertManager.isEnabled(context))
+    }
+    var overheadRadiusKm by remember(context, expandUpdates) {
+        mutableStateOf(OverheadFlightAlertManager.getRadiusKm(context))
+    }
     val allSettingsExpanded = expandThemes && expandUpdates && expandFeatures &&
         expandChangelog && expandDeveloper
 
@@ -450,6 +457,132 @@ fun SettingsModeScreen(
                     }
                 }
 
+                // Overhead Flight Alerts Toggle + Radius Selector
+                val hasLocPerm = remember(context, expandUpdates) {
+                    OverheadFlightAlertManager.hasLocationPermission(context)
+                }
+                val hasNotifPerm = remember(context, expandUpdates) {
+                    OverheadFlightAlertManager.hasNotificationPermission(context)
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.78f else 0.56f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .border(
+                            width = 0.75.dp,
+                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
+                            shape = RoundedCornerShape(16.dp)
+                        )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val next = !overheadAlertsEnabled
+                                    overheadAlertsEnabled = next
+                                    OverheadFlightAlertManager.setEnabled(context, next)
+                                }
+                                .testTag("settings_overhead_alerts_row"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Overhead Flight Alerts",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = when {
+                                        !overheadAlertsEnabled -> "Paused — no alerts when flights pass overhead."
+                                        !hasNotifPerm -> "Grant notification permission to receive overhead flight details."
+                                        !hasLocPerm -> "Open Flight Radar and allow location to detect overhead flights."
+                                        else -> "Notifies when airborne flights pass within $overheadRadiusKm km on radar."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = overheadAlertsEnabled,
+                                onCheckedChange = { checked ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    overheadAlertsEnabled = checked
+                                    OverheadFlightAlertManager.setEnabled(context, checked)
+                                },
+                                modifier = Modifier.testTag("settings_overhead_alerts_switch")
+                            )
+                        }
+                        if (overheadAlertsEnabled) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Radius:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                OverheadFlightAlertManager.RADIUS_OPTIONS_KM.forEach { km ->
+                                    val selected = overheadRadiusKm == km
+                                    Surface(
+                                        shape = RoundedCornerShape(percent = 50),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.7f else 0.4f)
+                                        },
+                                        contentColor = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        border = BorderStroke(
+                                            0.75.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                overheadRadiusKm = km
+                                                OverheadFlightAlertManager.setRadiusKm(context, km)
+                                            }
+                                            .testTag("settings_overhead_radius_${km}km")
+                                    ) {
+                                        Text(
+                                            text = "$km km",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Text(
                     text = "Last update check: ${formatLastCheckedLabel(lastUpdateCheckMillis)}",
                     style = MaterialTheme.typography.labelSmall,
@@ -639,6 +772,26 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Overhead Flight Widget & Widgets Section Controls",
+                    highlights = listOf(
+                        "Added the new WorldPulse Overhead home-screen widget displaying alert status, configured radius, and the latest flight detected flying above you.",
+                        "Brought Overhead Flight Alerts directly into the top-bar Widgets dialog with a 2×2 pin grid (Flight, Overhead, FX, Time), on/off toggle, 10/25/50 km radius chips, latest flight readout, and a notification permission shortcut.",
+                        "Synced toggle and radius settings live between the Widgets section, Settings → App Updates & Live Status, and the home-screen widget."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.18",
+                    date = "Overhead Flight Alerts on Radar",
+                    highlights = listOf(
+                        "Automatically sends a rich notification whenever an airborne flight flies above your current location on radar, showing callsign, airline, route, altitude, speed, heading, distance, and aircraft type.",
+                        "Added an Overhead Flight Alerts toggle with selectable 10 km, 25 km, or 50 km detection radius inside Settings, backed by periodic checks and a 45-minute per-aircraft cooldown.",
+                        "Tapping an overhead flight alert jumps straight into Live Flight Radar without affecting your pinned ongoing Live Flight chip."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.17",
                     date = "8× Speed Scaling & 2× Normal-Audio Start",
                     highlights = listOf(
                         "The Version Evolution Easter egg now starts at 2× speed with normal 1× sound effects and soundtrack, and scales cleanly up to 8× (0.5×, 1×, 1.5×, 2×, 3×, 4×, 6×, 8×) with real-time tempo, pitch lift, and resampled SFX.",

@@ -145,6 +145,7 @@ import com.example.ui.theme.AppTheme
 import com.example.ui.theme.LocalTravelThemeTokens
 import com.example.ui.theme.tabular
 import com.example.update.FlightLiveAlertNotifier
+import com.example.update.OverheadFlightAlertManager
 import com.example.util.LocationTimeZoneResolver
 import com.example.widget.WidgetDataBridge
 import kotlinx.coroutines.delay
@@ -396,6 +397,12 @@ fun FlightModeScreen(
                                 featuredCallsign = featuredCallsign
                             )
                         }
+                        OverheadFlightAlertManager.evaluateAndNotify(
+                            context = context,
+                            userLat = lat,
+                            userLon = lon,
+                            flights = sorted
+                        )
                     } finally {
                         isEnrichingRoutes = false
                     }

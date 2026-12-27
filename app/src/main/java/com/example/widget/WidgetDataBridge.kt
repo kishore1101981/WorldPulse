@@ -18,6 +18,10 @@ object WidgetDataBridge {
     private const val KEY_FLIGHT_TITLE = "flight_title"
     private const val KEY_FLIGHT_SUBTITLE = "flight_subtitle"
     private const val KEY_FLIGHT_BADGE = "flight_badge"
+    private const val KEY_OVERHEAD_TITLE = "overhead_title"
+    private const val KEY_OVERHEAD_ROUTE = "overhead_route"
+    private const val KEY_OVERHEAD_TELEMETRY = "overhead_telemetry"
+    private const val KEY_OVERHEAD_UPDATED_MS = "overhead_updated_ms"
 
     data class CurrencyWidgetSnapshot(
         val foreignCode: String,
@@ -30,6 +34,13 @@ object WidgetDataBridge {
         val title: String,
         val subtitle: String,
         val badge: String
+    )
+
+    data class OverheadWidgetSnapshot(
+        val title: String,
+        val route: String,
+        val telemetry: String,
+        val updatedAtMillis: Long
     )
 
     fun saveCurrencyRate(
@@ -124,6 +135,39 @@ object WidgetDataBridge {
         )
     }
 
+    fun saveOverheadFlight(
+        context: Context,
+        title: String,
+        route: String,
+        telemetry: String,
+        updatedAtMillis: Long = System.currentTimeMillis()
+    ) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_OVERHEAD_TITLE, title)
+            .putString(KEY_OVERHEAD_ROUTE, route)
+            .putString(KEY_OVERHEAD_TELEMETRY, telemetry)
+            .putLong(KEY_OVERHEAD_UPDATED_MS, updatedAtMillis)
+            .apply()
+        refreshOverheadWidget(context)
+    }
+
+    fun readOverheadSnapshot(context: Context): OverheadWidgetSnapshot? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val title = prefs.getString(KEY_OVERHEAD_TITLE, null)?.takeIf { it.isNotBlank() } ?: return null
+        return OverheadWidgetSnapshot(
+            title = title,
+            route = prefs.getString(KEY_OVERHEAD_ROUTE, "").orEmpty(),
+            telemetry = prefs.getString(KEY_OVERHEAD_TELEMETRY, "").orEmpty(),
+            updatedAtMillis = prefs.getLong(KEY_OVERHEAD_UPDATED_MS, 0L)
+        )
+    }
+
+    fun refreshOverheadWidget(context: Context) {
+        refreshWidget(context, OverheadFlightWidgetProvider::class.java)
+    }
+
     private fun refreshWidget(context: Context, providerClass: Class<*>) {
         val appContext = context.applicationContext
         val manager = AppWidgetManager.getInstance(appContext) ?: return
@@ -132,6 +176,7 @@ object WidgetDataBridge {
         when (providerClass) {
             CurrencyWidgetProvider::class.java -> ids.forEach { CurrencyWidgetProvider.updateWidget(appContext, manager, it) }
             FlightWidgetProvider::class.java -> ids.forEach { FlightWidgetProvider.updateWidget(appContext, manager, it) }
+            OverheadFlightWidgetProvider::class.java -> ids.forEach { OverheadFlightWidgetProvider.updateWidget(appContext, manager, it) }
         }
     }
 }
