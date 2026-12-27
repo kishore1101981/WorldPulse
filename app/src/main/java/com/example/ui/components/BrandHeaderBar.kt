@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,6 +66,7 @@ fun BrandHeaderBar(
     compactLandscape: Boolean = false,
     onOpenWidgets: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    onAppNameTap: () -> Unit = {},
     logoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     modifier: Modifier = Modifier
 ) {
@@ -130,33 +134,47 @@ fun BrandHeaderBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (isMono) {
-                        Text(
-                            text = "WorldPulse",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.8).sp,
-                                fontSize = if (compactLandscape) 19.sp else 22.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            modifier = Modifier.testTag("brand_title_worldpulse")
-                        )
-                    } else {
-                        SeasonalBrandTitle(
-                            text = "WorldPulse",
-                            event = seasonalEvent,
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.8).sp,
-                                fontSize = if (compactLandscape) 19.sp else 22.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            ornamentSize = if (compactLandscape) 14.dp else 17.dp,
-                            offsetX = (-5).dp,
-                            offsetY = if (compactLandscape) (-5).dp else (-7).dp,
-                            textTestTag = "brand_title_worldpulse"
-                        )
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onAppNameTap()
+                            }
+                            .testTag("brand_title_tap_target"),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (isMono) {
+                            Text(
+                                text = "WorldPulse",
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.8).sp,
+                                    fontSize = if (compactLandscape) 19.sp else 22.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                modifier = Modifier.testTag("brand_title_worldpulse")
+                            )
+                        } else {
+                            SeasonalBrandTitle(
+                                text = "WorldPulse",
+                                event = seasonalEvent,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.8).sp,
+                                    fontSize = if (compactLandscape) 19.sp else 22.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                ornamentSize = if (compactLandscape) 14.dp else 17.dp,
+                                offsetX = (-5).dp,
+                                offsetY = if (compactLandscape) (-5).dp else (-7).dp,
+                                textTestTag = "brand_title_worldpulse"
+                            )
+                        }
                     }
 
                     // Motto travelling like a compact bullet ticker next to the app title

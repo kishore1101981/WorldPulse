@@ -57,9 +57,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "115+ Worldwide & Indian-Priority Languages: Translate across all 22 Scheduled Indian languages plus oral and regional tongues (Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, Santali, Kodava, Gondi, Khasi, Mizo, and more) with Romanized phonetics.",
-        "Downloadable Offline Language Packs: Manage, download, and delete offline language packages with storage info and live progress inside Translate.",
-        "Zero-Key Open Radar & Wrapped World Time: Free public Open Map radar tiles with live ADS-B traffic and 135+ countries wrapped across 37 UTC timezones."
+        "3-Tap UI Evolution Cinema Easter Egg: Tap the WorldPulse title 3 times for a 60 FPS Marvel/Avengers-style flipbook & 3D pullback evolution reel from v1.0 to v${BuildConfig.VERSION_NAME}.",
+        "115+ Worldwide & Indian-Priority Languages: Translate across all 22 Scheduled Indian languages plus oral & regional tongues (Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, Santali, Kodava, Gondi, Khasi, Mizo) with Romanized phonetics.",
+        "Downloadable Offline Language Packs & Open Radar: Manage offline packages inside Translate, plus zero-key Nothing OS Dark Open-Map Flight Radar."
     )
 
     /**

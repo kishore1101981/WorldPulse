@@ -98,6 +98,7 @@ data class QuickPocketUiState(
     val isSecretThemeUnlocked: Boolean = false,
     val logoTapCount: Int = 0,
     val logoTapTarget: Int = 3,
+    val isEvolutionEasterEggVisible: Boolean = false,
     val monthEndAutoEnabled: Boolean = true,
     val nextMonthEndLabel: String = MonthEndReportScheduler.formatNextTriggerLabel(),
     val isExportingReport: Boolean = false,
@@ -371,6 +372,42 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     fun pickRandomTheme() {
         val randomTheme = AppThemeOption.entries.random()
         selectTheme(randomTheme)
+    }
+
+    private var lastAppNameTapMs: Long = 0L
+
+    fun onAppNameTap() {
+        val now = System.currentTimeMillis()
+        val elapsed = now - lastAppNameTapMs
+        lastAppNameTapMs = now
+
+        val baseCount = if (elapsed > 2_500L) 0 else _uiState.value.logoTapCount
+        val nextCount = baseCount + 1
+        val target = _uiState.value.logoTapTarget
+
+        if (nextCount >= target) {
+            lastAppNameTapMs = 0L
+            _uiState.update {
+                it.copy(
+                    logoTapCount = 0,
+                    isSecretThemeUnlocked = true,
+                    isEvolutionEasterEggVisible = true
+                )
+            }
+            _events.tryEmit(UiEvent.HapticConfirm)
+            viewModelScope.launch {
+                repository.unlockSecretTheme()
+            }
+        } else {
+            _uiState.update { it.copy(logoTapCount = nextCount) }
+            if (nextCount == target - 1) {
+                _events.tryEmit(UiEvent.Toast("1 more tap on WorldPulse for UI Time Machine"))
+            }
+        }
+    }
+
+    fun dismissEvolutionEasterEgg() {
+        _uiState.update { it.copy(isEvolutionEasterEggVisible = false, logoTapCount = 0) }
     }
 
     fun selectAppearanceMode(mode: AppearanceMode) {
@@ -701,12 +738,12 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "115+ worldwide & Indian-priority translation languages (incl. Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali) with downloadable offline packs.",
+            notes = "3-Tap Avengers-style UI Evolution Cinema Easter Egg, 115+ worldwide & Indian-priority languages with offline packs, and zero-key Open Radar.",
             changelogItems = listOf(
-                "Expanded the Translator from 11 to 115+ global languages, prioritizing all 22 Scheduled Indian languages plus oral/unwritten-script languages (Saurashtra, Tulu, Kodava, Gondi, Khasi, Mizo, Kokborok, and more).",
-                "Added a searchable Offline Language Packs manager to download and remove on-device neural and offline phrasebook/phonetic packages.",
-                "Added Romanized phonetic pronunciation output and regional Indian TTS fallback for oral & regional languages.",
-                "Includes Zero-Key Open Map Flight Radar and 135+ wrapped World Timezones."
+                "Tap the WorldPulse app name 3 times to watch a 60 FPS Marvel/Avengers-style flipbook, 3D title pullback & Assemble evolution reel from v1.0 to v${com.example.BuildConfig.VERSION_NAME}.",
+                "Expanded the Translator to 115+ languages prioritizing all Indian Scheduled & oral/unwritten-script languages (Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, and more).",
+                "Added a searchable Offline Language Packs manager with progress indicators and package removal.",
+                "Includes Zero-Key Nothing OS Dark Open-Map Flight Radar and 135+ wrapped World Timezones."
             ),
             isDirectApk = false
         )

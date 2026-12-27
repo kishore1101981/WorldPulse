@@ -91,6 +91,7 @@ import com.example.data.model.GroupInviteCodec
 import com.example.ui.components.AddExpenseDialog
 import com.example.ui.components.AppUpgradeSummary
 import com.example.ui.components.AppUpgradeTracker
+import com.example.ui.components.AppEvolutionEasterEggDialog
 import com.example.ui.components.BrandHeaderBar
 import com.example.ui.components.SettlementSheet
 import com.example.ui.components.SplitPickerDialog
@@ -358,6 +359,7 @@ private fun QuickPocketApp(
                                 viewModel.selectMode(AppMode.SETTINGS)
                             }
                         },
+                        onAppNameTap = viewModel::onAppNameTap,
                         modifier = Modifier.widthIn(max = maxContentWidth)
                     )
 
@@ -573,6 +575,12 @@ private fun QuickPocketApp(
             allMembers = state.effectiveGroupMembers,
             onConfirm = { participants -> viewModel.saveCustomSplit(target, participants) },
             onDismiss = { viewModel.toggleSplitParticipantDialog(null) }
+        )
+    }
+
+    if (state.isEvolutionEasterEggVisible) {
+        AppEvolutionEasterEggDialog(
+            onDismiss = viewModel::dismissEvolutionEasterEgg
         )
     }
 

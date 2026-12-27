@@ -637,6 +637,30 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Authentic Marvel & Avengers Theme Sound",
+                    highlights = listOf(
+                        "Upgraded the Easter Egg cinema score to feature the exact Alan Silvestri-style Avengers fifth-leap brass theme, Marvel Studios opening horn glissando, symphonic gong impacts, and Assemble victory chord."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.4",
+                    date = "Realistic Movie-Grade Cinematic Score",
+                    highlights = listOf(
+                        "Upgraded the 3-tap Evolution Easter Egg audio engine to 44.1 kHz studio mastering with thunderous THX/Marvel trailer sub-bass booms, foley paper page-flip friction, and epic cinematic horn brass."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.1",
+                    date = "3-Tap UI Evolution Cinema Easter Egg",
+                    highlights = listOf(
+                        "Tap the WorldPulse title 3 times to launch a 60 FPS Marvel/Avengers-style animated cinema reel featuring a 3D UI flipbook montage from v1.0 to Current, extruded 3D title pullback, and Assemble shockwave reel."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.0",
                     date = "115+ Languages, Indian Priority & Offline Packs",
                     highlights = listOf(
                         "Expanded Voice & Text Translator to 115+ worldwide languages, prioritizing all 22 Scheduled Indian languages and oral/phonetic tongues (Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, Santali, Kodava, Gondi, Khasi, Mizo, and more) with pronunciation guides.",

@@ -2,6 +2,21 @@
 
 All notable changes to **WorldPulse** are documented in this file.
 
+## v3.13.5 (2026-12-26)
+- **Authentic Marvel / Avengers Cinematic Theme Sound (`v3.13.5`)**: Replaced generic orchestral score with the iconic **Alan Silvestri-style Avengers fifth-leap brass theme**, Marvel Studios opening horn glissando, symphonic gong impacts, and triumphant D-major Assemble victory chord.
+
+## v3.13.4 (2026-12-26)
+- **Realistic Movie-Grade Cinematic Score (`44.1 kHz`)**: Upgraded the 3-tap Evolution Easter Egg audio engine with high-fidelity studio mastering, thunderous THX/Marvel sub-bass trailer booms, foley paper page-flip friction, orchestral timpani rolls, and a soaring cinematic horn and brass score.
+
+## v3.13.3 (2026-12-26)
+- **Marvel-Inspired Cinema Score in Easter Egg**: Added a synchronized 16.5-second orchestral brass fanfare, rapid comic-book page-flip whooshes, sub-bass trailer drops, timpani builds, and an Assemble shockwave cymbal crash to the 3-tap Evolution Easter Egg, complete with mute/unmute toggle and act transition haptics.
+
+## v3.13.2 (2026-12-26)
+- **Release Maintenance (`versionCode 62`)**: Promoted **WorldPulse** to `v3.13.2` with verified release build, Robolectric test suite, 3-tap Marvel/Avengers UI evolution Easter Egg, 115+ worldwide & Indian-priority translation languages, offline language packs, and zero-key Nothing OS Flight Radar.
+
+## v3.13.1 (2026-12-26)
+- **3-Tap App Evolution Cinema Easter Egg**: Tapping the **WorldPulse** title 3 times now launches a 60 FPS Marvel/Avengers-inspired animated cinema reel featuring a 3D UI flipbook montage through **v1.0 → Current**, a sweeping extruded 3D title pullback, and an Assemble shockwave evolution timeline.
+
 ## v3.13.0 (2026-12-26)
 - **115+ Worldwide & Indian-Priority Languages**: Expanded the Translator from 11 languages to 115+ global languages, prioritizing all 22 Scheduled Indian languages plus oral and regional tongues without standardized digital scripts (including **Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, Konkani, Dogri, Santali, Bodo, Kashmiri, Bhojpuri, Marwari, Awadhi, Khasi, Mizo, Kokborok, Kodava, Gondi, Badaga**, and more) with Romanized phonetics and multi-stage Indian voice playback.
 - **Downloadable Offline Language Packages**: Added an **Offline Language Packs** manager (`Packs`) with search, Indian Priority / Oral / Downloaded / Worldwide filters, storage tracking, one-tap download progress, and package removal for offline travel translation.
