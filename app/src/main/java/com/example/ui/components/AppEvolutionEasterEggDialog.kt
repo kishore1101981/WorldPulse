@@ -118,7 +118,7 @@ fun AppEvolutionEasterEggDialog(
 
     val audioPlayer = remember { CinematicEvolutionAudioPlayer() }
     val speedOptions = remember { listOf(0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f) }
-    var speedIndex by remember { mutableIntStateOf(1) } // Default screen animation speed = 1× (normal sound)
+    var speedIndex by remember { mutableIntStateOf(0) } // Default screen animation speed = 0.5×
     val playbackSpeed = speedOptions[speedIndex]
 
     var volume by remember { mutableFloatStateOf(0.80f) }
@@ -876,10 +876,10 @@ private fun VolumeAndPlaybackBar(
                     Surface(
                         onClick = onCycleSpeed,
                         shape = RoundedCornerShape(percent = 50),
-                        color = accentColor.copy(alpha = if (playbackSpeed != 1f) 0.28f else 0.14f),
+                        color = accentColor.copy(alpha = if (playbackSpeed != 0.5f) 0.28f else 0.14f),
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (playbackSpeed != 1f) accentColor else Color.White.copy(alpha = 0.28f)
+                            color = if (playbackSpeed != 0.5f) accentColor else Color.White.copy(alpha = 0.28f)
                         ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -893,7 +893,7 @@ private fun VolumeAndPlaybackBar(
                             Icon(
                                 imageVector = Icons.Rounded.Speed,
                                 contentDescription = "Playback speed $speedLabel",
-                                tint = if (playbackSpeed != 1f) lerp(accentColor, Color.White, 0.4f) else Color.White,
+                                tint = if (playbackSpeed != 0.5f) lerp(accentColor, Color.White, 0.4f) else Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(

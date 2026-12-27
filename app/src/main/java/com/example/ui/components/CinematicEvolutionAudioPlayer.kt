@@ -217,13 +217,11 @@ class CinematicEvolutionAudioPlayer {
                     continue
                 }
 
-                // Gentle pitch lift only when the user speeds up/slows down from 1.0x
-                val targetPitch = when {
-                    vSpeed < 1.0 -> 0.90 + ((vSpeed - 0.5) / 0.5) * 0.10
-                    else -> 1.0 + ((vSpeed - 1.0) / 7.0) * 0.28
-                }
-                val dtSample = vSpeed / SAMPLE_RATE
-                val decayScale = (0.85 + 0.25 * vSpeed).coerceIn(0.75, 2.4)
+                // Keep normal 1.0x pitch & lively tempo at 0.5x–1.0x; lift gently above 1.0x
+                val targetPitch = if (vSpeed <= 1.0) 1.0 else (1.0 + ((vSpeed - 1.0) / 7.0) * 0.28)
+                val audioTempo = if (vSpeed <= 1.0) 1.0 else vSpeed
+                val dtSample = audioTempo / SAMPLE_RATE
+                val decayScale = (0.85 + 0.25 * audioTempo).coerceIn(0.85, 2.4)
 
                 for (i in 0 until chunkSamples) {
                     smoothedPitch += (targetPitch - smoothedPitch) * 0.0005

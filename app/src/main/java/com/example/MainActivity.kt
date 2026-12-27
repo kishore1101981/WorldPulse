@@ -99,6 +99,7 @@ import com.example.ui.components.AppUpgradeSummary
 import com.example.ui.components.AppUpgradeTracker
 import com.example.ui.components.AppEvolutionEasterEggDialog
 import com.example.ui.components.BrandHeaderBar
+import com.example.ui.components.OverheadFlightRadarStrip
 import com.example.ui.components.SettlementSheet
 import com.example.ui.components.SplitPickerDialog
 import com.example.ui.components.ThemeAnimatedBackdrop
@@ -730,6 +731,10 @@ private fun QuickPocketApp(
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            OverheadFlightRadarStrip(
+                                isActive = overheadEnabled,
+                                modifier = Modifier.testTag("widgets_overhead_live_animation")
+                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

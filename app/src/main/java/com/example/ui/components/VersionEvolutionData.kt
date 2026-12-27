@@ -467,7 +467,7 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFFF59E0B)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
+                version = "v3.13.21",
                 uniqueName = "Motto Finale",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
@@ -480,6 +480,21 @@ object AppEvolutionTimeline {
                 improvements = listOf("Cleaner full-height timeline", "Default 1× speed (46s runtime)"),
                 fixes = listOf("Removed on-screen piano keys"),
                 accentColor = Color(0xFF38BDF8)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Live Sky Sweep",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "0.5× calm default evolution speed",
+                    "Live overhead flight pass animation",
+                    "Animated home widget & radar strip"
+                ),
+                tagline = "Relaxed 0.5× timeline speed & live overhead jet pass-through",
+                newFeatures = listOf("Animated Overhead home widget", "Live radar pass-through strip"),
+                improvements = listOf("0.5× default speed with crisp normal audio", "Golden overhead proximity halo"),
+                fixes = listOf("Animation pauses cleanly when alerts are off"),
+                accentColor = Color(0xFFFBBF24)
             )
         )
     }

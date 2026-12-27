@@ -6,7 +6,7 @@
     android:background="@drawable/widget_card_bg"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -29,46 +29,99 @@
             android:layout_height="wrap_content"
             android:background="@drawable/widget_chip_bg"
             android:paddingLeft="10dp"
-            android:paddingTop="3dp"
+            android:paddingTop="2dp"
             android:paddingRight="10dp"
-            android:paddingBottom="3dp"
+            android:paddingBottom="2dp"
             android:text="ON · 25 KM"
             android:textColor="#FFFFFF"
             android:textSize="10sp"
             android:textStyle="bold" />
     </LinearLayout>
 
+    <ViewFlipper
+        android:id="@+id/widget_overhead_anim_flipper"
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:layout_marginTop="4dp"
+        android:autoStart="true"
+        android:flipInterval="420"
+        android:inAnimation="@android:anim/fade_in"
+        android:outAnimation="@android:anim/fade_out">
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_overhead_desc"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overhead_pass_0" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_overhead_desc"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overhead_pass_1" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_overhead_desc"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overhead_pass_2" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_overhead_desc"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overhead_pass_3" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_overhead_desc"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overhead_pass_4" />
+
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_overhead_desc"
+            android:scaleType="fitXY"
+            android:src="@drawable/ic_overhead_pass_5" />
+    </ViewFlipper>
+
     <TextView
         android:id="@+id/widget_overhead_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Scanning overhead…"
         android:textColor="#FFFFFF"
-        android:textSize="18sp"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/widget_overhead_route"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="1dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Alerts active within 25 km on radar"
         android:textColor="#CBD5E1"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <TextView
         android:id="@+id/widget_overhead_telemetry"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="3dp"
+        android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
         android:text="Tap to open live Flight Radar"
         android:textColor="#94A3B8"
-        android:textSize="11sp" />
+        android:textSize="10sp" />
 </LinearLayout>

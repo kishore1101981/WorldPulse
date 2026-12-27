@@ -772,6 +772,16 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "0.5× Timeline Speed & Live Overhead Flight Animation",
+                    highlights = listOf(
+                        "Lowered the Version Evolution Easter egg default animation speed to 0.5× while preserving normal 1.0× keyboard Mission: Impossible theme audio.",
+                        "Added a real-time flight pass-through animation to the WorldPulse Overhead home-screen widget showing a glowing jet flying along a dashed corridor over your pulsing beacon.",
+                        "Embedded a smooth 60/120 FPS live radar pass-through strip inside the in-app Widgets section that activates whenever Overhead Flight Alerts are enabled."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.21",
                     date = "Keyboard MI Theme, 1× Default & Motto Finale",
                     highlights = listOf(
                         "Removed the on-screen piano keyboard to give the alternating left-to-right version timeline more breathing room.",

@@ -95,6 +95,10 @@ class OverheadFlightWidgetProvider : AppWidgetProvider() {
                 setTextViewText(R.id.widget_overhead_title, title)
                 setTextViewText(R.id.widget_overhead_route, route)
                 setTextViewText(R.id.widget_overhead_telemetry, telemetry)
+                setViewVisibility(
+                    R.id.widget_overhead_anim_flipper,
+                    if (enabled) android.view.View.VISIBLE else android.view.View.GONE
+                )
                 setOnClickPendingIntent(
                     R.id.widget_overhead_root,
                     buildTabPendingIntent(context, "flights", 3104)
