@@ -328,52 +328,55 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun translationCatalog_prioritizesAllIndianLanguagesIncludingOralScripts() {
+    fun translationCatalog_containsOnlyMajorInternationalAndIndianLanguages() {
         val all = com.example.data.model.LanguageCatalog.all
-        assertTrue("Expected >= 100 global languages, was ${all.size}", all.size >= 100)
+        assertTrue("Expected curated major catalog (35..60), was ${all.size}", all.size in 35..60)
 
-        val requiredIndianCodes = listOf(
-            "hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "or", "pa",
-            "as", "ur", "mai", "mni-Mtei", "gom", "doi", "sat", "brx",
-            "ks", "sd", "ne", "sa", "saz", "tcy", "bho", "kha", "lus", "kfa", "gon"
+        val requiredMajorIndian = listOf(
+            "hi", "bn", "ta", "te", "mr", "gu", "kn", "ml", "pa", "or", "as", "ur"
         )
-        requiredIndianCodes.forEach { code ->
+        requiredMajorIndian.forEach { code ->
             val opt = all.firstOrNull { it.code == code }
-            assertNotNull("Missing Indian priority language: $code", opt)
+            assertNotNull("Missing major Indian language: $code", opt)
             assertTrue("Expected $code to be Indian priority", opt!!.isIndianPriority)
         }
 
-        val saurashtra = com.example.data.model.LanguageCatalog.byCode("saz")
-        assertTrue(saurashtra.isOralOrPhonetic)
+        val requiredMajorGlobal = listOf(
+            "en", "es", "fr", "de", "it", "pt", "ru", "zh", "ja", "ko", "ar", "th", "vi", "id"
+        )
+        requiredMajorGlobal.forEach { code ->
+            assertNotNull("Missing major international language: $code", all.firstOrNull { it.code == code })
+        }
 
-        val sazHit = com.example.data.model.IndianSpokenLexicon.lookupOffline(
+        val removedRegionalCodes = listOf(
+            "saz", "tcy", "bho", "kha", "lus", "kfa", "gon", "bfq", "bgc", "hne", "mag", "grt", "sat-Latn", "haw", "eo", "la"
+        )
+        removedRegionalCodes.forEach { code ->
+            assertTrue("Expected less widely spoken language $code to be removed", all.none { it.code == code })
+        }
+
+        val hiHit = com.example.data.model.IndianSpokenLexicon.lookupOffline(
             text = "How are you?",
             sourceCode = "en",
-            targetCode = "saz",
+            targetCode = "hi",
             downloadedPackEntries = emptyList()
         )
-        assertNotNull(sazHit)
-        assertTrue(sazHit!!.nativeText.contains("Koso", ignoreCase = true))
-
-        val tcyReverseHit = com.example.data.model.IndianSpokenLexicon.lookupOffline(
-            text = "Solmelu",
-            sourceCode = "tcy",
-            targetCode = "en",
-            downloadedPackEntries = emptyList()
-        )
-        assertNotNull(tcyReverseHit)
-        assertEquals("Thank you", tcyReverseHit!!.nativeText)
+        assertNotNull(hiHit)
+        assertTrue(hiHit!!.nativeText.contains("कैसे"))
     }
 
     @Test
     fun appEvolutionTimeline_spansV1ToCurrentBuildVersion() {
-        val milestones = com.example.ui.components.AppEvolutionTimeline.milestones
-        assertTrue("Expected at least 6 visual eras", milestones.size >= 6)
-        assertEquals("v1.0", milestones.first().shortVersion)
-        assertEquals("v${BuildConfig.VERSION_NAME}", milestones.last().shortVersion)
-        milestones.forEach { m ->
-            assertTrue(m.highlights.isNotEmpty())
-            assertTrue(m.developerNote.isNotEmpty())
+        val entries = com.example.ui.components.AppEvolutionTimeline.entries
+        assertTrue("Expected full version history (>= 18 versions)", entries.size >= 18)
+        assertEquals("v1.0", entries.first().version)
+        assertEquals("v${BuildConfig.VERSION_NAME}", entries.last().version)
+        entries.forEach { e ->
+            assertTrue("Missing unique name for ${e.version}", e.uniqueName.isNotBlank())
+            assertTrue("Missing release date for ${e.version}", e.releaseDate.isNotBlank())
+            assertTrue("Missing new features for ${e.version}", e.newFeatures.isNotEmpty())
+            assertTrue("Missing improvements for ${e.version}", e.improvements.isNotEmpty())
+            assertTrue("Missing fixes for ${e.version}", e.fixes.isNotEmpty())
         }
     }
 

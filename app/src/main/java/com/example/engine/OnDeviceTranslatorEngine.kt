@@ -25,10 +25,10 @@ data class RichTranslationResult(
 )
 
 /**
- * Multi-engine translator supporting 115+ global & Indian-priority languages:
- * 1) Offline Lexicon & Downloaded Language Packs (immediate & 100% offline-safe, including oral/phonetic languages like Saurashtra & Tulu)
- * 2) ML Kit On-Device Neural Translation (~59 languages, offline once downloaded)
- * 3) Zero-key Online Neural Translation (100+ languages incl. Odia, Maithili, Meitei, Tulu, Santali, Assamese, Punjabi, Malayalam) + automatic offline cache
+ * Multi-engine translator supporting major international and major Indian languages:
+ * 1) ML Kit On-Device Neural Translation (offline once downloaded)
+ * 2) Zero-key Online Neural Translation (full-sentence context-preserving NMT) + automatic offline cache
+ * 3) Curated Offline Phrasebook & Downloaded Language Packs
  */
 class OnDeviceTranslatorEngine(
     private val packManager: OfflineLanguagePackManager? = null
@@ -81,21 +81,7 @@ class OnDeviceTranslatorEngine(
         val srcMeta = LanguageCatalog.byCode(sourceLang)
         val dstMeta = LanguageCatalog.byCode(targetLang)
 
-        // 1. Saurashtra (saz) full-sentence conversational translation
-        if (dstMeta.code == "saz") {
-            val sazSentence = SaurashtraNaturalEngine.translateEnglishSentence(clean)
-            if (sazSentence != null) {
-                return Result.success(
-                    RichTranslationResult(
-                        translatedText = sazSentence.nativeText,
-                        transliteration = sazSentence.phonetic,
-                        engineLabel = "Saurashtra Spoken Engine"
-                    )
-                )
-            }
-        }
-
-        // 2. Check oral/unwritten-script curated + downloaded offline pack entries
+        // 1. Check curated + downloaded offline pack entries when direct NMT is unavailable
         val hasDirectNmt = (srcMeta.nmtTag != null && dstMeta.nmtTag != null)
         val srcPackEntries = packManager?.loadPackEntries(srcMeta.code).orEmpty()
         val dstPackEntries = packManager?.loadPackEntries(dstMeta.code).orEmpty()
@@ -203,16 +189,6 @@ class OnDeviceTranslatorEngine(
             val bridgeDst = dstMeta.nmtTag ?: cognate
             val bridgeResult = translateViaPublicNmt(clean, bridgeSrc, bridgeDst)
             if (bridgeResult != null && bridgeResult.translatedText.isNotBlank()) {
-                if (dstMeta.code == "saz") {
-                    val adapted = SaurashtraNaturalEngine.adaptIndoAryanToSaurashtra(bridgeResult.translatedText, clean)
-                    return Result.success(
-                        RichTranslationResult(
-                            translatedText = adapted.nativeText,
-                            transliteration = adapted.phonetic,
-                            engineLabel = "Saurashtra Natural Translation"
-                        )
-                    )
-                }
                 return Result.success(
                     bridgeResult.copy(
                         engineLabel = "${dstMeta.label} (${LanguageCatalog.byCode(cognate).label} cognate assist)"

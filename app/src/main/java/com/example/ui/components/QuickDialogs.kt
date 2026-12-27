@@ -172,7 +172,7 @@ fun LanguagePickerDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search 115+ (Saurashtra, Tulu, Odia, Hindi…)") },
+                    placeholder = { Text("Search major languages (Hindi, Spanish, Japanese…)") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -189,11 +189,6 @@ fun LanguagePickerDialog(
                         selected = filterMode == "INDIA",
                         onClick = { filterMode = "INDIA" },
                         label = { Text("Indian (${com.example.data.model.LanguageCatalog.indianCount})") }
-                    )
-                    FilterChip(
-                        selected = filterMode == "ORAL",
-                        onClick = { filterMode = "ORAL" },
-                        label = { Text("Oral / Phonetic") }
                     )
                     FilterChip(
                         selected = filterMode == "OFFLINE",
@@ -240,7 +235,6 @@ fun LanguagePickerDialog(
                                     )
                                     val sub = buildString {
                                         append(lang.region.title)
-                                        if (lang.isOralOrPhonetic) append(" · Oral/Phonetic")
                                         if (isOffline) append(" · Offline Ready")
                                     }
                                     Text(

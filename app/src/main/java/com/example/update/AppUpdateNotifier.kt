@@ -23,6 +23,7 @@ import com.example.MainActivity
 import com.example.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -224,6 +225,43 @@ object AppUpdateNotifier {
             bestRelease = fetchReleaseFromWebFallback()
         }
         return bestRelease
+    }
+
+    /**
+     * Fetches published GitHub releases (newest first) for downgrade selection
+     * and automatic Easter Egg timeline incorporation.
+     */
+    suspend fun fetchAllReleases(limit: Int = 30): List<ReleaseInfo> = withContext(Dispatchers.IO) {
+        var connection: HttpURLConnection? = null
+        try {
+            val endpoint = "https://api.github.com/repos/kishore1101981/WorldPulse/releases?per_page=${limit.coerceIn(5, 50)}"
+            connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                useCaches = false
+                connectTimeout = 7_000
+                readTimeout = 7_000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Cache-Control", "no-cache")
+                setRequestProperty("User-Agent", "WorldPulse-Android/${BuildConfig.VERSION_NAME}")
+            }
+            if (connection.responseCode !in 200..299) {
+                return@withContext emptyList()
+            }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val array = JSONArray(body)
+            val results = mutableListOf<ReleaseInfo>()
+            for (i in 0 until array.length()) {
+                val obj = array.optJSONObject(i) ?: continue
+                if (obj.optBoolean("draft", false)) continue
+                parseReleaseJson(obj.toString())?.let(results::add)
+            }
+            results
+        } catch (t: Throwable) {
+            Log.w(TAG, "Unable to fetch releases list: ${t.localizedMessage}")
+            emptyList()
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     private fun fetchReleaseFromWebFallback(): ReleaseInfo? {
@@ -546,6 +584,13 @@ object AppUpdateNotifier {
             if (r != c) return r > c
         }
         return false
+    }
+
+    /**
+     * Returns true when candidateTag is strictly older than currentVersion.
+     */
+    fun isOlderVersion(candidateTag: String, currentVersion: String): Boolean {
+        return isNewerVersion(currentVersion, candidateTag)
     }
 
     private fun extractNumericParts(version: String): List<Int> {

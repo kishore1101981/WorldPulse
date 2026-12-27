@@ -385,7 +385,7 @@ object GroupInviteCodec {
     }
 }
 
-// LanguageOption is defined in LanguageCatalog.kt with 115+ worldwide & Indian-priority languages.
+// LanguageOption is defined in LanguageCatalog.kt with curated major international & Indian languages.
 
 /**
  * An interactive OCR-detected item pairing translated name and converted home currency price.

@@ -52,10 +52,9 @@ import com.example.engine.OfflineLanguagePackManager
 import com.example.engine.OfflinePackInfo
 
 private enum class PackFilterTab(val label: String) {
-    INDIAN("Indian Priority"),
+    INDIAN("Major Indian"),
     DOWNLOADED("Downloaded"),
-    ORAL("Oral / Phonetic"),
-    ALL("All Worldwide")
+    ALL("All Languages")
 }
 
 @Composable
@@ -75,8 +74,7 @@ fun OfflineLanguagePacksDialog(
     val filteredLanguages = remember(query, filterTab, installedPacks) {
         val base = LanguageCatalog.search(
             query = query,
-            onlyIndian = filterTab == PackFilterTab.INDIAN,
-            onlyOral = filterTab == PackFilterTab.ORAL
+            onlyIndian = filterTab == PackFilterTab.INDIAN
         )
         val filtered = if (filterTab == PackFilterTab.DOWNLOADED) {
             base.filter { it.code in installedPacks }
@@ -156,7 +154,7 @@ fun OfflineLanguagePacksDialog(
                             contentDescription = null
                         )
                     },
-                    placeholder = { Text("Search Saurashtra, Tulu, Maithili, Odia, Hindi…") },
+                    placeholder = { Text("Search Hindi, Tamil, Spanish, Japanese…") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -174,7 +172,6 @@ fun OfflineLanguagePacksDialog(
                         val countLabel = when (tab) {
                             PackFilterTab.INDIAN -> "${tab.label} (${LanguageCatalog.indianCount})"
                             PackFilterTab.DOWNLOADED -> "${tab.label} (${installedPacks.size})"
-                            PackFilterTab.ORAL -> tab.label
                             PackFilterTab.ALL -> "${tab.label} (${LanguageCatalog.all.size})"
                         }
                         FilterChip(
@@ -196,7 +193,7 @@ fun OfflineLanguagePacksDialog(
                     ) {
                         Text(
                             text = if (filterTab == PackFilterTab.DOWNLOADED) {
-                                "No downloaded language packages yet. Switch to Indian Priority or All Worldwide to download."
+                                "No downloaded language packages yet. Switch to Major Indian or All Languages to download."
                             } else {
                                 "No matching languages found."
                             },

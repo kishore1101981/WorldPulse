@@ -57,9 +57,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "3-Tap UI Evolution Cinema Easter Egg: Tap the WorldPulse title 3 times for a 60 FPS Marvel/Avengers-style flipbook & 3D pullback evolution reel from v1.0 to v${BuildConfig.VERSION_NAME}.",
-        "115+ Worldwide & Indian-Priority Languages: Translate across all 22 Scheduled Indian languages plus oral & regional tongues (Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, Santali, Kodava, Gondi, Khasi, Mizo) with Romanized phonetics.",
-        "Downloadable Offline Language Packs & Open Radar: Manage offline packages inside Translate, plus zero-key Nothing OS Dark Open-Map Flight Radar."
+        "Cinematic Version Evolution Reel: Tap the WorldPulse title 3 times for a 120 FPS (60 FPS fallback) Marvel-style animated tour from v1.0 to v${BuildConfig.VERSION_NAME} with Previous/Next/Pause controls, glowing timeline bar, and a grand logo fireworks finale.",
+        "Rich Era Interface Previews: Animated screenshots and UI previews showcasing how WorldPulse evolved across every version with a 5/4 synthesized soundtrack.",
+        "Curated Major Languages & Open Radar: 45 major international and major Indian languages with Live Conversation mode, plus zero-key dark Open-Map Flight Radar."
     )
 
     /**

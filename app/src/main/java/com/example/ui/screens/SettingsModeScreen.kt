@@ -639,9 +639,11 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
-                    date = "1.5x Cinematic Speed Easter Egg",
+                    date = "8× Speed Scaling & 2× Normal-Audio Start",
                     highlights = listOf(
-                        "Accelerated the 15-version evolution timeline and synchronized real Avengers theme audio to a brisk 1.5x playback speed."
+                        "The Version Evolution Easter egg now starts at 2× speed with normal 1× sound effects and soundtrack, and scales cleanly up to 8× (0.5×, 1×, 1.5×, 2×, 3×, 4×, 6×, 8×) with real-time tempo, pitch lift, and resampled SFX.",
+                        "Movement-synced 5/4 soundtrack evolves harmonically across eras and resolves to a major key during the WorldPulse logo & fireworks finale.",
+                        "Focused Translator strictly on 45 major international and major Indian languages with full-sentence neural translation and Live Conversation mode."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))

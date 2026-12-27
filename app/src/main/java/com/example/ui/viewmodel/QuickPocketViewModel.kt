@@ -97,7 +97,7 @@ data class QuickPocketUiState(
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     val isSecretThemeUnlocked: Boolean = false,
     val logoTapCount: Int = 0,
-    val logoTapTarget: Int = 5,
+    val logoTapTarget: Int = 3,
     val isEvolutionEasterEggVisible: Boolean = false,
     val monthEndAutoEnabled: Boolean = true,
     val nextMonthEndLabel: String = MonthEndReportScheduler.formatNextTriggerLabel(),
@@ -401,7 +401,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         } else {
             _uiState.update { it.copy(logoTapCount = nextCount) }
             if (nextCount == target - 1) {
-                _events.tryEmit(UiEvent.Toast("1 more tap on WorldPulse for UI Time Machine"))
+                _events.tryEmit(UiEvent.Toast("1 more tap on WorldPulse to launch Version Evolution"))
             }
         }
     }
@@ -563,6 +563,16 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
                 forceCheck = true,
                 preDownload = false
             )
+            // Silently preserve any newly discovered releases in the Easter Egg timeline
+            viewModelScope.launch {
+                runCatching {
+                    val allReleases = AppUpdateNotifier.fetchAllReleases(limit = 30)
+                    com.example.ui.components.EvolutionTimelineStore.syncFromReleases(
+                        getApplication(),
+                        allReleases
+                    )
+                }
+            }
             val checkedAt = AppUpdateNotifier.getLastCheckMillis(getApplication())
             _uiState.update {
                 it.copy(
@@ -752,12 +762,12 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "3-Tap Avengers-style UI Evolution Cinema Easter Egg, 115+ worldwide & Indian-priority languages with offline packs, and zero-key Open Radar.",
+            notes = "120 FPS cinematic Version Evolution reel with playback controls, glowing timeline, fireworks finale, and curated major languages.",
             changelogItems = listOf(
-                "Tap the WorldPulse app name 3 times to watch a 60 FPS Marvel/Avengers-style flipbook, 3D title pullback & Assemble evolution reel from v1.0 to v${com.example.BuildConfig.VERSION_NAME}.",
-                "Expanded the Translator to 115+ languages prioritizing all Indian Scheduled & oral/unwritten-script languages (Saurashtra, Tulu, Maithili, Meitei, Odia, Bengali, and more).",
-                "Added a searchable Offline Language Packs manager with progress indicators and package removal.",
-                "Includes Zero-Key Nothing OS Dark Open-Map Flight Radar and 135+ wrapped World Timezones."
+                "Tap the WorldPulse app name 3 times to launch the 120 FPS (60 FPS fallback) Marvel-inspired Version Evolution cinema with Previous/Next/Pause controls.",
+                "Includes a glowing horizontal timeline scrollbar, rich era interface previews, and a 5/4 synthesized orchestral score.",
+                "Ends with a grand WorldPulse logo reveal and animated fireworks in the background.",
+                "Curated Translator across 45 major international and major Indian languages with Live Conversation mode."
             ),
             isDirectApk = false
         )
@@ -1237,7 +1247,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         translateDebounceJob?.cancel()
         translateRequestId++
 
-        // Changing source language (e.g., Hindi -> Saurashtra) clears old source & translated text.
+        // Changing source language (e.g., Hindi -> Spanish) clears old source & translated text.
         // Changing only target language keeps the source text and re-translates into the new target.
         if (sourceChanged) {
             _uiState.update {

@@ -1,29 +1,16 @@
 package com.example.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,25 +19,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.StopCircle
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,275 +45,143 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
-import kotlinx.coroutines.delay
+import com.example.R
+import com.example.update.AppUpdateNotifier
 import kotlinx.coroutines.launch
-import kotlin.random.Random
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
 
-// =========================================================================================
-// 🚀 TIMELINE DATA STRUCTURE: Easily add, edit, or re-order version milestones below!
-// =========================================================================================
+private const val OVERTURE_DURATION_SEC = 2.1f
+private const val PER_VERSION_DURATION_SEC = 1.65f
+private const val FINALE_DURATION_SEC = 4.4f
+private const val FADE_OUT_DURATION_SEC = 0.65f
 
-data class TimelineVersionEntry(
-    val version: String,
-    val milestoneName: String,
-    val releaseDate: String,
-    val tag: String,
-    val summary: String,
-    val highlights: List<String>,
-    val devNotes: String,
-    val uiQuirks: String,
-    val thenVsNow: String,
-    val accentColor: Color = Color(0xFF38BDF8)
+private data class FireworkShell(
+    val launchXNorm: Float,
+    val peakXNorm: Float,
+    val peakYNorm: Float,
+    val startSec: Float,
+    val launchDurSec: Float,
+    val burstDurSec: Float,
+    val color: Color,
+    val secondaryColor: Color,
+    val rayCount: Int,
+    val seed: Float
+)
+
+private val finaleFireworkShells = listOf(
+    FireworkShell(0.18f, 0.22f, 0.24f, 0.05f, 0.48f, 1.45f, Color(0xFFFBBF24), Color(0xFFFFFFFF), 22, 1.1f),
+    FireworkShell(0.82f, 0.78f, 0.26f, 0.22f, 0.50f, 1.50f, Color(0xFF38BDF8), Color(0xFFE0F2FE), 24, 2.3f),
+    FireworkShell(0.50f, 0.50f, 0.17f, 0.55f, 0.52f, 1.60f, Color(0xFFF43F5E), Color(0xFFFDE68A), 26, 3.7f),
+    FireworkShell(0.14f, 0.20f, 0.42f, 1.10f, 0.45f, 1.40f, Color(0xFF34D399), Color(0xFFA7F3D0), 20, 4.9f),
+    FireworkShell(0.86f, 0.80f, 0.40f, 1.32f, 0.48f, 1.45f, Color(0xFFC084FC), Color(0xFFF5D0FE), 22, 6.2f),
+    FireworkShell(0.32f, 0.34f, 0.20f, 1.78f, 0.46f, 1.45f, Color(0xFF22D3EE), Color(0xFFFBBF24), 24, 7.5f),
+    FireworkShell(0.68f, 0.66f, 0.22f, 2.02f, 0.46f, 1.45f, Color(0xFFFB923C), Color(0xFFFFFFFF), 22, 8.8f),
+    FireworkShell(0.48f, 0.50f, 0.28f, 2.48f, 0.50f, 1.55f, Color(0xFFF59E0B), Color(0xFF38BDF8), 28, 10.1f)
 )
 
 /**
- * Easily editable array of app milestones from v1.0 to the current build.
- * Add new versions to this list anytime!
- */
-val APP_VERSION_TIMELINE_ENTRIES: List<TimelineVersionEntry> = listOf(
-    TimelineVersionEntry(
-        version = "v1.0",
-        milestoneName = "The Spark",
-        releaseDate = "January 2026",
-        tag = "Initial MVP Release",
-        summary = "Initial MVP release with clean offline currency conversion, flat keypad, and SQLite Pocket log.",
-        highlights = listOf(
-            "Two-card FX calculator (100 THB = ₹242 INR)",
-            "Flat numeric keypad & SQLite Pocket ledger",
-            "Zero ads, offline DataStore rate cache"
-        ),
-        devNotes = "Built late at night with coffee to solve offline currency conversion in airplane mode. The earliest prototype had hardcoded border cards and a minimal numeric grid.",
-        uiQuirks = "Early UI quirk: Buttons had sharp 4dp corners and manual conversion recalculation required tapping an '=' key!",
-        thenVsNow = "Then: Plain SQLite table\nNow: Multi-engine cloud & offline sync",
-        accentColor = Color(0xFF3B82F6)
-    ),
-    TimelineVersionEntry(
-        version = "v1.1",
-        milestoneName = "Split & Ledger",
-        releaseDate = "January 2026",
-        tag = "Expense Sharing",
-        summary = "Added group expense sharing codes and instant currency conversion history.",
-        highlights = listOf(
-            "Trip group expense splitting codes",
-            "Recent transaction cache",
-            "Settlement optimizer algorithm"
-        ),
-        devNotes = "Added group ledger codes so backpackers could easily share group bills without requiring separate account logins.",
-        uiQuirks = "Early UI quirk: Split results were shown in a monochrome popup without currency symbols.",
-        thenVsNow = "Then: Local group split\nNow: Cloud Firestore multi-member sync",
-        accentColor = Color(0xFF2563EB)
-    ),
-    TimelineVersionEntry(
-        version = "v2.0",
-        milestoneName = "The Glow-Up",
-        releaseDate = "February 2026",
-        tag = "Major Redesign & Fast Performance",
-        summary = "Major UI overhaul, faster performance, 14 frosted glass themes, GPS World Time & Voice Translate.",
-        highlights = listOf(
-            "Translucent frosted glass gradient cards",
-            "Voice Translator & World Time with 37 UTC zones",
-            "Interactive GPS location timezone resolution"
-        ),
-        devNotes = "Renamed from QuickPocket to WorldPulse. Rewrote the layout to Material 3 dynamic color and introduced living glass surfaces.",
-        uiQuirks = "Early UI quirk: The glass blur was so heavy on older devices that we had to engineer a zero-overhead GPU Canvas gradient shader!",
-        thenVsNow = "Then: 1 currency view\nNow: 55 Currencies & 37 UTC timezones",
-        accentColor = Color(0xFF38BDF8)
-    ),
-    TimelineVersionEntry(
-        version = "v3.0",
-        milestoneName = "Festive Skies",
-        releaseDate = "February 2026",
-        tag = "Seasonal Ornaments & Bookings",
-        summary = "Festive ornaments perched on the W, animated jet takeoff splash, ticker motto & bookings.",
-        highlights = listOf(
-            "Seasonal title ornament & travelling motto ticker",
-            "Airport guides + location-aware Hotels",
-            "Animated takeoff jet splash"
-        ),
-        devNotes = "Users requested festive holiday themes, so we built dynamic seasonal decorations that sit right on the WorldPulse emblem.",
-        uiQuirks = "Early UI quirk: The animated airplane initially flew upside down when rotating between portrait and landscape!",
-        thenVsNow = "Then: Static title\nNow: Global seasonal calendar ornaments",
-        accentColor = Color(0xFFF59E0B)
-    ),
-    TimelineVersionEntry(
-        version = "v3.3",
-        milestoneName = "Flight Deck",
-        releaseDate = "March 2026",
-        tag = "Route Search & Fares",
-        summary = "Google Flights-inspired route search with cabin classes and 55 global currencies with markup estimator.",
-        highlights = listOf(
-            "Google Flights route search with cabin classes",
-            "55 currencies with markup estimator & 10 themes",
-            "Live currency ticker"
-        ),
-        devNotes = "Crafted the iconic Google Flights route picker with instant cabin multipliers.",
-        uiQuirks = "Early UI quirk: Currency flags were loaded dynamically from network, causing slow blank placeholders on 2G connections.",
-        thenVsNow = "Then: Basic search\nNow: Full Google Flights live lookup",
-        accentColor = Color(0xFF60A5FA)
-    ),
-    TimelineVersionEntry(
-        version = "v3.5",
-        milestoneName = "Route Arcs & Live Map",
-        releaseDate = "April 2026",
-        tag = "Open-Map Workspace",
-        summary = "Stacked FROM/TO cards, parabolic flight arcs, 14-day dotted forecast & Live Map tab.",
-        highlights = listOf(
-            "Round Trip / One Way switcher & FROM/TO route arc",
-            "Terrain & Satellite Live Map layers",
-            "Live weather forecast for destination airports"
-        ),
-        devNotes = "Engineered custom bezier quadratic curves in Compose Canvas to draw smooth great-circle flight arcs between any two airports.",
-        uiQuirks = "Early UI quirk: Crossing the international date line caused flight arcs to wrap 360 degrees around the screen!",
-        thenVsNow = "Then: Text directions\nNow: Parabolic flight arcs & live map",
-        accentColor = Color(0xFF10B981)
-    ),
-    TimelineVersionEntry(
-        version = "v3.8",
-        milestoneName = "Obsidian Radar",
-        releaseDate = "May 2026",
-        tag = "ADS-B Telemetry & Bento Cards",
-        summary = "Military-grade rotating radar chart with animated dotted flight paths, auto-collapsing accordions, and cabin label auto-resize.",
-        highlights = listOf(
-            "Realistic radar sweep with flowing dotted paths",
-            "Auto-collapsing single-open accordions",
-            "Bento flight fare cards"
-        ),
-        devNotes = "Added real-time radar rings and 60 FPS sweeping beams simulating authentic air traffic control monitors.",
-        uiQuirks = "Early UI quirk: The radar beam spun so fast at first that it looked like a propeller fan!",
-        thenVsNow = "Then: Flat lists\nNow: Rotating radar & bento cards",
-        accentColor = Color(0xFFF43F5E)
-    ),
-    TimelineVersionEntry(
-        version = "v3.11",
-        milestoneName = "Luminous Matrix",
-        releaseDate = "July 2026",
-        tag = "Halo Dock & Matrix Continents",
-        summary = "Glowing dot-matrix continents, pulsing active-tab dock halo & 15 designer themes.",
-        highlights = listOf(
-            "Dot-matrix globe map + 7 display luminance modes",
-            "Pinned glowing Settings back button & home widgets",
-            "15 designer color themes"
-        ),
-        devNotes = "Created high-density dot matrix continent maps and added the glowing neon active-tab navigation bar.",
-        uiQuirks = "Early UI quirk: Antarctica had more dots than North America until coordinates were normalized!",
-        thenVsNow = "Then: 3 themes\nNow: 15 designer themes & dot matrix globe",
-        accentColor = Color(0xFFA855F7)
-    ),
-    TimelineVersionEntry(
-        version = "v3.13",
-        milestoneName = "The Voice of 115+",
-        releaseDate = "September 2026",
-        tag = "115+ Languages & Oral Offline Packs",
-        summary = "Expanded to 115+ global languages including Saurashtra, Tulu, Maithili, Meitei, Odia & Offline Packs.",
-        highlights = listOf(
-            "All 22 Scheduled Indian + oral tongues with phonetics",
-            "Downloadable Offline Language Packs & Indian TTS voices",
-            "Zero-key offline phrasebook memory cache"
-        ),
-        devNotes = "Dedicated effort to empower unwritten and oral Indian languages like Saurashtra and Tulu with authentic spoken phonetics.",
-        uiQuirks = "Early UI quirk: Oral languages defaulted to Tamil script cognates until dedicated phonetic synthesis was added!",
-        thenVsNow = "Then: English only\nNow: 115+ languages & oral offline packs",
-        accentColor = Color(0xFF06B6D4)
-    ),
-    TimelineVersionEntry(
-        version = "v${BuildConfig.VERSION_NAME}",
-        milestoneName = "Today",
-        releaseDate = "Present",
-        tag = "Modern Architecture & Real-Time Conversation",
-        summary = "Current polished state with real-time continuous natural sentence translation, interactive vertical timeline Easter Egg, and smooth audio score.",
-        highlights = listOf(
-            "Real-time natural sentence translation preserving complete context",
-            "Interactive vertical timeline with scroll-driven line & glowing nodes",
-            "Staggered entrance cards with Peek Inside details & confetti"
-        ),
-        devNotes = "WorldPulse v${BuildConfig.VERSION_NAME}: Built with passion, ☕ and code by Kishore Kumar. A complete, modern travel intelligence suite.",
-        uiQuirks = "Current state: Peak fluid performance with 60 FPS Compose animations and zero-key privacy.",
-        thenVsNow = "Then: v1.0 local utility\nNow: v${BuildConfig.VERSION_NAME} Global Travel Suite",
-        accentColor = Color(0xFF34D399)
-    )
-)
-
-// Legacy adapter for backward compatibility with existing tests
-data class AppEvolutionMilestone(
-    val shortVersion: String,
-    val releaseDate: String,
-    val title: String,
-    val eraTag: String,
-    val summary: String,
-    val highlights: List<String>,
-    val developerNote: String,
-    val thenVsNowBadge: String
-)
-
-object AppEvolutionTimeline {
-    val milestones: List<AppEvolutionMilestone> by lazy {
-        APP_VERSION_TIMELINE_ENTRIES.map { entry ->
-            AppEvolutionMilestone(
-                shortVersion = entry.version,
-                releaseDate = entry.releaseDate,
-                title = entry.milestoneName,
-                eraTag = entry.tag,
-                summary = entry.summary,
-                highlights = entry.highlights,
-                developerNote = entry.devNotes,
-                thenVsNowBadge = entry.thenVsNow
-            )
-        }
-    }
-}
-
-/**
- * Full-screen Animated Interactive Version Timeline Easter Egg:
- * - Titled: "🚀 Evolution: v1.0 → v[Current Version]"
- * - Scroll-Driven Vertical Timeline with central/left-aligned progress line & glowing nodes.
- * - Staggered card entrance with smooth fade/slide.
- * - Interactive "Expand / Peek Inside" toggle on each card revealing behind-the-scenes dev notes & early UI quirks.
- * - Floating "Jump to v1.0 / Jump to Latest" button with smooth animated scrolling.
- * - Auto-exit option with audio playback (R.raw.minor_ostinato).
+ * Marvel/Avengers-inspired cinematic Version Evolution reel targeting 120 FPS
+ * (automatically falling back to 60 FPS on 60Hz displays via [withFrameNanos]).
+ *
+ * Features:
+ * - Zero-asset Mission: Impossible-style 5/4 synthesized soundtrack + orchestral brass,
+ *   timpani rolls, deep bass impacts, comic page flips, paper snaps, and firework bursts
+ * - Rich era interface previews combining real bundled app artwork and live UI overlays
+ * - Interactive Previous, Pause/Play, and Next playback controls at the bottom
+ * - Synchronized glowing horizontal timeline scrollbar with clickable milestone pills
+ * - Grand finale reveal of the current WorldPulse app name & logo with animated fireworks
+ * - Automatic exit smoothly returning to the main app when finished
  */
 @Composable
 fun AppEvolutionEasterEggDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current.density
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val listState = rememberLazyListState()
 
-    val entries = APP_VERSION_TIMELINE_ENTRIES
+    val entries = remember { EvolutionTimelineStore.mergedEntries(context) }
+    val majorVersions = remember {
+        setOf("v2.0", "v3.0", "v3.5", "v3.11.0", "v3.12.0", "v3.13.0")
+    }
+    val targetFps = remember(view) {
+        val hz = view.display?.refreshRate ?: 60f
+        if (hz >= 90f) 120 else 60
+    }
+
+    val sequenceStartSec = OVERTURE_DURATION_SEC
+    val sequenceEndSec = sequenceStartSec + entries.size * PER_VERSION_DURATION_SEC
+    val totalDurationSec = sequenceEndSec + FINALE_DURATION_SEC
+
+    val audioPlayer = remember { CinematicEvolutionAudioPlayer() }
+    val speedOptions = remember { listOf(0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f) }
+    var speedIndex by remember { mutableIntStateOf(3) } // Always start at 2× (normal sound baseline)
+    val playbackSpeed = speedOptions[speedIndex]
     var isMuted by remember { mutableStateOf(false) }
-    var isAutoTourRunning by remember { mutableStateOf(false) }
-    val expandedCards = remember { mutableStateMapOf<Int, Boolean>() }
+    var isPaused by remember { mutableStateOf(false) }
+    var elapsedSec by remember { mutableFloatStateOf(0f) }
+    var fxClockSec by remember { mutableFloatStateOf(0f) }
+    var lastTriggeredIndex by remember { mutableIntStateOf(-1) }
+    var overtureImpactPlayed by remember { mutableStateOf(false) }
+    var overtureTimpaniPlayed by remember { mutableStateOf(false) }
+    var overtureBrassPlayed by remember { mutableStateOf(false) }
+    var finalePlayed by remember { mutableStateOf(false) }
+    var firedShellCount by remember { mutableIntStateOf(0) }
+    var hasExited by remember { mutableStateOf(false) }
 
-    val audioPlayer = remember { MarvelRealAudioPlayer(context) }
+    // Background sync so future GitHub releases automatically appear on subsequent plays
+    LaunchedEffect(Unit) {
+        runCatching {
+            val releases = AppUpdateNotifier.fetchAllReleases(limit = 30)
+            EvolutionTimelineStore.syncFromReleases(context, releases)
+        }
+    }
 
     DisposableEffect(Unit) {
-        audioPlayer.setPlaying(true)
+        audioPlayer.startSoundtrack()
         onDispose {
             audioPlayer.release()
         }
@@ -337,559 +190,1082 @@ fun AppEvolutionEasterEggDialog(
     LaunchedEffect(isMuted) {
         audioPlayer.setMuted(isMuted)
     }
+    LaunchedEffect(isPaused) {
+        audioPlayer.setPaused(isPaused)
+    }
+    LaunchedEffect(playbackSpeed) {
+        audioPlayer.setPlaybackSpeed(playbackSpeed)
+    }
 
-    // Auto-tour animation smoothly scrolling through milestones and auto-exiting when audio ends
-    LaunchedEffect(isAutoTourRunning) {
-        if (isAutoTourRunning) {
-            for (idx in entries.indices) {
-                if (!isAutoTourRunning) break
-                listState.animateScrollToItem(idx)
-                delay(3200)
+    // Continuous 120 FPS / 60 FPS native-vsync timeline clock
+    LaunchedEffect(totalDurationSec, isPaused, playbackSpeed) {
+        var lastFrameNanos = 0L
+        while (!hasExited) {
+            withFrameNanos { frameNanos ->
+                if (lastFrameNanos == 0L) {
+                    lastFrameNanos = frameNanos
+                    return@withFrameNanos
+                }
+                val dt = ((frameNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastFrameNanos = frameNanos
+                fxClockSec += dt * (if (isPaused) 1f else playbackSpeed)
+                if (!isPaused) {
+                    elapsedSec = (elapsedSec + dt * playbackSpeed).coerceAtMost(totalDurationSec)
+                }
             }
-            if (isAutoTourRunning) {
+            if (!isPaused && elapsedSec >= totalDurationSec && !hasExited) {
+                hasExited = true
                 audioPlayer.release()
                 onDismiss()
             }
         }
     }
 
-    // Confetti particles for celebratory first unlock
-    val confettiParticles = remember {
-        List(40) {
-            TimelineConfettiParticle(
-                x = Random.nextFloat(),
-                y = Random.nextFloat() * -0.6f,
-                color = listOf(
-                    Color(0xFF38BDF8),
-                    Color(0xFFF43F5E),
-                    Color(0xFF34D399),
-                    Color(0xFFF59E0B),
-                    Color(0xFFA855F7),
-                    Color(0xFF60A5FA)
-                )[Random.nextInt(6)],
-                size = Random.nextFloat() * 7f + 4f
-            )
+    // Compute current act & active version index
+    val isOverture = elapsedSec < sequenceStartSec
+    val isFinale = elapsedSec >= sequenceEndSec
+    val activeIndex = if (!isOverture && !isFinale && entries.isNotEmpty()) {
+        ((elapsedSec - sequenceStartSec) / PER_VERSION_DURATION_SEC)
+            .toInt()
+            .coerceIn(0, entries.lastIndex)
+    } else if (isFinale) {
+        entries.lastIndex.coerceAtLeast(0)
+    } else {
+        0
+    }
+    val localVersionProgress = if (!isOverture && !isFinale) {
+        ((elapsedSec - sequenceStartSec) - activeIndex * PER_VERSION_DURATION_SEC) / PER_VERSION_DURATION_SEC
+    } else {
+        0f
+    }.coerceIn(0f, 1f)
+    val finaleProgress = ((elapsedSec - sequenceEndSec) / FINALE_DURATION_SEC).coerceIn(0f, 1f)
+    val finaleElapsedSec = (elapsedSec - sequenceEndSec).coerceAtLeast(0f)
+
+    // Continuously modulate the soundtrack to match version era & card flip movement
+    LaunchedEffect(elapsedSec, localVersionProgress, isOverture, isFinale) {
+        val timelinePct = ((elapsedSec - sequenceStartSec) / (sequenceEndSec - sequenceStartSec).coerceAtLeast(1f))
+            .coerceIn(0f, 1f)
+        val flipMotionEnergy = when {
+            isOverture -> (1f - (elapsedSec / OVERTURE_DURATION_SEC)).coerceIn(0f, 1f) * 0.85f
+            isFinale -> (1f - finaleProgress).coerceIn(0f, 1f)
+            localVersionProgress < 0.20f -> (1f - localVersionProgress / 0.20f).coerceIn(0f, 1f)
+            localVersionProgress > 0.84f -> ((localVersionProgress - 0.84f) / 0.16f).coerceIn(0f, 1f)
+            else -> 0.08f
+        }
+        audioPlayer.updateVersionMotion(
+            timelineProgress = timelinePct,
+            cardMotionEnergy = flipMotionEnergy,
+            isFinale = isFinale
+        )
+    }
+
+    // Jump helpers for Previous / Next / Timeline pill click
+    fun jumpToVersion(index: Int) {
+        if (entries.isEmpty()) return
+        val clamped = index.coerceIn(0, entries.lastIndex)
+        // Land at 0.34f inside the card so it's flat, crisp, and all detail strips are visible
+        val settleOffset = if (isPaused) 0.42f else 0.01f
+        elapsedSec = sequenceStartSec + (clamped + settleOffset) * PER_VERSION_DURATION_SEC
+        lastTriggeredIndex = -1
+        finalePlayed = false
+        firedShellCount = 0
+    }
+
+    fun jumpToPrevious() {
+        when {
+            isFinale -> jumpToVersion(entries.lastIndex)
+            isOverture -> jumpToVersion(0)
+            activeIndex <= 0 -> jumpToVersion(0)
+            else -> jumpToVersion(activeIndex - 1)
         }
     }
 
-    val isScrolledPastTop by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 2 }
+    fun jumpToNext() {
+        when {
+            isOverture -> jumpToVersion(0)
+            !isFinale && activeIndex < entries.lastIndex -> jumpToVersion(activeIndex + 1)
+            !isFinale -> {
+                elapsedSec = sequenceEndSec + 0.01f
+                finalePlayed = false
+                firedShellCount = 0
+            }
+            else -> {
+                if (!hasExited) {
+                    hasExited = true
+                    audioPlayer.release()
+                    onDismiss()
+                }
+            }
+        }
     }
 
-    AnimatedRightPopupDialog(
-        onDismiss = {
-            audioPlayer.release()
-            onDismiss()
+    // Synchronized cinematic audio cues
+    LaunchedEffect(elapsedSec >= 0.02f) {
+        if (elapsedSec >= 0.02f && !overtureImpactPlayed) {
+            overtureImpactPlayed = true
+            launch { audioPlayer.playBassImpact() }
+        }
+    }
+    LaunchedEffect(elapsedSec >= 0.18f) {
+        if (elapsedSec >= 0.18f && !overtureTimpaniPlayed) {
+            overtureTimpaniPlayed = true
+            launch { audioPlayer.playTimpaniRoll() }
+        }
+    }
+    LaunchedEffect(elapsedSec >= 1.1f) {
+        if (elapsedSec >= 1.1f && !overtureBrassPlayed) {
+            overtureBrassPlayed = true
+            launch { audioPlayer.playBrassAccent() }
+        }
+    }
+    LaunchedEffect(activeIndex, isOverture, isFinale) {
+        if (!isOverture && !isFinale && entries.isNotEmpty() && activeIndex != lastTriggeredIndex) {
+            lastTriggeredIndex = activeIndex
+            val entry = entries[activeIndex]
+            launch { audioPlayer.playPageFlipAndSnap() }
+            when {
+                activeIndex == entries.lastIndex -> {
+                    launch { audioPlayer.playBassImpact() }
+                    launch { audioPlayer.playBrassAccent() }
+                }
+                entry.version in majorVersions -> {
+                    launch { audioPlayer.playTimpaniRoll() }
+                    launch { audioPlayer.playBrassAccent() }
+                }
+                activeIndex % 4 == 0 -> {
+                    launch { audioPlayer.playBassImpact() }
+                }
+            }
+        }
+    }
+    LaunchedEffect(isFinale) {
+        if (isFinale && !finalePlayed) {
+            finalePlayed = true
+            launch { audioPlayer.playFinaleFanfare() }
+        }
+    }
+    LaunchedEffect(finaleElapsedSec, isFinale) {
+        if (isFinale) {
+            val detonated = finaleFireworkShells.count { finaleElapsedSec >= it.startSec + it.launchDurSec }
+            if (detonated > firedShellCount) {
+                firedShellCount = detonated
+                launch { audioPlayer.playFireworkBurst() }
+            }
+        }
+    }
+
+    val currentEntry = entries.getOrNull(activeIndex)
+    val accentColor = when {
+        isOverture -> Color(0xFFEF4444)
+        isFinale -> Color(0xFF38BDF8)
+        currentEntry != null -> currentEntry.accentColor
+        else -> Color(0xFF38BDF8)
+    }
+
+    // Smooth exit fade during the final 0.65 seconds (only while playing)
+    val exitFadeAlpha = if (!isPaused && elapsedSec > totalDurationSec - FADE_OUT_DURATION_SEC) {
+        ((totalDurationSec - elapsedSec) / FADE_OUT_DURATION_SEC).coerceIn(0f, 1f)
+    } else {
+        1f
+    }
+    val exitScale = 1f + (1f - exitFadeAlpha) * 0.04f
+
+    Dialog(
+        onDismissRequest = {
+            if (!hasExited) {
+                hasExited = true
+                audioPlayer.release()
+                onDismiss()
+            }
         },
-        fullScreen = true
-    ) { requestDismiss ->
-        Surface(
-            color = Color(0xFF090D16),
-            contentColor = Color.White,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .testTag("app_evolution_easter_egg_dialog")
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // Background subtle animated gradient & confetti
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    confettiParticles.forEach { p ->
-                        drawCircle(
-                            color = p.color.copy(alpha = 0.85f),
-                            radius = p.size,
-                            center = Offset(p.x * size.width, (p.y * size.height + size.height * 0.15f) % size.height)
-                        )
-                    }
+                .background(Color(0xFF04060D))
+                .graphicsLayer {
+                    alpha = exitFadeAlpha
+                    scaleX = exitScale
+                    scaleY = exitScale
                 }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0xFF0F172A).copy(alpha = 0.94f),
-                                    Color(0xFF090D16)
-                                )
-                            )
-                        )
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    // Header Bar
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.RocketLaunch,
-                                    contentDescription = null,
-                                    tint = Color(0xFF38BDF8),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "INTERACTIVE VERSION TIMELINE",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 1.6.sp
-                                    ),
-                                    color = Color(0xFF38BDF8)
-                                )
-                            }
-                            Text(
-                                text = "🚀 Evolution: v1.0 → v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                color = Color.White
-                            )
-                        }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Auto-tour toggle button
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    isAutoTourRunning = !isAutoTourRunning
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = if (isAutoTourRunning) Icons.Rounded.StopCircle else Icons.Rounded.PlayCircle,
-                                    contentDescription = if (isAutoTourRunning) "Stop auto-tour" else "Start auto-tour",
-                                    tint = if (isAutoTourRunning) Color(0xFFF43F5E) else Color(0xFF34D399)
-                                )
-                            }
-
-                            // Sound Mute Toggle
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    isMuted = !isMuted
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
-                                    contentDescription = if (isMuted) "Unmute audio" else "Mute audio",
-                                    tint = if (isMuted) Color.White.copy(alpha = 0.5f) else Color(0xFF38BDF8)
-                                )
-                            }
-
-                            // Close Button
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    audioPlayer.release()
-                                    requestDismiss()
-                                },
-                                modifier = Modifier.testTag("easter_egg_close_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Close Easter Egg",
-                                    tint = Color.White
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Main Scroll-Driven Vertical Timeline
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            itemsIndexed(entries) { index, item ->
-                                val isExpanded = expandedCards[index] ?: false
-                                TimelineCardRow(
-                                    entry = item,
-                                    index = index,
-                                    isLast = index == entries.lastIndex,
-                                    isExpanded = isExpanded,
-                                    onToggleExpand = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        expandedCards[index] = !isExpanded
-                                    }
-                                )
-                            }
-                        }
-
-                        // Floating "Jump to v1.0 / Jump to Latest" Quick-Scroll Button
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = Color(0xFF1E293B).copy(alpha = 0.95f),
-                            border = BorderStroke(1.5.dp, Color(0xFF38BDF8).copy(alpha = 0.65f)),
-                            shadowElevation = 8.dp,
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(12.dp)
-                                .clickable {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    scope.launch {
-                                        if (isScrolledPastTop) {
-                                            listState.animateScrollToItem(0)
-                                        } else {
-                                            listState.animateScrollToItem(entries.lastIndex)
-                                        }
-                                    }
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isScrolledPastTop) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = Color(0xFF38BDF8),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = if (isScrolledPastTop) "Jump to v1.0" else "Jump to Latest",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Clean Close & Return Button at Bottom
-                    Button(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            audioPlayer.release()
-                            requestDismiss()
-                        },
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF3B82F6),
-                            contentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                    ) {
-                        Text(
-                            text = "Close Timeline & Return to WorldPulse",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
-                            )
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Vertical Timeline Card Row containing:
- * - Left-aligned progress line & glowing pulsing milestone node
- * - Smoothly staggered entrance card with "Expand / Peek Inside" toggle
- */
-@Composable
-private fun TimelineCardRow(
-    entry: TimelineVersionEntry,
-    index: Int,
-    isLast: Boolean,
-    isExpanded: Boolean,
-    onToggleExpand: () -> Unit
-) {
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_node")
-    val pulseGlow by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse"
-    )
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow)),
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Left-Aligned Timeline Track with Glowing Pulse Node
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.width(32.dp)
+                .testTag("evolution_cinema_dialog")
         ) {
-            // Glowing Milestone Badge Node
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(entry.accentColor.copy(alpha = pulseGlow * 0.35f))
-                    .padding(4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(entry.accentColor)
-                )
-            }
+            // Dynamic cinematic background VFX + animated fireworks during Finale
+            CinematicBackdropCanvas(
+                fxClockSec = fxClockSec,
+                accentColor = accentColor,
+                isOverture = isOverture,
+                isFinale = isFinale,
+                localProgress = localVersionProgress,
+                finaleElapsedSec = finaleElapsedSec,
+                modifier = Modifier.fillMaxSize()
+            )
 
-            // Connecting progress line to next milestone
-            if (!isLast) {
-                Box(
-                    modifier = Modifier
-                        .width(2.5.dp)
-                        .height(if (isExpanded) 280.dp else 140.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    entry.accentColor.copy(alpha = 0.85f),
-                                    Color(0xFF38BDF8).copy(alpha = 0.25f)
-                                )
-                            )
-                        )
-                )
-            }
-        }
-
-        // Staggered Version Card with "Expand / Peek Inside"
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF131D31),
-            border = BorderStroke(
-                width = if (isLast) 2.dp else 1.dp,
-                color = if (isLast) entry.accentColor else Color(0xFF1E293B)
-            ),
-            shadowElevation = if (isLast) 8.dp else 3.dp,
-            modifier = Modifier
-                .weight(1f)
-                .clickable { onToggleExpand() }
-        ) {
+            // Main content layer
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Header: Version + Milestone Name + Release Date
+                // Top HUD bar
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = entry.accentColor
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = entry.version,
+                                text = "WORLDPULSE",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Black
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 2.4.sp
                                 ),
-                                color = Color(0xFF090D16),
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                color = Color.White
                             )
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = accentColor.copy(alpha = 0.2f),
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.65f))
+                            ) {
+                                Text(
+                                    text = "${targetFps} FPS",
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.Bold,
+                                    color = lerp(accentColor, Color.White, 0.35f),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            if (isPaused) {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = Color(0xFFF59E0B).copy(alpha = 0.24f),
+                                    border = BorderStroke(1.dp, Color(0xFFFBBF24).copy(alpha = 0.7f))
+                                ) {
+                                    Text(
+                                        text = "PAUSED",
+                                        fontSize = 8.sp,
+                                        fontFamily = FontFamily.Monospace,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFDE68A),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
                         Text(
-                            text = entry.milestoneName,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = Color.White
+                            text = when {
+                                isOverture -> "EVOLUTION CHRONICLE · v1.0 → v${BuildConfig.VERSION_NAME}"
+                                isFinale -> "GRAND FINALE · ${entries.size} MILESTONES"
+                                else -> "ERA ${activeIndex + 1} OF ${entries.size} · ${currentEntry?.releaseDate.orEmpty()}"
+                            },
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 1.sp,
+                            color = Color.White.copy(alpha = 0.72f)
                         )
                     }
 
-                    Text(
-                        text = entry.releaseDate,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = FontFamily.Monospace
-                        ),
-                        color = Color.White.copy(alpha = 0.6f)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(
+                            onClick = { isMuted = !isMuted },
+                            modifier = Modifier.testTag("easter_egg_mute_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isMuted) {
+                                    Icons.AutoMirrored.Rounded.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Rounded.VolumeUp
+                                },
+                                contentDescription = if (isMuted) "Unmute soundtrack" else "Mute soundtrack",
+                                tint = Color.White
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (!hasExited) {
+                                    hasExited = true
+                                    scope.launch { audioPlayer.release() }
+                                    onDismiss()
+                                }
+                            },
+                            modifier = Modifier.testTag("easter_egg_close_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close Version Evolution",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
+
+                // Center cinematic stage
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    when {
+                        isOverture -> {
+                            OvertureTitleStage(
+                                progress = (elapsedSec / OVERTURE_DURATION_SEC).coerceIn(0f, 1f),
+                                density = density
+                            )
+                        }
+                        isFinale -> {
+                            GrandFinaleLogoReveal(
+                                versionCount = entries.size,
+                                progress = finaleProgress,
+                                fxClockSec = fxClockSec,
+                                density = density
+                            )
+                        }
+                        currentEntry != null -> {
+                            VersionFlipbookCard(
+                                entry = currentEntry,
+                                isMajor = currentEntry.version in majorVersions || activeIndex == entries.lastIndex,
+                                localProgress = localVersionProgress,
+                                fxClockSec = fxClockSec,
+                                density = density
+                            )
+                        }
+                    }
+                }
+
+                // Bottom section: glowing synchronized horizontal timeline + playback controls
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    GlowingHorizontalTimeline(
+                        totalProgress = (elapsedSec / totalDurationSec).coerceIn(0f, 1f),
+                        entries = entries,
+                        activeIndex = if (isOverture) -1 else activeIndex,
+                        accentColor = accentColor,
+                        isFinale = isFinale,
+                        pulseSec = fxClockSec,
+                        onSelectVersion = { idx -> jumpToVersion(idx) }
+                    )
+
+                    PlaybackControlBar(
+                        isPaused = isPaused,
+                        playbackSpeed = playbackSpeed,
+                        accentColor = accentColor,
+                        onPrevious = ::jumpToPrevious,
+                        onTogglePause = { isPaused = !isPaused },
+                        onNext = ::jumpToNext,
+                        onCycleSpeed = { speedIndex = (speedIndex + 1) % speedOptions.size }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaybackControlBar(
+    isPaused: Boolean,
+    playbackSpeed: Float,
+    accentColor: Color,
+    onPrevious: () -> Unit,
+    onTogglePause: () -> Unit,
+    onNext: () -> Unit,
+    onCycleSpeed: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(percent = 50),
+            color = Color(0xFF0C1324).copy(alpha = 0.88f),
+            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+            shadowElevation = 10.dp
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = onPrevious,
+                    modifier = Modifier.testTag("easter_egg_prev_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipPrevious,
+                        contentDescription = "Previous version",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
                     )
                 }
 
-                // Tag
-                Text(
-                    text = entry.tag,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = Color(0xFF34D399)
-                )
-
-                // Summary
-                Text(
-                    text = entry.summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.88f),
-                    lineHeight = 20.sp
-                )
-
-                // Highlights
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    entry.highlights.forEach { item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "•",
-                                color = entry.accentColor,
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                text = item,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.78f)
-                            )
-                        }
+                Surface(
+                    onClick = onTogglePause,
+                    shape = CircleShape,
+                    color = accentColor.copy(alpha = 0.92f),
+                    shadowElevation = 8.dp,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(50.dp)
+                        .testTag("easter_egg_pause_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                            contentDescription = if (isPaused) "Play evolution" else "Pause evolution",
+                            tint = Color(0xFF04060D),
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                 }
 
-                // Interactive "Expand / Peek Inside" Toggle Button
+                IconButton(
+                    onClick = onNext,
+                    modifier = Modifier.testTag("easter_egg_next_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SkipNext,
+                        contentDescription = "Next version",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                val speedLabel = if (playbackSpeed % 1f == 0f) {
+                    "${playbackSpeed.toInt()}×"
+                } else {
+                    "${playbackSpeed}×"
+                }
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (isExpanded) Color(0xFF1E293B) else Color(0xFF0B1424),
-                    border = BorderStroke(1.dp, entry.accentColor.copy(alpha = 0.45f)),
+                    onClick = onCycleSpeed,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = accentColor.copy(alpha = if (playbackSpeed != 2f) 0.28f else 0.14f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (playbackSpeed != 2f) accentColor else Color.White.copy(alpha = 0.28f)
+                    ),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onToggleExpand() }
+                        .minimumInteractiveComponentSize()
+                        .testTag("easter_egg_speed_button")
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (isExpanded) "▲ Hide Behind-the-Scenes" else "▼ Expand / Peek Inside",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = entry.accentColor
-                        )
                         Icon(
-                            imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                            contentDescription = null,
-                            tint = entry.accentColor,
-                            modifier = Modifier.size(18.dp)
+                            imageVector = Icons.Rounded.Speed,
+                            contentDescription = "Playback speed $speedLabel",
+                            tint = if (playbackSpeed != 2f) lerp(accentColor, Color.White, 0.4f) else Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = speedLabel,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
                         )
                     }
                 }
+            }
+        }
+    }
+}
 
-                // Smoothly animated accordion expansion
-                AnimatedVisibility(
-                    visible = isExpanded,
-                    enter = expandVertically(tween(250)) + fadeIn(tween(250)),
-                    exit = shrinkVertically(tween(200)) + fadeOut(tween(200))
-                ) {
+@Composable
+private fun CinematicBackdropCanvas(
+    fxClockSec: Float,
+    accentColor: Color,
+    isOverture: Boolean,
+    isFinale: Boolean,
+    localProgress: Float,
+    finaleElapsedSec: Float,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val center = Offset(size.width * 0.5f, size.height * 0.45f)
+        val maxDim = size.maxDimension
+
+        // Radial epic glow behind stage
+        val glowAlpha = when {
+            isOverture -> 0.28f + 0.20f * sin(fxClockSec * 3.5f).coerceAtLeast(0f)
+            isFinale -> 0.34f + 0.16f * sin(fxClockSec * 2.8f).coerceAtLeast(0f)
+            else -> 0.20f + 0.16f * (1f - localProgress).pow(2)
+        }
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    accentColor.copy(alpha = glowAlpha),
+                    accentColor.copy(alpha = glowAlpha * 0.28f),
+                    Color.Transparent
+                ),
+                center = center,
+                radius = maxDim * 0.56f
+            ),
+            radius = maxDim * 0.56f,
+            center = center
+        )
+
+        // Sweeping volumetric spotlight rays
+        val rayCount = 8
+        for (i in 0 until rayCount) {
+            val baseAngle = (i * (2f * PI.toFloat() / rayCount)) + fxClockSec * 0.16f
+            val end = Offset(
+                center.x + cos(baseAngle) * maxDim * 0.72f,
+                center.y + sin(baseAngle) * maxDim * 0.72f
+            )
+            drawLine(
+                color = accentColor.copy(alpha = if (i % 2 == 0) 0.07f else 0.035f),
+                start = center,
+                end = end,
+                strokeWidth = 42f,
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Impact speed-lines during comic page flip entry
+        if (!isOverture && !isFinale && localProgress < 0.22f) {
+            val burstAlpha = (1f - localProgress / 0.22f) * 0.42f
+            val lines = 22
+            for (i in 0 until lines) {
+                val angle = i * (2f * PI.toFloat() / lines) + sin(i * 13f) * 0.06f
+                val innerR = maxDim * (0.18f + localProgress * 0.55f)
+                val outerR = maxDim * 0.62f
+                drawLine(
+                    color = lerp(accentColor, Color.White, 0.4f).copy(alpha = burstAlpha),
+                    start = Offset(center.x + cos(angle) * innerR, center.y + sin(angle) * innerR),
+                    end = Offset(center.x + cos(angle) * outerR, center.y + sin(angle) * outerR),
+                    strokeWidth = if (i % 3 == 0) 3.2f else 1.5f,
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+
+        // Grand Finale physics-based animated fireworks show
+        if (isFinale) {
+            drawFireworksShow(
+                finaleElapsedSec = finaleElapsedSec,
+                center = center,
+                maxDim = maxDim
+            )
+        }
+
+        // Floating golden/accent cinematic embers
+        val emberCount = 26
+        for (i in 0 until emberCount) {
+            val seed = i * 37.3f
+            val speed = 0.045f + (i % 5) * 0.015f
+            val xNorm = ((sin(seed) * 0.5f + 0.5f) + sin(fxClockSec * 0.45f + seed) * 0.04f).coerceIn(0f, 1f)
+            val yNorm = (1f - ((fxClockSec * speed + (i * 0.09f)) % 1f))
+            val radius = 1.6f + (i % 4) * 1.1f
+            val alpha = (0.20f + 0.42f * sin(fxClockSec * 2.5f + seed).coerceAtLeast(0f)) *
+                (if (yNorm < 0.15f) yNorm / 0.15f else 1f)
+            drawCircle(
+                color = if (i % 3 == 0) Color.White.copy(alpha = alpha) else accentColor.copy(alpha = alpha),
+                radius = radius,
+                center = Offset(xNorm * size.width, yNorm * size.height)
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawFireworksShow(
+    finaleElapsedSec: Float,
+    center: Offset,
+    maxDim: Float
+) {
+    // Dual expanding shockwave rings at the start of the reveal
+    val waveP = (finaleElapsedSec / 2.2f).coerceIn(0f, 1f)
+    if (waveP < 1f) {
+        val r1 = maxDim * 0.06f + waveP * maxDim * 0.56f
+        val a1 = (1f - waveP) * 0.55f
+        drawCircle(
+            color = Color(0xFF38BDF8).copy(alpha = a1),
+            radius = r1,
+            center = center,
+            style = Stroke(width = 4.5f * a1 + 1f)
+        )
+    }
+
+    val burstMaxRadius = size.minDimension * 0.30f
+    for (shell in finaleFireworkShells) {
+        val t = finaleElapsedSec - shell.startSec
+        if (t < 0f) continue
+
+        val peak = Offset(shell.peakXNorm * size.width, shell.peakYNorm * size.height)
+        if (t < shell.launchDurSec) {
+            // Ascending comet rocket trail
+            val u = (t / shell.launchDurSec).coerceIn(0f, 1f)
+            val easeU = 1f - (1f - u).pow(2)
+            val startX = shell.launchXNorm * size.width
+            val cur = Offset(
+                x = startX + (peak.x - startX) * easeU,
+                y = size.height * (1f - easeU * (1f - shell.peakYNorm))
+            )
+            val tail = Offset(
+                x = cur.x - (peak.x - startX) * 0.09f,
+                y = cur.y + size.height * 0.08f
+            )
+            drawLine(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.Transparent, shell.color.copy(alpha = 0.85f), Color.White),
+                    start = tail,
+                    end = cur
+                ),
+                start = tail,
+                end = cur,
+                strokeWidth = 3.5f,
+                cap = StrokeCap.Round
+            )
+            drawCircle(Color.White, 4.2f, cur)
+        } else {
+            val bt = t - shell.launchDurSec
+            if (bt > shell.burstDurSec) continue
+            val p = (bt / shell.burstDurSec).coerceIn(0f, 1f)
+            val ease = 1f - (1f - p).pow(3)
+            val fade = (1f - p).pow(1.4f)
+            val gravityDroop = bt * bt * 68f
+
+            // Initial flash halo at detonation center
+            if (p < 0.25f) {
+                val flashAlpha = (1f - p / 0.25f) * 0.72f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = flashAlpha), shell.color.copy(alpha = flashAlpha * 0.5f), Color.Transparent),
+                        center = peak,
+                        radius = burstMaxRadius * 0.65f
+                    ),
+                    radius = burstMaxRadius * 0.65f,
+                    center = peak
+                )
+            }
+
+            // Outer & inner chrysanthemum spark rays
+            for (r in 0 until shell.rayCount) {
+                val angle = (r * (2f * PI.toFloat() / shell.rayCount)) + sin(shell.seed + r * 3.1f) * 0.08f
+                val lenScale = 0.72f + 0.28f * sin(shell.seed * 2f + r * 4.7f).coerceAtLeast(0f)
+                val dist = burstMaxRadius * ease * lenScale
+                val prevDist = dist * 0.62f
+
+                val head = Offset(
+                    x = peak.x + cos(angle) * dist,
+                    y = peak.y + sin(angle) * dist + gravityDroop
+                )
+                val tail = Offset(
+                    x = peak.x + cos(angle) * prevDist,
+                    y = peak.y + sin(angle) * prevDist + gravityDroop * 0.58f
+                )
+                val sparkColor = if (r % 2 == 0) shell.color else shell.secondaryColor
+                drawLine(
+                    color = sparkColor.copy(alpha = fade * 0.92f),
+                    start = tail,
+                    end = head,
+                    strokeWidth = (2.8f * fade + 1.0f),
+                    cap = StrokeCap.Round
+                )
+
+                // Twinkling glitter tip
+                val twinkle = 0.55f + 0.45f * sin(finaleElapsedSec * 28f + r * 5.2f + shell.seed).coerceAtLeast(0f)
+                drawCircle(
+                    color = Color.White.copy(alpha = fade * twinkle),
+                    radius = 2.6f * fade + 0.9f,
+                    center = head
+                )
+
+                // Inner secondary ring sparks
+                if (r % 2 == 0) {
+                    val innerDist = dist * 0.48f
+                    val innerHead = Offset(
+                        x = peak.x + cos(angle + 0.14f) * innerDist,
+                        y = peak.y + sin(angle + 0.14f) * innerDist + gravityDroop * 0.45f
+                    )
+                    drawCircle(
+                        color = lerp(shell.secondaryColor, Color.White, 0.4f).copy(alpha = fade * 0.85f),
+                        radius = 2.2f * fade + 0.8f,
+                        center = innerHead
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OvertureTitleStage(
+    progress: Float,
+    density: Float
+) {
+    val eased = 1f - (1f - progress).pow(3)
+    val scale = 1.48f - eased * 0.44f
+    val rotX = -14f * (1f - eased)
+    val rotY = sin(progress * PI.toFloat()) * 12f
+    val titleAlpha = (progress / 0.18f).coerceIn(0f, 1f)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .graphicsLayer {
+                cameraDistance = 16f * density
+                scaleX = scale
+                scaleY = scale
+                rotationX = rotX
+                rotationY = rotY
+                alpha = titleAlpha
+            }
+            .padding(horizontal = 20.dp)
+    ) {
+        ExtrudedWordmark(
+            title = "WORLDPULSE",
+            accentColor = Color(0xFFEF4444),
+            secondaryAccent = Color(0xFFF59E0B)
+        )
+
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFF0E1629).copy(alpha = 0.84f),
+            border = BorderStroke(1.2.dp, Color(0xFFEF4444).copy(alpha = 0.72f))
+        ) {
+            Text(
+                text = "VERSION EVOLUTION\nv1.0  →  v${BuildConfig.VERSION_NAME}",
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.6.sp,
+                lineHeight = 19.sp,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun GrandFinaleLogoReveal(
+    versionCount: Int,
+    progress: Float,
+    fxClockSec: Float,
+    density: Float
+) {
+    val eased = 1f - (1f - (progress / 0.35f).coerceIn(0f, 1f)).pow(3)
+    val scale = 0.72f + eased * 0.28f
+    val alphaIn = (progress / 0.16f).coerceIn(0f, 1f)
+    val pulse = 0.5f + 0.5f * sin(fxClockSec * 4.2f)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .graphicsLayer {
+                cameraDistance = 16f * density
+                scaleX = scale
+                scaleY = scale
+                alpha = alphaIn
+            }
+            .padding(horizontal = 20.dp)
+            .testTag("evolution_finale_reveal")
+    ) {
+        // Grand circular glowing frame revealing the actual WorldPulse logo
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(164.dp)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val c = Offset(size.width * 0.5f, size.height * 0.5f)
+                val r = size.minDimension * 0.49f
+                // Soft outer aura
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xFF38BDF8).copy(alpha = 0.55f + 0.25f * pulse),
+                            Color(0xFFF59E0B).copy(alpha = 0.22f),
+                            Color.Transparent
+                        ),
+                        center = c,
+                        radius = r * 1.18f
+                    ),
+                    radius = r * 1.18f,
+                    center = c
+                )
+                // Orbiting luminous halo arcs
+                val rot = fxClockSec * 75f
+                drawArc(
+                    color = Color(0xFF38BDF8),
+                    startAngle = rot,
+                    sweepAngle = 115f,
+                    useCenter = false,
+                    style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+                )
+                drawArc(
+                    color = Color(0xFFFBBF24),
+                    startAngle = rot + 180f,
+                    sweepAngle = 95f,
+                    useCenter = false,
+                    style = Stroke(width = 4.5f, cap = StrokeCap.Round)
+                )
+            }
+
+            Image(
+                painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
+                contentDescription = "WorldPulse app logo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(134.dp)
+                    .clip(CircleShape)
+            )
+        }
+
+        ExtrudedWordmark(
+            title = "WorldPulse",
+            accentColor = Color(0xFF38BDF8),
+            secondaryAccent = Color(0xFFFBBF24)
+        )
+
+        Surface(
+            shape = RoundedCornerShape(percent = 50),
+            color = Color(0xFF0E1629).copy(alpha = 0.86f),
+            border = BorderStroke(1.4.dp, Color(0xFF34D399).copy(alpha = 0.8f))
+        ) {
+            Text(
+                text = "v${BuildConfig.VERSION_NAME}  ·  $versionCount MILESTONES  ·  STILL EVOLVING",
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.1.sp,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExtrudedWordmark(
+    title: String,
+    accentColor: Color,
+    secondaryAccent: Color
+) {
+    Box(contentAlignment = Alignment.Center) {
+        for (depth in 6 downTo 1) {
+            Text(
+                text = title,
+                fontSize = 39.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 2.6.sp,
+                color = lerp(accentColor, Color.Black, 0.35f + depth * 0.08f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.graphicsLayer {
+                    translationX = depth * 1.3f
+                    translationY = depth * 2.0f
+                }
+            )
+        }
+        Text(
+            text = title,
+            fontSize = 39.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 2.6.sp,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.displaySmall.copy(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White,
+                        lerp(accentColor, Color.White, 0.48f),
+                        secondaryAccent,
+                        Color.White
+                    )
+                ),
+                shadow = Shadow(
+                    color = accentColor.copy(alpha = 0.9f),
+                    offset = Offset(0f, 0f),
+                    blurRadius = 26f
+                )
+            )
+        )
+    }
+}
+
+@Composable
+private fun VersionFlipbookCard(
+    entry: VersionEvolutionEntry,
+    isMajor: Boolean,
+    localProgress: Float,
+    fxClockSec: Float,
+    density: Float
+) {
+    val enterT = (localProgress / 0.16f).coerceIn(0f, 1f)
+    val enterEase = 1f - (1f - enterT).pow(3)
+    val exitT = ((localProgress - 0.86f) / 0.14f).coerceIn(0f, 1f)
+    val exitEase = exitT.pow(2)
+
+    val rotY = (1f - enterEase) * -68f + exitEase * 62f
+    val rotX = (1f - enterEase) * 8f - exitEase * 6f
+    val scale = (0.88f + enterEase * 0.12f) * (1f + localProgress * 0.025f) * (1f - exitEase * 0.12f)
+    val cardAlpha = (enterEase * 1.15f).coerceIn(0f, 1f) * (1f - exitEase)
+    val slideX = (1f - enterEase) * 65f - exitEase * 75f
+
+    val accent = entry.accentColor
+    val glareAlpha = (1f - abs(localProgress - 0.12f) / 0.16f).coerceIn(0f, 1f) * 0.24f
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val wideLayout = maxWidth >= 560.dp
+
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = Color(0xFF090F1E).copy(alpha = 0.94f),
+            border = BorderStroke(
+                width = if (isMajor) 2.dp else 1.4.dp,
+                brush = Brush.linearGradient(
+                    listOf(accent, Color.White.copy(alpha = 0.4f), accent.copy(alpha = 0.55f))
+                )
+            ),
+            shadowElevation = 22.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    cameraDistance = 16f * density
+                    rotationY = rotY
+                    rotationX = rotX
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = slideX
+                    alpha = cardAlpha
+                }
+                .testTag("evolution_card_${entry.version}")
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (glareAlpha > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = glareAlpha),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                }
+
+                if (wideLayout) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        VersionUiMockup(
+                            version = entry.version,
+                            accentColor = accent,
+                            timeSec = fxClockSec,
+                            modifier = Modifier.width(142.dp)
+                        )
+                        VersionDetailsColumn(
+                            entry = entry,
+                            isMajor = isMajor,
+                            accent = accent,
+                            localProgress = localProgress,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Behind-the-Scenes Dev Notes
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF09111E),
-                            border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            VersionUiMockup(
+                                version = entry.version,
+                                accentColor = accent,
+                                timeSec = fxClockSec,
+                                modifier = Modifier.width(122.dp)
+                            )
                             Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                VersionHeaderBadges(entry = entry, isMajor = isMajor, accent = accent)
                                 Text(
-                                    text = "💡 BEHIND-THE-SCENES DEVELOPER NOTES",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold
+                                    text = entry.uniqueName,
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontWeight = FontWeight.Black,
+                                        letterSpacing = (-0.4).sp
                                     ),
-                                    color = Color(0xFFF59E0B)
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = entry.devNotes,
+                                    text = entry.tagline,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.88f),
-                                    lineHeight = 18.sp
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    lineHeight = 15.sp
                                 )
                             }
                         }
 
-                        // Early UI Quirks
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFF09111E),
-                            border = BorderStroke(1.dp, Color(0xFFF43F5E).copy(alpha = 0.35f)),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "🐛 EARLY UI QUIRKS & BUGS",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = Color(0xFFF43F5E)
-                                )
-                                Text(
-                                    text = entry.uiQuirks,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.88f),
-                                    lineHeight = 18.sp
-                                )
-                            }
-                        }
-
-                        // "Then vs. Now" Visual Comparison Badge
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF1E293B).copy(alpha = 0.65f),
-                            border = BorderStroke(1.dp, entry.accentColor.copy(alpha = 0.4f)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "⚖️ ${entry.thenVsNow}",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                color = entry.accentColor,
-                                modifier = Modifier.padding(10.dp)
+                            MilestoneDetailStrip(
+                                icon = Icons.Rounded.AutoAwesome,
+                                label = "NEW",
+                                text = entry.newFeatures.joinToString(" · "),
+                                tint = accent,
+                                reveal = ((localProgress - 0.06f) / 0.14f).coerceIn(0f, 1f)
+                            )
+                            MilestoneDetailStrip(
+                                icon = Icons.AutoMirrored.Rounded.TrendingUp,
+                                label = "BETTER",
+                                text = entry.improvements.joinToString(" · "),
+                                tint = Color(0xFF38BDF8),
+                                reveal = ((localProgress - 0.14f) / 0.14f).coerceIn(0f, 1f)
+                            )
+                            MilestoneDetailStrip(
+                                icon = Icons.Rounded.BugReport,
+                                label = "FIXED",
+                                text = entry.fixes.joinToString(" · "),
+                                tint = Color(0xFF34D399),
+                                reveal = ((localProgress - 0.22f) / 0.14f).coerceIn(0f, 1f)
                             )
                         }
                     }
@@ -899,9 +1275,312 @@ private fun TimelineCardRow(
     }
 }
 
-private data class TimelineConfettiParticle(
-    val x: Float,
-    val y: Float,
-    val color: Color,
-    val size: Float
-)
+@Composable
+private fun VersionDetailsColumn(
+    entry: VersionEvolutionEntry,
+    isMajor: Boolean,
+    accent: Color,
+    localProgress: Float,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        VersionHeaderBadges(entry = entry, isMajor = isMajor, accent = accent)
+        Text(
+            text = entry.uniqueName,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-0.5).sp
+            ),
+            color = Color.White,
+            maxLines = 2
+        )
+        Text(
+            text = entry.tagline,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.8f),
+            maxLines = 2
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        MilestoneDetailStrip(
+            icon = Icons.Rounded.AutoAwesome,
+            label = "NEW",
+            text = entry.newFeatures.joinToString(" · "),
+            tint = accent,
+            reveal = ((localProgress - 0.06f) / 0.14f).coerceIn(0f, 1f)
+        )
+        MilestoneDetailStrip(
+            icon = Icons.AutoMirrored.Rounded.TrendingUp,
+            label = "BETTER",
+            text = entry.improvements.joinToString(" · "),
+            tint = Color(0xFF38BDF8),
+            reveal = ((localProgress - 0.14f) / 0.14f).coerceIn(0f, 1f)
+        )
+        MilestoneDetailStrip(
+            icon = Icons.Rounded.BugReport,
+            label = "FIXED",
+            text = entry.fixes.joinToString(" · "),
+            tint = Color(0xFF34D399),
+            reveal = ((localProgress - 0.22f) / 0.14f).coerceIn(0f, 1f)
+        )
+    }
+}
+
+@Composable
+private fun VersionHeaderBadges(
+    entry: VersionEvolutionEntry,
+    isMajor: Boolean,
+    accent: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(percent = 50),
+            color = accent.copy(alpha = 0.24f),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.85f))
+        ) {
+            Text(
+                text = entry.version,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                color = lerp(accent, Color.White, 0.4f),
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+            )
+        }
+        Text(
+            text = entry.releaseDate,
+            fontSize = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            color = Color.White.copy(alpha = 0.65f)
+        )
+        if (isMajor) {
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = Color(0xFFF59E0B).copy(alpha = 0.22f)
+            ) {
+                Text(
+                    text = "MAJOR",
+                    fontSize = 8.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFBBF24),
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MilestoneDetailStrip(
+    icon: ImageVector,
+    label: String,
+    text: String,
+    tint: Color,
+    reveal: Float
+) {
+    if (text.isBlank()) return
+    Surface(
+        shape = RoundedCornerShape(11.dp),
+        color = tint.copy(alpha = 0.11f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                alpha = reveal
+                translationX = (1f - reveal) * 20f
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 9.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = label,
+                fontSize = 8.5.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.8.sp,
+                color = tint,
+                modifier = Modifier.width(42.dp)
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 14.5.sp
+                ),
+                color = Color.White.copy(alpha = 0.92f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/**
+ * Glowing horizontal timeline scrollbar synchronized with the animation's progress,
+ * complete with neon multi-layer bloom, traveling spark orb, and clickable version pills.
+ */
+@Composable
+private fun GlowingHorizontalTimeline(
+    totalProgress: Float,
+    entries: List<VersionEvolutionEntry>,
+    activeIndex: Int,
+    accentColor: Color,
+    isFinale: Boolean,
+    pulseSec: Float,
+    onSelectVersion: (Int) -> Unit
+) {
+    val listState = rememberLazyListState()
+    val pulse = 0.5f + 0.5f * sin(pulseSec * 5.2f)
+
+    // Auto-scroll horizontal version pills smoothly to keep active version visible
+    LaunchedEffect(activeIndex) {
+        if (activeIndex >= 0 && entries.isNotEmpty()) {
+            listState.animateScrollToItem(index = (activeIndex - 2).coerceAtLeast(0))
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        // Luminous glowing progress bar synced to animation progress
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp)
+        ) {
+            val midY = size.height * 0.5f
+            val trackH = 5.dp.toPx()
+            val fillW = (size.width * totalProgress).coerceIn(0f, size.width)
+            val corner = CornerRadius(trackH * 0.5f, trackH * 0.5f)
+
+            // Base dark translucent track
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.14f),
+                topLeft = Offset(0f, midY - trackH * 0.5f),
+                size = Size(size.width, trackH),
+                cornerRadius = corner
+            )
+
+            if (fillW > 1f) {
+                // Wide soft outer neon glow aura
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xFFEF4444).copy(alpha = 0.28f + 0.14f * pulse),
+                            accentColor.copy(alpha = 0.36f + 0.18f * pulse),
+                            Color(0xFF34D399).copy(alpha = 0.34f + 0.16f * pulse)
+                        ),
+                        startX = 0f,
+                        endX = fillW
+                    ),
+                    topLeft = Offset(0f, midY - trackH * 1.45f),
+                    size = Size(fillW, trackH * 2.9f),
+                    cornerRadius = CornerRadius(trackH * 1.5f, trackH * 1.5f)
+                )
+
+                // Crisp bright core bar
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color(0xFFEF4444), accentColor, lerp(accentColor, Color.White, 0.45f)),
+                        startX = 0f,
+                        endX = fillW
+                    ),
+                    topLeft = Offset(0f, midY - trackH * 0.5f),
+                    size = Size(fillW, trackH),
+                    cornerRadius = corner
+                )
+
+                // Glowing leading-edge flare orb
+                val orbCenter = Offset(fillW, midY)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White,
+                            accentColor.copy(alpha = 0.85f),
+                            accentColor.copy(alpha = 0f)
+                        ),
+                        center = orbCenter,
+                        radius = 12.dp.toPx() * (0.85f + 0.25f * pulse)
+                    ),
+                    radius = 12.dp.toPx() * (0.85f + 0.25f * pulse),
+                    center = orbCenter
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 3.6.dp.toPx(),
+                    center = orbCenter
+                )
+            }
+        }
+
+        // Horizontally scrollable clickable version pills
+        LazyRow(
+            state = listState,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("evolution_horizontal_timeline")
+        ) {
+            itemsIndexed(entries, key = { idx, e -> "${idx}_${e.version}" }) { idx, entry ->
+                val isActive = idx == activeIndex && !isFinale
+                val isPassed = idx < activeIndex || isFinale
+                val pillAccent = entry.accentColor
+
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = when {
+                        isActive -> pillAccent.copy(alpha = 0.34f)
+                        isPassed -> pillAccent.copy(alpha = 0.14f)
+                        else -> Color.White.copy(alpha = 0.06f)
+                    },
+                    border = BorderStroke(
+                        width = if (isActive) 1.3.dp else 0.7.dp,
+                        color = when {
+                            isActive -> Color.White
+                            isPassed -> pillAccent.copy(alpha = 0.55f)
+                            else -> Color.White.copy(alpha = 0.18f)
+                        }
+                    ),
+                    shadowElevation = if (isActive) 8.dp else 0.dp,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable { onSelectVersion(idx) }
+                ) {
+                    Text(
+                        text = entry.version,
+                        fontSize = 9.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = if (isActive) FontWeight.Black else FontWeight.Medium,
+                        color = when {
+                            isActive -> Color.White
+                            isPassed -> lerp(pillAccent, Color.White, 0.35f)
+                            else -> Color.White.copy(alpha = 0.55f)
+                        },
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
