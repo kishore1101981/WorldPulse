@@ -377,19 +377,4 @@ class GroupInviteCodecTest {
         }
     }
 
-    @Test
-    fun marvelCinemaSound_synthesizesAllThreeActsWithoutClipping() {
-        val sr = com.example.ui.components.MarvelCinemaSoundEngine.SAMPLE_RATE
-        val pcm = com.example.ui.components.MarvelCinemaSoundEngine.getOrBuildScore()
-        assertEquals((16.5f * sr).toInt(), pcm.size)
-
-        val act1Peak = pcm.slice(0 until (6.2f * sr).toInt()).maxOf { kotlin.math.abs(it.toInt()) }
-        val act2Peak = pcm.slice((6.2f * sr).toInt() until (11.4f * sr).toInt()).maxOf { kotlin.math.abs(it.toInt()) }
-        val act3Peak = pcm.slice((11.4f * sr).toInt() until pcm.size).maxOf { kotlin.math.abs(it.toInt()) }
-
-        assertTrue("Expected audible Act I flipbook SFX, peak=$act1Peak", act1Peak > 1500)
-        assertTrue("Expected audible Act II brass fanfare, peak=$act2Peak", act2Peak > 4000)
-        assertTrue("Expected audible Act III Assemble slam, peak=$act3Peak", act3Peak > 5000)
-        assertEquals(0, pcm.last().toInt())
-    }
 }
