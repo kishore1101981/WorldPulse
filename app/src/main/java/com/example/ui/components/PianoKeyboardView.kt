@@ -1,0 +1,701 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Flip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+
+/**
+ * Chromatic note metadata for the 3-octave (36-key: C3 .. B5) keyboard
+ * matching the attached reference layout (21 white keys + 15 black keys).
+ */
+data class PianoKeySpec(
+    val index: Int,
+    val isBlack: Boolean,
+    val whiteSlot: Int, // 0..20 for white keys; left-adjacent white slot for black keys
+    val primaryLabel: String,
+    val secondaryLabel: String = ""
+)
+
+val THREE_OCTAVE_PIANO_KEYS: List<PianoKeySpec> by lazy {
+    val whiteLabels = arrayOf("C", "D", "E", "F", "G", "A", "B")
+    val semitoneIsBlack = booleanArrayOf(
+        false, true, false, true, false, false, true, false, true, false, true, false
+    )
+    val sharpLabels = arrayOf("", "C#", "", "D#", "", "", "F#", "", "G#", "", "A#", "")
+    val flatLabels = arrayOf("", "D♭", "", "E♭", "", "", "G♭", "", "A♭", "", "B♭", "")
+
+    val keys = ArrayList<PianoKeySpec>(36)
+    var whiteCounter = 0
+    for (idx in 0 until 36) {
+        val semi = idx % 12
+        val isBlack = semitoneIsBlack[semi]
+        if (isBlack) {
+            keys.add(
+                PianoKeySpec(
+                    index = idx,
+                    isBlack = true,
+                    whiteSlot = (whiteCounter - 1).coerceAtLeast(0),
+                    primaryLabel = sharpLabels[semi],
+                    secondaryLabel = flatLabels[semi]
+                )
+            )
+        } else {
+            val whiteInOctave = when (semi) {
+                0 -> 0
+                2 -> 1
+                4 -> 2
+                5 -> 3
+                7 -> 4
+                9 -> 5
+                else -> 6
+            }
+            keys.add(
+                PianoKeySpec(
+                    index = idx,
+                    isBlack = false,
+                    whiteSlot = whiteCounter,
+                    primaryLabel = whiteLabels[whiteInOctave]
+                )
+            )
+            whiteCounter++
+        }
+    }
+    keys
+}
+
+/**
+ * Interactive 3-octave (C..B × 3) piano keyboard modeled after the reference image.
+ * Lights up and physically depresses each key smoothly from left to right in sync
+ * with the horizontal version evolution timeline.
+ */
+@Composable
+fun PianoKeyboardView(
+    activeKeyIndex: Int,
+    keyLocalProgress: Float,
+    accentColor: Color,
+    isFinished: Boolean,
+    onTapKey: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val whiteKeys = THREE_OCTAVE_PIANO_KEYS.filter { !it.isBlack }
+    val blackKeys = THREE_OCTAVE_PIANO_KEYS.filter { it.isBlack }
+    val whiteCount = whiteKeys.size // 21
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF0A0F1A),
+        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.5f)),
+        shadowElevation = 10.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("evolution_piano_keyboard")
+    ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(92.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp)
+        ) {
+            val whiteWidth = maxWidth / whiteCount
+            val blackWidth = whiteWidth * 0.68f
+            val blackHeight = maxHeight * 0.60f
+
+            // White keys layer
+            Row(modifier = Modifier.fillMaxSize()) {
+                whiteKeys.forEach { key ->
+                    val isActive = key.index == activeKeyIndex && !isFinished
+                    val isPassed = key.index < activeKeyIndex || isFinished
+                    val pressDepth = if (isActive) {
+                        sin((keyLocalProgress * PI.toFloat()).coerceIn(0f, PI.toFloat())) * 3.5f
+                    } else 0f
+
+                    val keyBg = when {
+                        isActive -> Brush.verticalGradient(
+                            listOf(
+                                lerp(accentColor, Color.White, 0.35f),
+                                lerp(accentColor, Color.White, 0.68f)
+                            )
+                        )
+                        isPassed -> Brush.verticalGradient(
+                            listOf(Color(0xFFF1F5F9), lerp(accentColor, Color.White, 0.85f))
+                        )
+                        else -> Brush.verticalGradient(
+                            listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0))
+                        )
+                    }
+
+                    Box(
+                        contentAlignment = Alignment.BottomCenter,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 0.6.dp)
+                            .graphicsLayer { translationY = pressDepth }
+                            .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+                            .background(keyBg)
+                            .border(
+                                width = if (isActive) 1.dp else 0.5.dp,
+                                color = if (isActive) accentColor else Color(0xFF94A3B8),
+                                shape = RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp)
+                            )
+                            .clickable { onTapKey(key.index) }
+                            .padding(bottom = 3.dp)
+                    ) {
+                        Text(
+                            text = key.primaryLabel,
+                            fontSize = if (whiteWidth < 18.dp) 6.5.sp else 8.sp,
+                            fontWeight = if (isActive) FontWeight.Black else FontWeight.SemiBold,
+                            color = if (isActive) Color(0xFF04060D) else Color(0xFF1E293B),
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            // Black keys overlay layer
+            blackKeys.forEach { key ->
+                val isActive = key.index == activeKeyIndex && !isFinished
+                val isPassed = key.index < activeKeyIndex || isFinished
+                val pressDepth = if (isActive) {
+                    sin((keyLocalProgress * PI.toFloat()).coerceIn(0f, PI.toFloat())) * 3.0f
+                } else 0f
+                val xOffset = whiteWidth * (key.whiteSlot + 1) - blackWidth / 2f
+
+                val keyBg = when {
+                    isActive -> Brush.verticalGradient(
+                        listOf(accentColor, lerp(accentColor, Color(0xFF0F172A), 0.35f))
+                    )
+                    isPassed -> Brush.verticalGradient(
+                        listOf(Color(0xFF1E293B), Color(0xFF0B1220))
+                    )
+                    else -> Brush.verticalGradient(
+                        listOf(Color(0xFF111827), Color(0xFF020617))
+                    )
+                }
+
+                Box(
+                    contentAlignment = Alignment.BottomCenter,
+                    modifier = Modifier
+                        .offset(x = xOffset)
+                        .width(blackWidth)
+                        .height(blackHeight)
+                        .graphicsLayer { translationY = pressDepth }
+                        .shadow(if (isActive) 2.dp else 4.dp, RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+                        .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+                        .background(keyBg)
+                        .border(
+                            width = if (isActive) 1.dp else 0.5.dp,
+                            color = if (isActive) Color.White else Color(0xFF334155),
+                            shape = RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp)
+                        )
+                        .clickable { onTapKey(key.index) }
+                        .padding(bottom = 3.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy((-1).dp)
+                    ) {
+                        Text(
+                            text = key.primaryLabel,
+                            fontSize = if (blackWidth < 12.dp) 4.8.sp else 5.6.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isActive) Color(0xFF04060D) else Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = key.secondaryLabel,
+                            fontSize = if (blackWidth < 12.dp) 4.6.sp else 5.4.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isActive) Color(0xFF04060D) else Color.White.copy(alpha = 0.82f),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Editorial alternating horizontal timeline inspired by the attached reference:
+ * crisp center horizontal axis with glowing milestone dots, alternating dark-header
+ * preview cards above and below the axis, bold version labels opposite each card,
+ * and continuous left-to-right scrolling synced precisely to the piano keyboard.
+ */
+@Composable
+fun AlternatingEvolutionTimeline(
+    entries: List<VersionEvolutionEntry>,
+    scrollProgress: Float,
+    activeIndex: Int,
+    fxClockSec: Float,
+    isPaused: Boolean,
+    flippedIndices: Set<Int>,
+    onToggleFlip: (Int) -> Unit,
+    onSelectVersion: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scrollState = rememberScrollState()
+    val density = LocalDensity.current
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("evolution_alternating_timeline")
+    ) {
+        val viewportW = maxWidth
+        val slotWidth: Dp = if (viewportW >= 560.dp) 186.dp else 164.dp
+        val startPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(20.dp)
+        val endPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(20.dp)
+        val totalTrackW = startPad + slotWidth * entries.size + endPad
+        val maxScrollPx = with(density) { (slotWidth * (entries.size - 1).coerceAtLeast(0)).toPx() }
+        val axisColor = Color(0xFFE2E8F0).copy(alpha = 0.52f)
+        val dotAccent = Color(0xFFEF4444)
+
+        // Drive smooth left-to-right scroll directly from master progress while playing
+        LaunchedEffect(scrollProgress, maxScrollPx, isPaused) {
+            if (maxScrollPx > 0f) {
+                val targetPx = (scrollProgress.coerceIn(0f, 1f) * maxScrollPx).toInt()
+                if (!isPaused || abs(scrollState.value - targetPx) > 4) {
+                    scrollState.scrollTo(targetPx)
+                }
+            }
+        }
+
+        val trackHeight = (maxHeight.coerceIn(290.dp, 460.dp))
+        val cardAreaH = (trackHeight - 44.dp) / 2f
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(trackHeight)
+                .horizontalScroll(scrollState, enabled = true)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(totalTrackW)
+                    .height(trackHeight)
+            ) {
+                // Continuous horizontal center timeline axis
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(axisColor)
+                )
+                // Illuminated progress sweep along the center axis (left -> right)
+                val litWidth = startPad + slotWidth * (scrollProgress.coerceIn(0f, 1f) * (entries.size - 1).coerceAtLeast(0))
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(litWidth.coerceAtMost(totalTrackW))
+                        .height(3.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFFEF4444), Color(0xFFF59E0B), Color(0xFF38BDF8), Color(0xFF34D399))
+                            )
+                        )
+                )
+
+                // Alternating version milestone columns
+                Row(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .padding(start = startPad, end = endPad),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    entries.forEachIndexed { idx, entry ->
+                        val isCardOnTop = idx % 2 == 0
+                        val isActive = idx == activeIndex
+                        val isPassed = idx < activeIndex
+                        val isFlipped = idx in flippedIndices
+                        val pulse = 0.5f + 0.5f * sin(fxClockSec * 5.0f)
+
+                        Column(
+                            modifier = Modifier
+                                .width(slotWidth)
+                                .fillMaxHeight()
+                                .padding(horizontal = 6.dp)
+                                .clickable { onSelectVersion(idx) }
+                                .testTag("timeline_node_${entry.version}"),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // Top half
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(cardAreaH),
+                                contentAlignment = Alignment.BottomCenter
+                            ) {
+                                if (isCardOnTop) {
+                                    TimelineEditorialCard(
+                                        entry = entry,
+                                        isActive = isActive,
+                                        isFlipped = isFlipped,
+                                        fxClockSec = fxClockSec,
+                                        onToggleFlip = { onToggleFlip(idx) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 10.dp)
+                                    )
+                                } else {
+                                    TimelineTextOpposite(
+                                        entry = entry,
+                                        isActive = isActive,
+                                        isTop = true,
+                                        modifier = Modifier.padding(bottom = 12.dp)
+                                    )
+                                }
+                            }
+
+                            // Center axis node dot (with halo glow or focus frame like reference image)
+                            Box(
+                                modifier = Modifier.size(34.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isActive) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size((26f + 6f * pulse).dp)
+                                            .clip(CircleShape)
+                                            .background(entry.accentColor.copy(alpha = 0.28f))
+                                    )
+                                    if (idx == entries.lastIndex) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .border(1.4.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (isActive) 15.dp else 11.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isActive -> entry.accentColor
+                                                isPassed -> dotAccent
+                                                else -> Color(0xFF991B1B)
+                                            }
+                                        )
+                                        .border(
+                                            width = if (isActive) 2.dp else 1.dp,
+                                            color = if (isActive) Color.White else Color.White.copy(alpha = 0.4f),
+                                            shape = CircleShape
+                                        )
+                                )
+                            }
+
+                            // Bottom half
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(cardAreaH),
+                                contentAlignment = Alignment.TopCenter
+                            ) {
+                                if (!isCardOnTop) {
+                                    TimelineEditorialCard(
+                                        entry = entry,
+                                        isActive = isActive,
+                                        isFlipped = isFlipped,
+                                        fxClockSec = fxClockSec,
+                                        onToggleFlip = { onToggleFlip(idx) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 10.dp)
+                                    )
+                                } else {
+                                    TimelineTextOpposite(
+                                        entry = entry,
+                                        isActive = isActive,
+                                        isTop = false,
+                                        modifier = Modifier.padding(top = 12.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineTextOpposite(
+    entry: VersionEvolutionEntry,
+    isActive: Boolean,
+    isTop: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+    ) {
+        if (isTop) {
+            Text(
+                text = entry.tagline,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                color = if (isActive) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.65f),
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = entry.version,
+                fontSize = if (isActive) 22.sp else 18.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                color = if (isActive) lerp(entry.accentColor, Color.White, 0.35f) else Color.White.copy(alpha = 0.88f),
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
+            Text(
+                text = entry.releaseDate,
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                color = Color.White.copy(alpha = 0.55f)
+            )
+        } else {
+            Text(
+                text = entry.version,
+                fontSize = if (isActive) 22.sp else 18.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Black,
+                color = if (isActive) lerp(entry.accentColor, Color.White, 0.35f) else Color.White.copy(alpha = 0.88f),
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
+            Text(
+                text = entry.releaseDate,
+                fontSize = 9.sp,
+                fontFamily = FontFamily.Monospace,
+                color = Color.White.copy(alpha = 0.55f)
+            )
+            Text(
+                text = entry.tagline,
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                color = if (isActive) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.65f),
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun TimelineEditorialCard(
+    entry: VersionEvolutionEntry,
+    isActive: Boolean,
+    isFlipped: Boolean,
+    fxClockSec: Float,
+    onToggleFlip: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val accent = entry.accentColor
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF0F172A),
+        border = BorderStroke(
+            width = if (isActive) 1.8.dp else 1.dp,
+            color = if (isActive) accent else Color.White.copy(alpha = 0.22f)
+        ),
+        shadowElevation = if (isActive) 14.dp else 4.dp,
+        modifier = modifier
+            .height(152.dp)
+            .graphicsLayer {
+                val scale = if (isActive) 1.03f else 0.94f
+                scaleX = scale
+                scaleY = scale
+                alpha = if (isActive) 1f else 0.84f
+            }
+            .clickable { onToggleFlip() }
+    ) {
+        if (!isFlipped) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Dark highlighted title band (matches reference image card header!)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF111827))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = entry.uniqueName,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        lineHeight = 13.sp,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                // Era interface preview visual + corner flip icon badge
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(Color(0xFF060B16)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    VersionUiMockup(
+                        version = entry.version,
+                        accentColor = accent,
+                        timeSec = fxClockSec,
+                        modifier = Modifier
+                            .width(102.dp)
+                            .graphicsLayer {
+                                scaleX = 0.72f
+                                scaleY = 0.72f
+                            }
+                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.62f),
+                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(6.dp)
+                            .size(22.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Flip,
+                                contentDescription = "Flip ${entry.version} card for details",
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            // Back face revealing full NEW / BETTER / FIXED bullet highlights
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0B1222))
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = entry.version,
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Black,
+                            color = accent
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.Flip,
+                        contentDescription = "Flip back",
+                        tint = Color.White.copy(alpha = 0.7f),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Text(
+                    text = "NEW: ${entry.newFeatures.joinToString(", ")}",
+                    fontSize = 8.5.sp,
+                    lineHeight = 11.sp,
+                    color = Color.White.copy(alpha = 0.92f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (entry.improvements.isNotEmpty()) {
+                    Text(
+                        text = "BETTER: ${entry.improvements.joinToString(", ")}",
+                        fontSize = 8.5.sp,
+                        lineHeight = 11.sp,
+                        color = Color(0xFF7DD3FC),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (entry.fixes.isNotEmpty()) {
+                    Text(
+                        text = "FIXED: ${entry.fixes.joinToString(", ")}",
+                        fontSize = 8.5.sp,
+                        lineHeight = 11.sp,
+                        color = Color(0xFF6EE7B7),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}

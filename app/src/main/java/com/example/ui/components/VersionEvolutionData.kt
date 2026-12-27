@@ -437,7 +437,7 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFF38BDF8)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
+                version = "v3.13.19",
                 uniqueName = "Overhead Widget",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
@@ -450,6 +450,36 @@ object AppEvolutionTimeline {
                 improvements = listOf("2×2 pin grid with live status", "Syncs instantly with Settings"),
                 fixes = listOf("One-tap Allow Notifications prompt"),
                 accentColor = Color(0xFF22D3EE)
+            ),
+            VersionEvolutionEntry(
+                version = "v3.13.20",
+                uniqueName = "Piano Chronicle",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Alternating horizontal timeline",
+                    "Synced 3-octave piano keyboard",
+                    "Volume slider & 45s sweep"
+                ),
+                tagline = "Left-to-right timeline synced to a 36-key grand piano sweep",
+                newFeatures = listOf("3-octave piano sound & keyboard", "Alternating card timeline", "Real-time volume slider"),
+                improvements = listOf("Ends cleanly on the final B5 key", "Tap any card to flip full details"),
+                fixes = listOf("Synced 45s runtime at default 2× speed"),
+                accentColor = Color(0xFFF59E0B)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Motto Finale",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Keyboard MI 5/4 theme score",
+                    "1× default speed & normal audio",
+                    "App name, motto & evolution end"
+                ),
+                tagline = "Keyboard-played spy theme & grand WorldPulse motto finale",
+                newFeatures = listOf("Mission: Impossible keyboard theme", "WorldPulse motto ending stage"),
+                improvements = listOf("Cleaner full-height timeline", "Default 1× speed (46s runtime)"),
+                fixes = listOf("Removed on-screen piano keys"),
+                accentColor = Color(0xFF38BDF8)
             )
         )
     }

@@ -772,6 +772,26 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Keyboard MI Theme, 1× Default & Motto Finale",
+                    highlights = listOf(
+                        "Removed the on-screen piano keyboard to give the alternating left-to-right version timeline more breathing room.",
+                        "Switched audio to a keyboard-played Mission: Impossible-style 5/4 theme starting at normal 1.0× sound with default 1× screen animation speed (46s total) and real-time volume slider.",
+                        "Added a grand ending screen featuring the WorldPulse logo, app name, motto, and full evolution message from v1.0 to current."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.20",
+                    date = "Piano Keyboard & Alternating Timeline Easter Egg",
+                    highlights = listOf(
+                        "Redesigned the Version Evolution Easter egg with an alternating horizontal timeline scrolling left to right across every version (45 seconds at default 2× speed, adjustable from 0.5× to 8×).",
+                        "Added an interactive 3-octave (36-key) piano keyboard with polyphonic grand-piano key presses traveling left to right and ending cleanly on the final B5 key chord.",
+                        "Added a real-time volume slider alongside mute, tap-to-flip card details, active NEW/BETTER/FIXED summary strip, glowing timeline pills, and Previous/Pause/Next/Speed controls."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.19",
                     date = "Overhead Flight Widget & Widgets Section Controls",
                     highlights = listOf(
                         "Added the new WorldPulse Overhead home-screen widget displaying alert status, configured radius, and the latest flight detected flying above you.",
