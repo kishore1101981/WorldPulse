@@ -512,7 +512,7 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFF38BDF8)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
+                version = "v3.13.24",
                 uniqueName = "Developer Studio",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
@@ -525,6 +525,21 @@ object AppEvolutionTimeline {
                 improvements = listOf("2× default Easter egg with Timeline Zoom SFX", "Overhead flight details + animated label widget"),
                 fixes = listOf("Added Overhead Flight Alerts under Live Radar tab"),
                 accentColor = Color(0xFF34D399)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Dev Preview & Skyline",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "3-tap Developer Options + live preview",
+                    "Collapsed randomizer cards & open FX",
+                    "Realistic photography launch backdrop"
+                ),
+                tagline = "3-tap Dev Options, live Easter egg preview & realistic splash",
+                newFeatures = listOf("Live Easter egg preview inside Developer Options", "Random entrance animation when Dev Options opens", "Sound Effects randomizer matching Animation FX"),
+                improvements = listOf("3-tap Developer Options unlock", "All Dev Option sections collapsed by default", "Realistic aviation photography splash screen"),
+                fixes = listOf("Removed 3D splash text while keeping WorldPulse & motto"),
+                accentColor = Color(0xFFA78BFA)
             )
         )
     }

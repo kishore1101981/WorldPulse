@@ -639,6 +639,17 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "3-Tap Dev Preview, Randomizer Cards & Realistic Splash",
+                    highlights = listOf(
+                        "Reduced the Developer Options unlock gesture from 7 taps to 3 taps on \"WorldPulse\" and added a randomized entrance animation every time the menu opens.",
+                        "Added an interactive live Easter Egg preview stage directly inside Developer Options with play/pause, Random FX + Sound, and fullscreen launch controls.",
+                        "Added a Sound Effects randomizer matching the Animation Effects randomizer, and updated all Developer Options sections with expand/collapse headers collapsed by default.",
+                        "Removed 3D splash text effects on app launch in favor of layered realistic aviation and Earth photography while preserving the WorldPulse title and motto."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.24",
                     date = "Developer Options, 2× Zoom Easter Egg & Overhead Radar Card",
                     highlights = listOf(
                         "Tap \"WorldPulse\" 7 times to unlock a hidden Developer Options menu with App Font picker (11 fonts), Clear Cache, Clear Temp App Data, Live Diagnostics, 14 Easter Egg Sound Effects, and 14 random Animation styles (auto-hides on menu or app exit).",

@@ -103,7 +103,7 @@ data class QuickPocketUiState(
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     val isSecretThemeUnlocked: Boolean = false,
     val logoTapCount: Int = 0,
-    val logoTapTarget: Int = 7,
+    val logoTapTarget: Int = 3,
     val isDeveloperOptionsUnlocked: Boolean = false,
     val isDeveloperOptionsVisible: Boolean = false,
     val easterEggSound: EasterEggSoundOption = EasterEggSoundOption.TIMELINE_ZOOM,
@@ -419,9 +419,9 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         } else {
             _uiState.update { it.copy(logoTapCount = nextCount) }
             val remaining = target - nextCount
-            if (remaining in 1..3) {
+            if (remaining == 1) {
                 _events.tryEmit(
-                    UiEvent.Toast("$remaining more tap${if (remaining == 1) "" else "s"} on WorldPulse to open Developer Options")
+                    UiEvent.Toast("1 more tap on WorldPulse to open Developer Options")
                 )
             }
         }

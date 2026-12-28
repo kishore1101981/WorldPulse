@@ -282,6 +282,7 @@ fun AlternatingEvolutionTimeline(
     isPaused: Boolean,
     flippedIndices: Set<Int>,
     animStyle: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
+    compactHeight: Boolean = false,
     onToggleFlip: (Int) -> Unit,
     onSelectVersion: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -295,9 +296,13 @@ fun AlternatingEvolutionTimeline(
             .testTag("evolution_alternating_timeline")
     ) {
         val viewportW = maxWidth
-        val slotWidth: Dp = if (viewportW >= 560.dp) 186.dp else 164.dp
-        val startPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(20.dp)
-        val endPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(20.dp)
+        val slotWidth: Dp = when {
+            compactHeight -> 134.dp
+            viewportW >= 560.dp -> 186.dp
+            else -> 164.dp
+        }
+        val startPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(16.dp)
+        val endPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(16.dp)
         val totalTrackW = startPad + slotWidth * entries.size + endPad
         val maxScrollPx = with(density) { (slotWidth * (entries.size - 1).coerceAtLeast(0)).toPx() }
         val axisColor = Color(0xFFE2E8F0).copy(alpha = 0.52f)
@@ -313,8 +318,12 @@ fun AlternatingEvolutionTimeline(
             }
         }
 
-        val trackHeight = (maxHeight.coerceIn(290.dp, 460.dp))
-        val cardAreaH = (trackHeight - 44.dp) / 2f
+        val trackHeight = if (compactHeight) {
+            maxHeight.coerceIn(195.dp, 236.dp)
+        } else {
+            maxHeight.coerceIn(290.dp, 460.dp)
+        }
+        val cardAreaH = (trackHeight - if (compactHeight) 32.dp else 44.dp) / 2f
 
         Box(
             modifier = Modifier
@@ -388,10 +397,11 @@ fun AlternatingEvolutionTimeline(
                                         isFlipped = isFlipped,
                                         fxClockSec = fxClockSec,
                                         animStyle = animStyle,
+                                        compactHeight = compactHeight,
                                         onToggleFlip = { onToggleFlip(idx) },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(bottom = 10.dp)
+                                            .padding(bottom = if (compactHeight) 5.dp else 10.dp)
                                     )
                                 } else {
                                     TimelineTextOpposite(
@@ -458,10 +468,11 @@ fun AlternatingEvolutionTimeline(
                                         isFlipped = isFlipped,
                                         fxClockSec = fxClockSec,
                                         animStyle = animStyle,
+                                        compactHeight = compactHeight,
                                         onToggleFlip = { onToggleFlip(idx) },
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(top = 10.dp)
+                                            .padding(top = if (compactHeight) 5.dp else 10.dp)
                                     )
                                 } else {
                                     TimelineTextOpposite(
@@ -557,6 +568,7 @@ private fun TimelineEditorialCard(
     isFlipped: Boolean,
     fxClockSec: Float,
     animStyle: EasterEggAnimOption,
+    compactHeight: Boolean = false,
     onToggleFlip: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -574,7 +586,7 @@ private fun TimelineEditorialCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(if (compactHeight) 12.dp else 16.dp),
         color = Color(0xFF0F172A),
         border = BorderStroke(
             width = if (isActive) 1.9.dp else 1.dp,
@@ -582,7 +594,7 @@ private fun TimelineEditorialCard(
         ),
         shadowElevation = if (isActive) 14.dp else 4.dp,
         modifier = modifier
-            .height(152.dp)
+            .height(if (compactHeight) 82.dp else 152.dp)
             .graphicsLayer {
                 cameraDistance = 14f * density
                 var sX = if (isActive) 1.03f else 0.94f

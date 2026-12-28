@@ -100,7 +100,7 @@ private const val FADE_OUT_DURATION_SEC = 1.0f
 private val KEY_EASTER_EGG_VERSIONS = setOf(
     "v1.0", "v2.0", "v3.0", "v3.5", "v3.8",
     "v3.12.0", "v3.12.4", "v3.13.0", "v3.13.13",
-    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23"
+    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23", "v3.13.24"
 )
 
 /**

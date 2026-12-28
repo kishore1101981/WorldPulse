@@ -1,7 +1,18 @@
 package com.example.ui.components
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +22,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +44,9 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,13 +59,20 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -68,9 +91,23 @@ import com.example.update.DeveloperPreferences
 import com.example.update.EasterEggAnimOption
 import com.example.update.EasterEggSoundOption
 import com.example.update.OverheadFlightAlertManager
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+private enum class DevDialogEntranceEffect(val label: String) {
+    ZOOM_SPRING("Zoom Spring"),
+    ROTATE_3D_FLIP("3D Card Flip"),
+    SLIDE_UP_GLIDE("Glide Rise"),
+    HORIZONTAL_SWOOP("Horizon Swoop"),
+    PERSPECTIVE_TILT("Stage Tilt"),
+    ELASTIC_POP("Elastic Pop")
+}
 
 /**
- * Hidden 7-tap Developer Options menu opened by tapping "WorldPulse" 7 times.
+ * Hidden 3-tap Developer Options menu opened by tapping "WorldPulse" 3 times.
+ * Opens with a random entrance animation effect, includes a live Easter Egg preview,
+ * collapsed-by-default expandable Sound & Animation effect pickers with randomizers,
+ * typography picker, cache/data clear actions, and live diagnostics.
  * Automatically closes and re-hides itself whenever the user dismisses it or exits the app.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -95,9 +132,42 @@ fun DeveloperOptionsDialog(
     }
     val previewAudio = remember { CinematicEvolutionAudioPlayer(selectedSound) }
 
+    // Random entrance animation chosen each time Developer Options opens
+    val entranceStyle = remember { DevDialogEntranceEffect.entries.random() }
+    val entranceProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(entranceStyle) {
+        entranceProgress.snapTo(0f)
+        when (entranceStyle) {
+            DevDialogEntranceEffect.ELASTIC_POP,
+            DevDialogEntranceEffect.ZOOM_SPRING -> entranceProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+            else -> entranceProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    // Collapsed by default toggles
+    var isFontExpanded by remember { mutableStateOf(false) }
+    var isSoundExpanded by remember { mutableStateOf(false) }
+    var isAnimExpanded by remember { mutableStateOf(false) }
+    var isStorageExpanded by remember { mutableStateOf(false) }
+    var isDiagnosticsExpanded by remember { mutableStateOf(false) }
+
     DisposableEffect(Unit) {
         previewAudio.startSoundtrack()
         onDispose { previewAudio.release() }
+    }
+
+    LaunchedEffect(selectedSound) {
+        previewAudio.setSoundOption(selectedSound)
     }
 
     val runtime = remember { Runtime.getRuntime() }
@@ -119,6 +189,7 @@ fun DeveloperOptionsDialog(
             dismissOnClickOutside = true
         )
     ) {
+        val p = entranceProgress.value
         Surface(
             shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -127,7 +198,46 @@ fun DeveloperOptionsDialog(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .widthIn(max = 580.dp)
-                .heightIn(max = 680.dp)
+                .heightIn(max = 700.dp)
+                .graphicsLayer {
+                    cameraDistance = 16f * density
+                    val inv = (1f - p).coerceAtLeast(0f)
+                    alpha = p.coerceIn(0f, 1f)
+                    when (entranceStyle) {
+                        DevDialogEntranceEffect.ZOOM_SPRING -> {
+                            val s = 0.72f + 0.28f * p
+                            scaleX = s
+                            scaleY = s
+                        }
+                        DevDialogEntranceEffect.ROTATE_3D_FLIP -> {
+                            rotationY = inv * -62f
+                            scaleX = 0.88f + 0.12f * p
+                            scaleY = 0.88f + 0.12f * p
+                        }
+                        DevDialogEntranceEffect.SLIDE_UP_GLIDE -> {
+                            translationY = inv * 160f
+                            scaleX = 0.94f + 0.06f * p
+                            scaleY = 0.94f + 0.06f * p
+                        }
+                        DevDialogEntranceEffect.HORIZONTAL_SWOOP -> {
+                            translationX = inv * 220f
+                            rotationZ = inv * 4f
+                        }
+                        DevDialogEntranceEffect.PERSPECTIVE_TILT -> {
+                            rotationX = inv * 32f
+                            translationY = inv * 70f
+                            val s = 0.85f + 0.15f * p
+                            scaleX = s
+                            scaleY = s
+                        }
+                        DevDialogEntranceEffect.ELASTIC_POP -> {
+                            val s = 0.62f + 0.38f * p
+                            scaleX = s
+                            scaleY = s
+                            rotationZ = (1f - p) * -6f
+                        }
+                    }
+                }
                 .testTag("developer_options_dialog")
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -156,9 +266,11 @@ fun DeveloperOptionsDialog(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "Temporary session · Auto-hides on exit",
+                                text = "3-tap session · ${entranceStyle.label} · Auto-hides on exit",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -177,64 +289,74 @@ fun DeveloperOptionsDialog(
 
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 1. Change Font
+                    // 0. Live Easter Egg Preview Stage
                     item {
-                        DevSectionCard(
-                            title = "App Typography / Font",
-                            subtitle = "Active: ${selectedFont.label}",
-                            icon = Icons.Outlined.FontDownload
-                        ) {
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                AppFontOption.entries.forEach { fontOption ->
-                                    val selected = fontOption == selectedFont
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                                        },
-                                        contentColor = if (selected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                        border = BorderStroke(
-                                            0.8.dp,
-                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                        ),
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { onSelectFont(fontOption) }
-                                            .testTag("dev_font_${fontOption.id}")
+                        EasterEggLivePreviewCard(
+                            selectedAnim = selectedAnim,
+                            selectedSound = selectedSound,
+                            onRandomizeBoth = {
+                                val nextAnim = EasterEggAnimOption.entries
+                                    .filter { it != selectedAnim }
+                                    .randomOrNull() ?: EasterEggAnimOption.entries.random()
+                                val nextSound = EasterEggSoundOption.entries
+                                    .filter { it != selectedSound }
+                                    .randomOrNull() ?: EasterEggSoundOption.entries.random()
+                                onSelectAnim(nextAnim)
+                                onSelectSound(nextSound)
+                                previewAudio.previewSoundOption(nextSound)
+                            },
+                            onLaunchFull = onLaunchEasterEgg
+                        )
+                    }
+
+                    // 1. Easter Egg Sound Effect (14 presets, collapsed by default)
+                    item {
+                        DevExpandableSectionCard(
+                            title = "Easter Egg Sound Effect (${EasterEggSoundOption.entries.size})",
+                            subtitle = "Active: ${selectedSound.label}",
+                            icon = Icons.Outlined.GraphicEq,
+                            expanded = isSoundExpanded,
+                            onToggleExpand = { isSoundExpanded = !isSoundExpanded },
+                            expandButtonTag = "dev_sound_expand_toggle",
+                            headerTrailingAction = {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            val pick = EasterEggSoundOption.entries
+                                                .filter { it != selectedSound }
+                                                .randomOrNull() ?: EasterEggSoundOption.entries.random()
+                                            onSelectSound(pick)
+                                            previewAudio.previewSoundOption(pick)
+                                        }
+                                        .testTag("dev_sound_quick_random")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Shuffle,
+                                            contentDescription = "Pick random sound effect",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
                                         Text(
-                                            text = fontOption.label,
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFamily = fontOption.family ?: FontFamily.Default,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                            text = "Random",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
-
-                    // 2. Easter Egg Sound Effect (14 presets)
-                    item {
-                        DevSectionCard(
-                            title = "Easter Egg Sound Effect (${EasterEggSoundOption.entries.size})",
-                            subtitle = "Active: ${selectedSound.label}",
-                            icon = Icons.Outlined.GraphicEq
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -242,7 +364,9 @@ fun DeveloperOptionsDialog(
                             ) {
                                 OutlinedButton(
                                     onClick = {
-                                        val pick = EasterEggSoundOption.entries.random()
+                                        val pick = EasterEggSoundOption.entries
+                                            .filter { it != selectedSound }
+                                            .randomOrNull() ?: EasterEggSoundOption.entries.random()
                                         onSelectSound(pick)
                                         previewAudio.previewSoundOption(pick)
                                     },
@@ -287,19 +411,62 @@ fun DeveloperOptionsDialog(
                         }
                     }
 
-                    // 3. Easter Egg Animation Style (14 presets)
+                    // 2. Easter Egg Animation Style (14 presets, collapsed by default)
                     item {
-                        DevSectionCard(
+                        DevExpandableSectionCard(
                             title = "Easter Egg Animation (${EasterEggAnimOption.entries.size})",
                             subtitle = "Active: ${selectedAnim.label}",
-                            icon = Icons.Outlined.Animation
+                            icon = Icons.Outlined.Animation,
+                            expanded = isAnimExpanded,
+                            onToggleExpand = { isAnimExpanded = !isAnimExpanded },
+                            expandButtonTag = "dev_anim_expand_toggle",
+                            headerTrailingAction = {
+                                Surface(
+                                    shape = RoundedCornerShape(percent = 50),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .clickable {
+                                            val pick = EasterEggAnimOption.entries
+                                                .filter { it != selectedAnim }
+                                                .randomOrNull() ?: EasterEggAnimOption.entries.random()
+                                            onSelectAnim(pick)
+                                        }
+                                        .testTag("dev_anim_quick_random")
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Shuffle,
+                                            contentDescription = "Pick random animation effect",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "Random",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                         ) {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 OutlinedButton(
-                                    onClick = { onSelectAnim(EasterEggAnimOption.entries.random()) },
+                                    onClick = {
+                                        val pick = EasterEggAnimOption.entries
+                                            .filter { it != selectedAnim }
+                                            .randomOrNull() ?: EasterEggAnimOption.entries.random()
+                                        onSelectAnim(pick)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .minimumInteractiveComponentSize()
@@ -339,12 +506,67 @@ fun DeveloperOptionsDialog(
                         }
                     }
 
-                    // 4. Clear Cache & App Data
+                    // 3. Change Font (collapsed by default)
                     item {
-                        DevSectionCard(
+                        DevExpandableSectionCard(
+                            title = "App Typography / Font",
+                            subtitle = "Active: ${selectedFont.label}",
+                            icon = Icons.Outlined.FontDownload,
+                            expanded = isFontExpanded,
+                            onToggleExpand = { isFontExpanded = !isFontExpanded },
+                            expandButtonTag = "dev_font_expand_toggle"
+                        ) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AppFontOption.entries.forEach { fontOption ->
+                                    val selected = fontOption == selectedFont
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                        },
+                                        contentColor = if (selected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        border = BorderStroke(
+                                            0.8.dp,
+                                            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                        ),
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { onSelectFont(fontOption) }
+                                            .testTag("dev_font_${fontOption.id}")
+                                    ) {
+                                        Text(
+                                            text = fontOption.label,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = fontOption.family ?: FontFamily.Default,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. Clear Cache & App Data (collapsed by default)
+                    item {
+                        DevExpandableSectionCard(
                             title = "Clear Cache & App Data",
-                            subtitle = "Total app storage: ${DeveloperPreferences.formatBytes(storage.totalAppBytes)}",
-                            icon = Icons.Outlined.CleaningServices
+                            subtitle = "Cache: ${DeveloperPreferences.formatBytes(storage.cacheBytes)} · Total: ${DeveloperPreferences.formatBytes(storage.totalAppBytes)}",
+                            icon = Icons.Outlined.CleaningServices,
+                            expanded = isStorageExpanded,
+                            onToggleExpand = { isStorageExpanded = !isStorageExpanded },
+                            expandButtonTag = "dev_storage_expand_toggle"
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 DiagnosticLine("App Cache", DeveloperPreferences.formatBytes(storage.cacheBytes))
@@ -389,12 +611,15 @@ fun DeveloperOptionsDialog(
                         }
                     }
 
-                    // 5. App Diagnostics
+                    // 5. App Diagnostics (collapsed by default)
                     item {
-                        DevSectionCard(
+                        DevExpandableSectionCard(
                             title = "App Diagnostics",
-                            subtitle = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
-                            icon = Icons.Outlined.Memory
+                            subtitle = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · $usedMb/$maxMb MB",
+                            icon = Icons.Outlined.Memory,
+                            expanded = isDiagnosticsExpanded,
+                            onToggleExpand = { isDiagnosticsExpanded = !isDiagnosticsExpanded },
+                            expandButtonTag = "dev_diagnostics_expand_toggle"
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 DiagnosticLine("Package", context.packageName)
@@ -418,8 +643,19 @@ fun DeveloperOptionsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.End
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    TextButton(
+                        onClick = onLaunchEasterEgg,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("dev_footer_launch_easter_egg")
+                    ) {
+                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open Easter Egg")
+                    }
                     TextButton(
                         onClick = onDismiss,
                         modifier = Modifier
@@ -435,10 +671,171 @@ fun DeveloperOptionsDialog(
 }
 
 @Composable
-private fun DevSectionCard(
+private fun EasterEggLivePreviewCard(
+    selectedAnim: EasterEggAnimOption,
+    selectedSound: EasterEggSoundOption,
+    onRandomizeBoth: () -> Unit,
+    onLaunchFull: () -> Unit
+) {
+    val context = LocalContext.current
+    val previewEntries = remember(context) {
+        val all = EvolutionTimelineStore.mergedEntries(context)
+        if (all.size >= 6) {
+            listOf(all.first(), all[all.size / 4], all[all.size / 2], all[(all.size * 3) / 4], all.last())
+        } else {
+            all
+        }
+    }
+    var isPreviewPaused by remember { mutableStateOf(false) }
+    var clockSec by remember { mutableFloatStateOf(0f) }
+    var sweepProgress by remember { mutableFloatStateOf(0f) }
+    var flipped by remember { mutableStateOf(setOf<Int>()) }
+
+    LaunchedEffect(isPreviewPaused) {
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { nanos ->
+                if (lastNanos == 0L) {
+                    lastNanos = nanos
+                    return@withFrameNanos
+                }
+                val dt = ((nanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastNanos = nanos
+                clockSec += dt
+                if (!isPreviewPaused) {
+                    sweepProgress = (sweepProgress + dt * 0.14f) % 1f
+                }
+            }
+        }
+    }
+
+    val activeIdx = if (previewEntries.isEmpty()) 0 else {
+        (sweepProgress * previewEntries.lastIndex).roundToInt().coerceIn(0, previewEntries.lastIndex)
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF060C1A),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.50f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("dev_easter_egg_preview_card")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "EASTER EGG LIVE PREVIEW · 2×",
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 0.8.sp,
+                        color = Color(0xFF38BDF8)
+                    )
+                    Text(
+                        text = "${selectedAnim.label} · ${selectedSound.label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = { isPreviewPaused = !isPreviewPaused },
+                    modifier = Modifier.testTag("dev_preview_pause_button")
+                ) {
+                    Icon(
+                        imageVector = if (isPreviewPaused) Icons.Outlined.PlayArrow else Icons.Rounded.Pause,
+                        contentDescription = if (isPreviewPaused) "Play preview" else "Pause preview",
+                        tint = Color.White
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF0F2342).copy(alpha = 0.65f + 0.12f * sin(clockSec * 2.5f)),
+                                Color(0xFF040711)
+                            )
+                        )
+                    )
+            ) {
+                AlternatingEvolutionTimeline(
+                    entries = previewEntries,
+                    scrollProgress = sweepProgress,
+                    activeIndex = activeIdx,
+                    fxClockSec = clockSec,
+                    isPaused = isPreviewPaused,
+                    flippedIndices = flipped,
+                    animStyle = selectedAnim,
+                    compactHeight = true,
+                    onToggleFlip = { idx ->
+                        flipped = if (idx in flipped) flipped - idx else flipped + idx
+                    },
+                    onSelectVersion = { idx ->
+                        if (previewEntries.size > 1) {
+                            sweepProgress = idx.toFloat() / previewEntries.lastIndex.toFloat()
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onRandomizeBoth,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("dev_preview_randomize_both")
+                ) {
+                    Icon(Icons.Outlined.Shuffle, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Random FX + Sound", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Button(
+                    onClick = onLaunchFull,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .testTag("dev_preview_launch_full")
+                ) {
+                    Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Fullscreen", maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevExpandableSectionCard(
     title: String,
     subtitle: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    expanded: Boolean,
+    onToggleExpand: () -> Unit,
+    expandButtonTag: String,
+    headerTrailingAction: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     Surface(
@@ -450,12 +847,18 @@ private fun DevSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onToggleExpand)
+                    .padding(horizontal = 4.dp)
             ) {
                 Icon(
                     imageVector = icon,
@@ -463,20 +866,49 @@ private fun DevSectionCard(
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                headerTrailingAction?.invoke()
+                IconButton(
+                    onClick = onToggleExpand,
+                    modifier = Modifier.testTag(expandButtonTag)
+                ) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
             }
-            content()
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(tween(220)) + fadeIn(tween(180)),
+                exit = shrinkVertically(tween(180)) + fadeOut(tween(140))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    content()
+                }
+            }
         }
     }
 }
