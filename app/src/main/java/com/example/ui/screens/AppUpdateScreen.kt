@@ -491,12 +491,22 @@ fun AppUpdateScreen(
                         text = "WorldPulse",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 21.sp
+                            fontSize = 22.sp
                         ),
                         color = primaryText,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Global Flight & Expense Navigation",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp
+                        ),
+                        color = accentWave,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = headline,
                         style = MaterialTheme.typography.titleMedium.copy(
@@ -584,19 +594,11 @@ fun AppUpdateScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 UpdateMetaChip(
-                                    text = "Current: v${BuildConfig.VERSION_NAME}",
-                                    containerColor = cardColor,
-                                    borderColor = borderColor,
+                                    text = "Version: v3.13.29 → ${release.tagName}",
+                                    containerColor = accentWave.copy(alpha = if (isLightBg) 0.16f else 0.24f),
+                                    borderColor = accentWave.copy(alpha = 0.75f),
                                     contentColor = primaryText
                                 )
-                                if (stage !is AppUpdateStage.ReleasePreview) {
-                                    UpdateMetaChip(
-                                        text = "New: ${release.tagName}",
-                                        containerColor = accentWave.copy(alpha = if (isLightBg) 0.14f else 0.22f),
-                                        borderColor = accentWave.copy(alpha = 0.70f),
-                                        contentColor = primaryText
-                                    )
-                                }
                                 if (release.publishedDate.isNotBlank()) {
                                     UpdateMetaChip(
                                         text = release.publishedDate,

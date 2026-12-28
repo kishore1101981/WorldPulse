@@ -2115,7 +2115,7 @@ private fun openGoogleFlights(
     }
     runCatching {
         context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
         )
     }
 }
@@ -2125,7 +2125,7 @@ private fun openGoogleFlightsDeals(context: Context, origin: AirportMeta) {
     val url = "https://www.google.com/travel/flights?q=${Uri.encode("flight deals from ${origin.city} (${origin.iata}) to anywhere")}&curr=${currency.code}&hl=en"
     runCatching {
         context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
         )
     }
 }

@@ -1221,7 +1221,7 @@ private fun openExternalGoogleFlights(
     )
     runCatching {
         context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(Intent.ACTION_VIEW, Uri.parse(url))
         )
     }
 }
