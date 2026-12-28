@@ -12,8 +12,8 @@ android {
     applicationId = "com.aistudio.quickpocket.kpwrmn"
     minSdk = 24
     targetSdk = 37
-    versionCode = 90
-    versionName = "3.13.30"
+    versionCode = 91
+    versionName = "3.13.31"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }

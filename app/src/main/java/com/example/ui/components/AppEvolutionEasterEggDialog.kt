@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
@@ -103,7 +106,7 @@ private const val FADE_OUT_DURATION_SEC = 1.6f
 private val KEY_EASTER_EGG_VERSIONS = setOf(
     "v1.0", "v2.0", "v3.0", "v3.5", "v3.8",
     "v3.12.0", "v3.12.4", "v3.13.0", "v3.13.13",
-    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23", "v3.13.24", "v3.13.25", "v3.13.26", "v3.13.27", "v3.13.28", "v3.13.29", "v3.13.28", "v3.13.29"
+    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23", "v3.13.24", "v3.13.25", "v3.13.26", "v3.13.27", "v3.13.28", "v3.13.29", "v3.13.30", "v3.13.31"
 )
 
 /**
@@ -111,12 +114,15 @@ private val KEY_EASTER_EGG_VERSIONS = setOf(
  * - Alternating horizontal editorial timeline scrolling left -> right across key versions (1.0x normal default speed)
  * - Silent by default, or selectable 13 smartphone brand ringtones (Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, OnePlus/Pixel)
  * - Large, punchy 3D timeline choreography across 14 Developer Options styles
+ * - Built-in Random Sound and Random FX buttons to shuffle audio & animation effects live
  * - Real-time Volume Slider, Mute, Previous, Pause/Play, Next, and Speed (0.5x–8x, defaulting to 1x)
  */
 @Composable
 fun AppEvolutionEasterEggDialog(
     soundOption: EasterEggSoundOption = EasterEggSoundOption.SILENT,
     animOption: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
+    onSelectSound: ((EasterEggSoundOption) -> Unit)? = null,
+    onSelectAnim: ((EasterEggAnimOption) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -131,6 +137,16 @@ fun AppEvolutionEasterEggDialog(
     val targetFps = remember(view) {
         val hz = view.display?.refreshRate ?: 60f
         if (hz >= 90f) 120 else 60
+    }
+
+    var activeSound by remember { mutableStateOf(soundOption) }
+    var activeAnim by remember { mutableStateOf(animOption) }
+
+    LaunchedEffect(soundOption) {
+        activeSound = soundOption
+    }
+    LaunchedEffect(animOption) {
+        activeAnim = animOption
     }
 
     val audioPlayer = remember { CinematicEvolutionAudioPlayer(soundOption) }
@@ -160,8 +176,8 @@ fun AppEvolutionEasterEggDialog(
         }
     }
 
-    LaunchedEffect(soundOption) {
-        audioPlayer.setSoundOption(soundOption)
+    LaunchedEffect(activeSound) {
+        audioPlayer.setSoundOption(activeSound)
     }
     LaunchedEffect(volume) {
         audioPlayer.setVolume(volume)
@@ -215,7 +231,7 @@ fun AppEvolutionEasterEggDialog(
         audioPlayer.updateTimelineState(progress = sweepProgress, inFinale = isFinale)
     }
 
-    LaunchedEffect(activeVersionIndex, isFinale, soundOption) {
+    LaunchedEffect(activeVersionIndex, isFinale, activeSound) {
         audioPlayer.playMilestoneTransition(activeVersionIndex, isFinale)
     }
 
@@ -282,7 +298,7 @@ fun AppEvolutionEasterEggDialog(
                 accentColor = accentColor,
                 sweepProgress = sweepProgress,
                 isFinale = isFinale,
-                animOption = animOption,
+                animOption = activeAnim,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -429,7 +445,7 @@ fun AppEvolutionEasterEggDialog(
                             fxClockSec = fxClockSec,
                             isPaused = isPaused,
                             flippedIndices = flippedIndices,
-                            animStyle = animOption,
+                            animStyle = activeAnim,
                             onToggleFlip = { idx ->
                                 flippedIndices = if (idx in flippedIndices) {
                                     flippedIndices - idx
@@ -462,12 +478,31 @@ fun AppEvolutionEasterEggDialog(
                     onSelectVersion = { idx -> jumpToVersion(idx) }
                 )
 
-                // 5. Volume Slider + Playback Controls (Prev / Pause-Play / Next / Speed)
+                // 5. Random Sound & Animation Effects Strip + Volume Slider + Playback Controls
                 VolumeAndPlaybackBar(
                     volume = if (isMuted) 0f else volume,
                     isPaused = isPaused,
                     playbackSpeed = playbackSpeed,
+                    activeSoundLabel = activeSound.label,
+                    activeAnimLabel = activeAnim.label,
                     accentColor = accentColor,
+                    onRandomSound = {
+                        val nextSound = EasterEggSoundOption.entries
+                            .filter { it != activeSound && it != EasterEggSoundOption.SILENT }
+                            .randomOrNull() ?: EasterEggSoundOption.NOKIA_TUNE
+                        activeSound = nextSound
+                        isMuted = false
+                        if (volume < 0.1f) volume = 0.80f
+                        onSelectSound?.invoke(nextSound)
+                        audioPlayer.previewSoundOption(nextSound)
+                    },
+                    onRandomAnim = {
+                        val nextAnim = EasterEggAnimOption.entries
+                            .filter { it != activeAnim }
+                            .randomOrNull() ?: EasterEggAnimOption.entries.random()
+                        activeAnim = nextAnim
+                        onSelectAnim?.invoke(nextAnim)
+                    },
                     onVolumeChange = { next ->
                         volume = next
                         if (next > 0.01f && isMuted) {
@@ -764,7 +799,11 @@ private fun VolumeAndPlaybackBar(
     volume: Float,
     isPaused: Boolean,
     playbackSpeed: Float,
+    activeSoundLabel: String,
+    activeAnimLabel: String,
     accentColor: Color,
+    onRandomSound: () -> Unit,
+    onRandomAnim: () -> Unit,
     onVolumeChange: (Float) -> Unit,
     onToggleMute: () -> Unit,
     onPrevious: () -> Unit,
@@ -776,6 +815,79 @@ private fun VolumeAndPlaybackBar(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        // Quick Random Sound & Random Animation Effects pills
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Surface(
+                onClick = onRandomSound,
+                shape = RoundedCornerShape(percent = 50),
+                color = Color(0xFF0C1324).copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("easter_egg_random_sound_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shuffle,
+                        contentDescription = "Random sound effect",
+                        tint = accentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Sound: $activeSoundLabel",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Surface(
+                onClick = onRandomAnim,
+                shape = RoundedCornerShape(percent = 50),
+                color = Color(0xFF0C1324).copy(alpha = 0.88f),
+                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag("easter_egg_random_anim_button")
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = "Random animation effect",
+                        tint = Color(0xFFFBBF24),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "FX: $activeAnimLabel",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
         // Real-time Volume Slider
         Surface(
             shape = RoundedCornerShape(percent = 50),

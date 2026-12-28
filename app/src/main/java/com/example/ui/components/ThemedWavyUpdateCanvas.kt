@@ -421,13 +421,20 @@ fun WavyCircularUpdateRing(
     primaryTextColor: Color,
     secondaryTextColor: Color,
     ringSize: Dp = 260.dp,
+    snapProgress: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val animatedProgress by animateFloatAsState(
-        targetValue = if (isIndeterminate) 0.42f else progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 420),
+    val targetValue = if (isIndeterminate) 0.42f else progress.coerceIn(0f, 1f)
+    val smoothProgress by animateFloatAsState(
+        targetValue = targetValue,
+        animationSpec = tween(durationMillis = if (snapProgress) 75 else 420),
         label = "wavy_ring_progress"
     )
+    val animatedProgress = if (snapProgress && !isIndeterminate && targetValue < 0.04f) {
+        targetValue
+    } else {
+        smoothProgress
+    }
 
     val transition = rememberInfiniteTransition(label = "wavy_ring_motion")
     val wavePhase by transition.animateFloat(

@@ -107,9 +107,26 @@ object AppUpgradeTracker {
         }
     }
 
+    private const val KEY_PREVIOUS_VERSION_NAME = "previous_version_name"
+
+    fun getPreviousVersionName(context: Context): String? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prev = prefs.getString(KEY_PREVIOUS_VERSION_NAME, null)?.takeIf {
+            it.isNotBlank() && it != BuildConfig.VERSION_NAME
+        }
+        return prev ?: prefs.getString(KEY_LAST_SEEN_VERSION_NAME, null)?.takeIf {
+            it.isNotBlank() && it != BuildConfig.VERSION_NAME
+        }
+    }
+
     fun markCurrentVersionSeen(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit()
+        val lastSavedName = prefs.getString(KEY_LAST_SEEN_VERSION_NAME, null)
+        val editor = prefs.edit()
+        if (!lastSavedName.isNullOrBlank() && lastSavedName != BuildConfig.VERSION_NAME) {
+            editor.putString(KEY_PREVIOUS_VERSION_NAME, lastSavedName)
+        }
+        editor
             .putInt(KEY_LAST_SEEN_VERSION_CODE, BuildConfig.VERSION_CODE)
             .putString(KEY_LAST_SEEN_VERSION_NAME, BuildConfig.VERSION_NAME)
             .apply()

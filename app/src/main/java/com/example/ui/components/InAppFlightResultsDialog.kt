@@ -67,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -305,11 +306,13 @@ fun InAppFlightResultsDialog(
     val typicalCeil = quote.typicalHighLocal
     val priceTier = quote.priceTier
 
-    var sortMode by remember { mutableStateOf(ResultsSortMode.TOP) }
-    var stopFilter by remember { mutableStateOf(ResultsStopFilter.ALL) }
-    var expandedFlightId by remember { mutableStateOf<String?>(null) }
-    var showPriceBreakdown by remember { mutableStateOf(false) }
-    var selectedSectionTab by remember { mutableIntStateOf(0) } // 0 = Flights, 1 = Prices & Stops
+    var sortModeName by rememberSaveable { mutableStateOf(ResultsSortMode.TOP.name) }
+    var stopFilterName by rememberSaveable { mutableStateOf(ResultsStopFilter.ALL.name) }
+    val sortMode = runCatching { ResultsSortMode.valueOf(sortModeName) }.getOrDefault(ResultsSortMode.TOP)
+    val stopFilter = runCatching { ResultsStopFilter.valueOf(stopFilterName) }.getOrDefault(ResultsStopFilter.ALL)
+    var expandedFlightId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPriceBreakdown by rememberSaveable { mutableStateOf(false) }
+    var selectedSectionTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Flights, 1 = Prices & Stops
 
     val visibleFlights = remember(itineraries, sortMode, stopFilter) {
         val base = when (stopFilter) {
@@ -686,7 +689,7 @@ fun InAppFlightResultsDialog(
                                                 .clip(RoundedCornerShape(50))
                                                 .clickable {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    stopFilter = filter
+                                                    stopFilterName = filter.name
                                                 }
                                                 .padding(horizontal = 12.dp, vertical = 7.dp)
                                         ) {
@@ -740,10 +743,10 @@ fun InAppFlightResultsDialog(
                                             .clip(RoundedCornerShape(50))
                                             .clickable {
                                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                sortMode = when (sortMode) {
-                                                    ResultsSortMode.TOP -> ResultsSortMode.CHEAPEST
-                                                    ResultsSortMode.CHEAPEST -> ResultsSortMode.FASTEST
-                                                    ResultsSortMode.FASTEST -> ResultsSortMode.TOP
+                                                sortModeName = when (sortMode) {
+                                                    ResultsSortMode.TOP -> ResultsSortMode.CHEAPEST.name
+                                                    ResultsSortMode.CHEAPEST -> ResultsSortMode.FASTEST.name
+                                                    ResultsSortMode.FASTEST -> ResultsSortMode.TOP.name
                                                 }
                                             }
                                             .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -785,7 +788,7 @@ fun InAppFlightResultsDialog(
                                                 text = "No flights match this filter",
                                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                             )
-                                            OutlinedButton(onClick = { stopFilter = ResultsStopFilter.ALL }) {
+                                            OutlinedButton(onClick = { stopFilterName = ResultsStopFilter.ALL.name }) {
                                                 Text("Show All Departing Flights")
                                             }
                                         }
@@ -1219,9 +1222,5 @@ private fun openExternalGoogleFlights(
         cabin = cabinClass.toServiceCabin(),
         currencyCode = currency.code
     )
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        )
-    }
+    launchExternalUrlInTask(context, url)
 }

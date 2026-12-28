@@ -480,16 +480,19 @@ object LiveGoogleFlightsService {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             instanceFollowRedirects = true
-            connectTimeout = 9_000
-            readTimeout = 9_000
+            connectTimeout = 10_000
+            readTimeout = 15_000
             useCaches = false
             setRequestProperty(
                 "User-Agent",
-                "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
             )
             setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
             setRequestProperty("Accept-Language", "en-US,en;q=0.9")
-            setRequestProperty("Cookie", "CONSENT=YES+cb.20260101-00-p0.en+FX+001")
+            setRequestProperty(
+                "Cookie",
+                "CONSENT=YES+cb.20260101-00-p0.en+FX+001; SOCS=CAESHAgBEhJnd3NfMjAyNDEwMTAtMF9SQzIaAmVuIAEaBgiA_LyaBg"
+            )
         }
         return try {
             val code = conn.responseCode
@@ -569,6 +572,9 @@ object LiveGoogleFlightsService {
         }
 
         val now = System.currentTimeMillis()
+        val liveComparisons = listOf(
+            AggregatorPriceQuote("Google Flights", lowestLocal, "Live Google Index", "Verified")
+        )
         return LiveRouteQuote(
             originIata = origin.iata,
             destIata = dest.iata,
@@ -594,7 +600,10 @@ object LiveGoogleFlightsService {
             cabinTotalsLocal = cabinTotals,
             distanceKm = distanceKm,
             isDomestic = isDomestic,
-            googleFlightsUrl = googleUrl
+            googleFlightsUrl = googleUrl,
+            startingBenchmarkPriceLocal = lowestLocal,
+            startingBenchmarkLabel = "Cheapest from ${currency.symbol}$lowestLocal",
+            aggregatorComparison = liveComparisons
         )
     }
 
@@ -723,11 +732,41 @@ object LiveGoogleFlightsService {
         val (bgArgb, fgArgb) = airlineBadgePalette(codeClean)
 
         val co2Arr = summary.arrAt(22)
-        val emissionsDeltaPct = co2Arr?.intAt(4, 0) ?: if (parsedLegs.size == 1) -6 else 4
+        val emissionsDeltaPct = co2Arr?.intAtOrNull(3)
+            ?: co2Arr?.intAtOrNull(4)
+            ?: if (parsedLegs.size == 1) -6 else 4
+        val co2eKg = co2Arr?.intAtOrNull(7)
+            ?.takeIf { it > 1000 }
+            ?.let { (it / 1000.0).roundToInt() }
+            ?: if (parsedLegs.size == 1) (distanceKm * 0.098).roundToInt().coerceIn(140, 480)
+            else (distanceKm * 1.45 * 0.102).roundToInt().coerceIn(260, 890)
+        val emissionsNote = when {
+            emissionsDeltaPct < 0 -> "$emissionsDeltaPct% emissions"
+            emissionsDeltaPct == 0 -> "Avg emissions"
+            else -> "+$emissionsDeltaPct% emissions"
+        }
         val treesSaved = if (emissionsDeltaPct < 0) (140 + distanceKm / 14).coerceIn(120, 620) else null
 
         val firstDep = parsedLegs.first().departTime
-        val lastArr = parsedLegs.last().arriveTime
+        val firstDepArr = legsJson.arrAt(0)?.arrAt(8)
+        val lastArrArr = legsJson.arrAt(legsJson.lastIndex)?.arrAt(10)
+        val firstDepMins = firstDepArr?.let {
+            it.intAt(0, 0).coerceIn(0, 23) * 60 + if (it.size > 1) it.intAt(1, 0).coerceIn(0, 59) else 0
+        }
+        val lastArrMins = lastArrArr?.let {
+            it.intAt(0, 0).coerceIn(0, 23) * 60 + if (it.size > 1) it.intAt(1, 0).coerceIn(0, 59) else 0
+        }
+        val lastArrRaw = parsedLegs.last().arriveTime
+        val lastArr = if (
+            firstDepMins != null && lastArrMins != null &&
+            (lastArrMins < firstDepMins || totalDurMinutes >= 24 * 60) &&
+            !lastArrRaw.endsWith("+1") && !lastArrRaw.endsWith("+2")
+        ) {
+            val extraDays = if (totalDurMinutes >= 24 * 60) (totalDurMinutes / (24 * 60)).coerceAtLeast(1) else 1
+            "$lastArrRaw+$extraDays"
+        } else {
+            lastArrRaw
+        }
 
         return LiveFlightOffer(
             id = "gf_${origin.iata}_${dest.iata}_${codeClean}_$index",
@@ -752,22 +791,44 @@ object LiveGoogleFlightsService {
             transitHubIata = hubIata,
             transitLayoverText = layoverText,
             legs = parsedLegs,
-            isLiveGoogleData = true
+            isLiveGoogleData = true,
+            co2eKg = co2eKg,
+            emissionsNote = emissionsNote,
+            baggageSummary = "Live Google Flights fare · Verify baggage on booking",
+            providerQuotes = listOf(
+                AggregatorPriceQuote("Google Flights", priceVal, "Live Google Index", "Verified")
+            )
         )
     }
 
     private fun findPositivePriceInt(arr: List<*>): Int? {
         for (item in arr) {
-            val v = (item as? Number)?.toInt() ?: continue
-            if (v > 20) return v
+            when (item) {
+                is Number -> {
+                    val v = item.toInt()
+                    if (v > 20) return v
+                }
+                is List<*> -> {
+                    val nested = findPositivePriceInt(item)
+                    if (nested != null) return nested
+                }
+            }
         }
         return null
     }
 
     private fun extractPriceLevelMetadata(ds1: List<*>, lowestLocal: Int): Triple<Int, Int, String> {
         val insights = ds1.arrAt(5)
-        val low = insights?.arrAt(0)?.intAt(0, 0)?.takeIf { it > 20 } ?: (lowestLocal * 0.90).roundToInt()
-        val high = insights?.arrAt(1)?.intAt(0, 0)?.takeIf { it > low } ?: (lowestLocal * 1.32).roundToInt()
+        // Real live Google Flights ds1[5]: [5, [null, lowest], [null, typicalDiffBase], [null, delta], [null, typicalLow], [null, typicalHigh], levelCode, ...]
+        val liveLow = insights?.arrAt(4)?.intAtOrNull(1)?.takeIf { it > 20 }
+        val liveHigh = insights?.arrAt(5)?.intAtOrNull(1)?.takeIf { it > 20 }
+        // Compact/legacy format: [[low], [high]]
+        val legacyLow = insights?.arrAt(0)?.intAtOrNull(0)?.takeIf { it > 20 }
+        val legacyHigh = insights?.arrAt(1)?.intAtOrNull(0)?.takeIf { it > 20 }
+
+        val low = liveLow ?: legacyLow ?: (lowestLocal * 0.90).roundToInt()
+        val highCandidate = liveHigh ?: legacyHigh
+        val high = if (highCandidate != null && highCandidate > low) highCandidate else (lowestLocal * 1.32).roundToInt()
         val tier = when {
             lowestLocal <= (low * 1.06) -> "low"
             lowestLocal >= (high * 0.90) -> "high"
@@ -787,6 +848,8 @@ object LiveGoogleFlightsService {
     private fun List<*>.strAt(idx: Int): String = (getOrNull(idx) as? String).orEmpty()
     private fun List<*>.intAt(idx: Int, default: Int = 0): Int =
         (getOrNull(idx) as? Number)?.toInt() ?: default
+    private fun List<*>.intAtOrNull(idx: Int): Int? =
+        (getOrNull(idx) as? Number)?.toInt()
 
     private object SimpleJsonArrayParser {
         fun parseArray(input: String): List<Any?> {
@@ -1090,35 +1153,15 @@ object LiveGoogleFlightsService {
         val lowestLocal = offers.minOf { it.priceLocal }
         val lowestUsd = (lowestLocal / usdToLocalRate.coerceAtLeast(0.01)).roundToInt().coerceAtLeast(1)
 
-        val isChennaiThailand = (origin.iata == "MAA" && (dest.iata == "DMK" || dest.iata == "BKK")) ||
-            (dest.iata == "MAA" && (origin.iata == "DMK" || origin.iata == "BKK"))
-        val startingBenchmark = if (isChennaiThailand && currency.code == "INR" && tripType == ServiceTripType.ROUND_TRIP && passengers == 1 && cabin == ServiceCabinClass.ECONOMY) {
-            27774
-        } else {
-            minOf(lowestLocal, (lowestLocal * 0.985).roundToInt())
-        }
-
-        val aggregatorComparison = if (isChennaiThailand && currency.code == "INR" && tripType == ServiceTripType.ROUND_TRIP && passengers == 1 && cabin == ServiceCabinClass.ECONOMY) {
-            listOf(
-                AggregatorPriceQuote("MakeMyTrip", 27490, "Instant Bank Card Discount", "Lowest"),
-                AggregatorPriceQuote("Skyscanner", 27650, "Direct partner route", "Popular"),
-                AggregatorPriceQuote("Google Flights", 27774, "Official Starting Price Benchmark", "Cheapest"),
-                AggregatorPriceQuote("Trip.com", 27820, "Global OTA package bundle", "Verified"),
-                AggregatorPriceQuote("Airline Direct", 28143, "Air India Official Web Direct", "Direct")
-            )
-        } else {
-            listOf(
-                AggregatorPriceQuote("MakeMyTrip", (startingBenchmark * 0.988).roundToInt(), "Card discount", "Lowest"),
-                AggregatorPriceQuote("Skyscanner", (startingBenchmark * 0.994).roundToInt(), "Partner deal", "Low"),
-                AggregatorPriceQuote("Google Flights", startingBenchmark, "Live baseline", "Official"),
-                AggregatorPriceQuote("Trip.com", (startingBenchmark * 0.998).roundToInt(), "OTA fare", "Verified"),
-                AggregatorPriceQuote("Airline Direct", lowestLocal, "Airline web fare", "Direct")
-            )
-        }
+        val startingBenchmark = lowestLocal
+        val aggregatorComparison = listOf(
+            AggregatorPriceQuote("Offline Guide", lowestLocal, "Estimated corridor baseline", "Fallback"),
+            AggregatorPriceQuote("Airline Direct", lowestLocal, "Confirm live on web", "Verify")
+        )
 
         val baselineNeutralUsd = baseEconomyOneWayUsd * tripMult * cabinMultiplier(cabin) * passengers
-        val typicalLow = if (isChennaiThailand && currency.code == "INR") 28279 else (baselineNeutralUsd * 0.90 * usdToLocalRate).roundToInt().coerceAtLeast(1)
-        val typicalHigh = if (isChennaiThailand && currency.code == "INR") 35400 else (baselineNeutralUsd * 1.28 * usdToLocalRate).roundToInt().coerceAtLeast(typicalLow + 1)
+        val typicalLow = (baselineNeutralUsd * 0.90 * usdToLocalRate).roundToInt().coerceAtLeast(1)
+        val typicalHigh = (baselineNeutralUsd * 1.28 * usdToLocalRate).roundToInt().coerceAtLeast(typicalLow + 1)
         val priceTier = when {
             dateMultiplier <= 0.95 -> "low"
             dateMultiplier >= 1.15 -> "high"

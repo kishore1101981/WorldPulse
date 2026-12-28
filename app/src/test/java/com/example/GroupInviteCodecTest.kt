@@ -504,4 +504,63 @@ class GroupInviteCodecTest {
         assertEquals(24800, parsed.typicalHighLocal)
     }
 
+    @Test
+    fun liveGoogleFlights_parsesRealNestedDs1FormatWithInsightsAndOvernight() {
+        val maa = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
+        val dmk = LiveFlightRadarService.knownAirports.first { it.iata == "DMK" }
+        val depDate = java.time.LocalDate.of(2027, 1, 12)
+        val retDate = java.time.LocalDate.of(2027, 1, 17)
+
+        // Mirrors exact live Google Flights SSR HTML structure observed for MAA -> DMK
+        val realDs1Html = """
+            <html><head></head><body><script>
+            AF_initDataCallback({key: 'ds:1', hash: '9', data: [
+              null,
+              null,
+              null,
+              [[
+                [[null, ["FD"], [
+                  [null, null, null, "MAA", null, null, "DMK", null, [23, 35], null, [4, 25], 200, null, null, null, null, null, "Airbus A320", null, null, null, null, ["FD", "154", null, "Thai AirAsia"]]
+                ], null, null, null, null, null, null, 200, null, null, null, null, null, null, null, null, null, null, null, null, [null, null, 1, -43, null, 1, 1, 220000, 386000]],
+                [[null, 53410], "CjRISjlvdGZocnZwcjhBUzg0ZlFCRw=="]]
+              ]],
+              null,
+              [5, [null, 53410], [null, 29143], [null, -24267], [null, 21500], [null, 46500], 1]
+            ], sideChannel: {}});
+            </script></body></html>
+        """.trimIndent()
+
+        val parsed = com.example.data.remote.LiveGoogleFlightsService.parseGoogleFlightsHtml(
+            html = realDs1Html,
+            origin = maa,
+            dest = dmk,
+            departureDate = depDate,
+            returnDate = retDate,
+            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY,
+            currency = com.example.data.remote.CurrencyDescriptor("INR", "₹", 85.5),
+            usdRate = 85.5,
+            isLiveFx = true,
+            distanceKm = 2212,
+            isDomestic = false,
+            googleUrl = "https://www.google.com/travel/flights?tfs=mock"
+        )
+
+        assertNotNull(parsed)
+        assertEquals(com.example.data.remote.FareDataSource.LIVE_GOOGLE_FLIGHTS, parsed!!.dataSource)
+        assertEquals(53410, parsed.lowestPriceLocal)
+        assertEquals(53410, parsed.startingBenchmarkPriceLocal)
+        assertEquals(1, parsed.offers.size)
+        assertEquals("FD", parsed.offers.first().carrierCode)
+        assertEquals("Thai AirAsia", parsed.offers.first().airline)
+        assertEquals("11:35 PM", parsed.offers.first().departTime)
+        assertEquals("4:25 AM+1", parsed.offers.first().arriveTime)
+        assertEquals(-43, parsed.offers.first().emissionsDeltaPct)
+        assertEquals(220, parsed.offers.first().co2eKg)
+        assertEquals(21500, parsed.typicalLowLocal)
+        assertEquals(46500, parsed.typicalHighLocal)
+        assertEquals("high", parsed.priceTier)
+    }
+
 }

@@ -609,6 +609,8 @@ private fun QuickPocketApp(
         AppEvolutionEasterEggDialog(
             soundOption = state.easterEggSound,
             animOption = state.easterEggAnim,
+            onSelectSound = viewModel::selectEasterEggSound,
+            onSelectAnim = viewModel::selectEasterEggAnim,
             onDismiss = viewModel::dismissEvolutionEasterEgg
         )
     }

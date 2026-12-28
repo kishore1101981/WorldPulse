@@ -82,6 +82,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -139,7 +140,9 @@ private data class FlightSearchSnapshot(
     val destination: AirportMeta? = null,
     val sourceOverridden: Boolean = false,
     val departure: LocalDate = LocalDate.now().plusDays(1),
-    val returning: LocalDate = LocalDate.now().plusDays(6)
+    val returning: LocalDate = LocalDate.now().plusDays(6),
+    val showResultsOpen: Boolean = false,
+    val showPricesOpen: Boolean = false
 )
 private object FlightSearchSession {
     var snapshot = FlightSearchSnapshot()
@@ -174,12 +177,36 @@ fun GoogleFlightsSearchPanel(
     val airports = remember { LiveFlightRadarService.knownAirports }
 
     val savedSearch = remember { FlightSearchSession.snapshot }
-    var tripType by remember { mutableStateOf(savedSearch.tripType) }
-    var passengerCount by remember { mutableIntStateOf(savedSearch.passengers) }
-    var cabinClass by remember { mutableStateOf(savedSearch.cabin) }
-    var userOverrodeSource by remember { mutableStateOf(savedSearch.sourceOverridden) }
-    var sourceAirport by remember { mutableStateOf(savedSearch.source ?: nearestAirport) }
-    var destinationAirport by remember { mutableStateOf(savedSearch.destination) }
+    var tripTypeSaved by rememberSaveable { mutableStateOf(savedSearch.tripType.name) }
+    var paxSaved by rememberSaveable { mutableIntStateOf(savedSearch.passengers) }
+    var cabinSaved by rememberSaveable { mutableStateOf(savedSearch.cabin.name) }
+    var srcOverrideSaved by rememberSaveable { mutableStateOf(savedSearch.sourceOverridden) }
+    var sourceIataSaved by rememberSaveable { mutableStateOf(savedSearch.source?.iata) }
+    var destIataSaved by rememberSaveable { mutableStateOf(savedSearch.destination?.iata) }
+    var depIsoSaved by rememberSaveable { mutableStateOf(savedSearch.departure.toString()) }
+    var retIsoSaved by rememberSaveable { mutableStateOf(savedSearch.returning.toString()) }
+
+    var tripType by remember {
+        mutableStateOf(runCatching { FlightTripType.valueOf(tripTypeSaved) }.getOrDefault(savedSearch.tripType))
+    }
+    var passengerCount by remember { mutableIntStateOf(paxSaved.coerceIn(1, 9)) }
+    var cabinClass by remember {
+        mutableStateOf(runCatching { FlightCabinClass.valueOf(cabinSaved) }.getOrDefault(savedSearch.cabin))
+    }
+    var userOverrodeSource by remember { mutableStateOf(srcOverrideSaved) }
+    var sourceAirport by remember {
+        mutableStateOf(
+            sourceIataSaved?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
+                ?: savedSearch.source
+                ?: nearestAirport
+        )
+    }
+    var destinationAirport by remember {
+        mutableStateOf(
+            destIataSaved?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
+                ?: savedSearch.destination
+        )
+    }
 
     LaunchedEffect(nearestAirport.iata) {
         if (!userOverrodeSource) {
@@ -187,13 +214,11 @@ fun GoogleFlightsSearchPanel(
         }
     }
 
-    var departureDate by remember { mutableStateOf(savedSearch.departure) }
-    var returnDate by remember { mutableStateOf(savedSearch.returning) }
-    androidx.compose.runtime.SideEffect {
-        FlightSearchSession.snapshot = FlightSearchSnapshot(
-            tripType, passengerCount, cabinClass, sourceAirport, destinationAirport,
-            userOverrodeSource, departureDate, returnDate
-        )
+    var departureDate by remember {
+        mutableStateOf(runCatching { LocalDate.parse(depIsoSaved) }.getOrDefault(savedSearch.departure))
+    }
+    var returnDate by remember {
+        mutableStateOf(runCatching { LocalDate.parse(retIsoSaved) }.getOrDefault(savedSearch.returning))
     }
 
     var showPassengerMenu by remember { mutableStateOf(false) }
@@ -203,8 +228,22 @@ fun GoogleFlightsSearchPanel(
     var pickingDestination by remember { mutableStateOf(false) }
     var pickingDepartureDate by remember { mutableStateOf(false) }
     var pickingReturnDate by remember { mutableStateOf(false) }
-    var showPricesAndForecast by remember { mutableStateOf(false) }
-    var showInAppResults by remember { mutableStateOf(false) }
+    var showPricesAndForecast by rememberSaveable { mutableStateOf(savedSearch.showPricesOpen) }
+    var showInAppResults by rememberSaveable { mutableStateOf(savedSearch.showResultsOpen) }
+    androidx.compose.runtime.SideEffect {
+        sourceIataSaved = sourceAirport.iata
+        destIataSaved = destinationAirport?.iata
+        tripTypeSaved = tripType.name
+        paxSaved = passengerCount
+        cabinSaved = cabinClass.name
+        depIsoSaved = departureDate.toString()
+        retIsoSaved = returnDate.toString()
+        srcOverrideSaved = userOverrodeSource
+        FlightSearchSession.snapshot = FlightSearchSnapshot(
+            tripType, passengerCount, cabinClass, sourceAirport, destinationAirport,
+            userOverrodeSource, departureDate, returnDate, showInAppResults, showPricesAndForecast
+        )
+    }
     var pendingOpenResultsAfterPick by remember { mutableStateOf(false) }
     var swapTurn by remember { mutableFloatStateOf(0f) }
     var fareRefreshNonce by remember { mutableIntStateOf(0) }
@@ -2113,20 +2152,25 @@ private fun openGoogleFlights(
     } else {
         "https://www.google.com/travel/flights?q=${Uri.encode("cheap flights from ${origin.city} (${origin.iata})")}&curr=${currency.code}&hl=en"
     }
-    runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        )
-    }
+    launchExternalUrlInTask(context, url)
 }
 
 private fun openGoogleFlightsDeals(context: Context, origin: AirportMeta) {
     val currency = LiveGoogleFlightsService.currencyForCountry(origin.country)
     val url = "https://www.google.com/travel/flights?q=${Uri.encode("flight deals from ${origin.city} (${origin.iata}) to anywhere")}&curr=${currency.code}&hl=en"
+    launchExternalUrlInTask(context, url)
+}
+
+internal fun launchExternalUrlInTask(context: Context, url: String) {
+    val activity = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
+        .firstOrNull { it is android.app.Activity } as? android.app.Activity
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        if (activity == null) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
     runCatching {
-        context.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        )
+        (activity ?: context).startActivity(intent)
     }
 }
 
