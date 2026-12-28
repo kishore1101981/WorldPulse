@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -58,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,6 +91,7 @@ import com.example.update.AppUpdateNotifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 
 sealed interface AppUpdateStage {
@@ -179,20 +182,44 @@ fun AppUpdateScreen(
     val isDownloading = stage is AppUpdateStage.Downloading
     val isIndeterminate = stage is AppUpdateStage.Downloading && stage.totalBytes <= 0L
 
-    // Automatically stop demo preview if a real download begins
+    // Track smoothed real download pace to stretch/shrink the 20s 4K takeoff/landing/gate video
+    var downloadStartMs by remember { mutableLongStateOf(0L) }
+    var adaptiveSpeedMultiplier by remember { mutableFloatStateOf(1.0f) }
+
     LaunchedEffect(stage) {
         if (stage is AppUpdateStage.Downloading) {
             isFlightDemoActive = false
             isPreviewPaused = false
+            if (downloadStartMs == 0L) {
+                downloadStartMs = SystemClock.elapsedRealtime()
+            }
+            if (stage.totalBytes > 0L && stage.downloadedBytes > 0L) {
+                val elapsedSec = ((SystemClock.elapsedRealtime() - downloadStartMs) / 1000f).coerceAtLeast(0.4f)
+                val bytesPerSec = stage.downloadedBytes.toFloat() / elapsedSec
+                if (bytesPerSec > 1_000f) {
+                    val remainingBytes = (stage.totalBytes - stage.downloadedBytes).coerceAtLeast(0L).toFloat()
+                    val etaSec = (remainingBytes / bytesPerSec).coerceAtLeast(0.5f)
+                    val remainingVideoSec = ((1f - stage.progress) * 20.0f).coerceAtLeast(0.5f)
+                    val rawSpeed = (remainingVideoSec / etaSec).coerceIn(0.25f, 4.0f)
+                    // Gentle exponential smoothing so playback speed never jumps abruptly
+                    adaptiveSpeedMultiplier = (adaptiveSpeedMultiplier * 0.65f + rawSpeed * 0.35f).coerceIn(0.25f, 4.0f)
+                }
+            }
+        } else {
+            downloadStartMs = 0L
+            adaptiveSpeedMultiplier = 1.0f
         }
     }
 
+    val isAdaptiveDownloadSync = isDownloading && !isIndeterminate
+
     // Strict sync mode:
-    // - true: video is paused & seeked to the exact real download % or settled milestone frame
-    // - false: video plays freely and reports its real position (0%..100%) to drive the ring
+    // - isAdaptiveDownloadSync: real download dynamically stretches/shrinks video to match ETA
+    // - syncVideoToExternalProgress: video holds at exact 0%, 96%, or 100% gate frame
+    // - both false: preview/Flight Demo plays smoothly at 1.0x and reports position to the ring
     val syncVideoToExternalProgress = when {
         isFlightDemoActive -> false
-        isDownloading && !isIndeterminate -> true
+        isDownloading && !isIndeterminate -> false
         isDownloading && isIndeterminate -> false
         stage is AppUpdateStage.ReleasePreview -> false
         stage is AppUpdateStage.ReadyToInstall -> true
@@ -215,10 +242,10 @@ fun AppUpdateScreen(
     val activePhase = resolveUpgradeFlightPhase(effectiveProgress)
     val friendlyMessages = remember {
         listOf(
-            "Cleared for takeoff · twin turbofans spooling N1 thrust… 🛫",
-            "Climbing above storm clouds with your fresh WorldPulse build… ☁️",
-            "On final approach · deploying flaps & landing gear… 🛬",
-            "Touchdown & reverse thrust · locking in new optimizations… ✨"
+            "Cleared for takeoff · spooling engines for your fresh WorldPulse build…",
+            "On final approach · aligning with runway & lowering landing gear…",
+            "Touchdown & reverse thrust · locking in new optimizations…",
+            "Taxiing to terminal gate · verifying package integrity…"
         )
     }
     var quoteIndex by remember { mutableIntStateOf(0) }
@@ -243,9 +270,10 @@ fun AppUpdateScreen(
 
     val headline = when {
         isFlightDemoActive -> when (activePhase) {
-            UpgradeFlightPhase.TAKEOFF -> "First 50%: Runway takeoff & climb…"
-            UpgradeFlightPhase.LANDING -> "Next 50%: Final approach flare & touchdown…"
-            UpgradeFlightPhase.LANDED -> "Touchdown complete! Smooth arrival at 100%."
+            UpgradeFlightPhase.TAKEOFF -> "0–30%: Runway takeoff & twilight climb…"
+            UpgradeFlightPhase.LANDING -> "30–65%: Final approach & wet-runway touchdown…"
+            UpgradeFlightPhase.GATE -> "65–100%: Taxiing to terminal gate…"
+            UpgradeFlightPhase.LANDED -> "Arrived at gate! Smooth touchdown at 100%."
         }
         stage is AppUpdateStage.Downloading -> friendlyMessages[quoteIndex]
         stage is AppUpdateStage.ReleasePreview -> "WorldPulse is up to date & cleared for departure."
@@ -358,14 +386,16 @@ fun AppUpdateScreen(
                 }
             }
 
-            // Full-screen transparent flight video layer synced tightly with download % / ring
+            // Full-screen transparent 4K takeoff/landing/gate video stretching or shrinking to download pace
             UpdateBackgroundVideoLayer(
                 targetProgress = effectiveProgress,
                 syncToExternalProgress = syncVideoToExternalProgress,
+                isAdaptiveDownloadSync = isAdaptiveDownloadSync,
+                targetSpeedMultiplier = adaptiveSpeedMultiplier,
                 isPaused = isPreviewPaused,
                 isMuted = isAudioMuted,
                 loopPlayback = !isFlightDemoActive,
-                videoAlpha = if (isLightBg) 0.30f else 0.48f,
+                videoAlpha = if (isLightBg) 0.32f else 0.52f,
                 scrimColor = bgColor,
                 isLightBackground = isLightBg,
                 restartSignal = videoRestartSignal,
@@ -585,11 +615,37 @@ fun AppUpdateScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
+                    val speedLabel = remember(adaptiveSpeedMultiplier, isAdaptiveDownloadSync) {
+                        if (!isAdaptiveDownloadSync) {
+                            "4K Video"
+                        } else {
+                            val formatted = String.format(Locale.US, "%.1f×", adaptiveSpeedMultiplier)
+                            when {
+                                adaptiveSpeedMultiplier < 0.85f -> "$formatted stretched"
+                                adaptiveSpeedMultiplier > 1.25f -> "$formatted accelerated"
+                                else -> "$formatted synced"
+                            }
+                        }
+                    }
+
                     Text(
-                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · ${if (isDownloading) "Live APK Sync" else "Synced Video"}",
+                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · $speedLabel",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = secondaryText,
                         textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Compact Takeoff -> Landing -> Gate progress indicator directly mapped to 0%–100%
+                    FlightPhaseTimelineStrip(
+                        progress = effectiveProgress,
+                        activePhase = activePhase,
+                        accentColor = accentWave,
+                        pillColor = pillColor,
+                        borderColor = borderColor,
+                        textColor = primaryText,
+                        mutedColor = secondaryText
                     )
 
                     if (showPreviewControls) {
@@ -836,6 +892,69 @@ fun AppUpdateScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FlightPhaseTimelineStrip(
+    progress: Float,
+    activePhase: UpgradeFlightPhase,
+    accentColor: Color,
+    pillColor: Color,
+    borderColor: Color,
+    textColor: Color,
+    mutedColor: Color
+) {
+    val clamped = progress.coerceIn(0f, 1f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(pillColor)
+            .border(0.8.dp, borderColor, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .testTag("update_flight_phase_strip"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(accentColor.copy(alpha = 0.18f))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(accentColor)
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Takeoff 0%",
+                fontSize = 10.sp,
+                fontWeight = if (activePhase == UpgradeFlightPhase.TAKEOFF) FontWeight.Bold else FontWeight.Medium,
+                color = if (activePhase == UpgradeFlightPhase.TAKEOFF) accentColor else mutedColor
+            )
+            Text(
+                text = "Landing 30%",
+                fontSize = 10.sp,
+                fontWeight = if (activePhase == UpgradeFlightPhase.LANDING) FontWeight.Bold else FontWeight.Medium,
+                color = if (activePhase == UpgradeFlightPhase.LANDING) accentColor else mutedColor
+            )
+            Text(
+                text = "Gate 65–100%",
+                fontSize = 10.sp,
+                fontWeight = if (activePhase == UpgradeFlightPhase.GATE || activePhase == UpgradeFlightPhase.LANDED) FontWeight.Bold else FontWeight.Medium,
+                color = if (activePhase == UpgradeFlightPhase.GATE || activePhase == UpgradeFlightPhase.LANDED) textColor else mutedColor
+            )
         }
     }
 }

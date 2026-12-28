@@ -4,6 +4,7 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import android.net.Uri
 import android.os.Build
 import android.view.Surface
@@ -38,39 +39,45 @@ enum class UpgradeFlightPhase(
     val shortTitle: String,
     val detailCaption: String
 ) {
-    TAKEOFF("TAKEOFF 0–50%", "Takeoff roll, climb & package transfer"),
-    LANDING("LANDING 50–100%", "Final approach, runway touchdown & verification"),
-    LANDED("LANDED · 100%", "Update arrived & ready at gate")
+    TAKEOFF("TAKEOFF 0–30%", "Takeoff roll & climb out"),
+    LANDING("LANDING 30–65%", "Final approach & runway touchdown"),
+    GATE("GATE 65–100%", "Taxiing to terminal gate & verification"),
+    LANDED("LANDED · 100%", "Arrived at gate & ready to install")
 }
 
 /**
- * Computes the active flight phase directly from upgrade progress (0f..1f).
+ * Computes the active flight phase directly from the 4K takeoff/landing/gate video progress (0f..1f).
  */
 fun resolveUpgradeFlightPhase(progress: Float): UpgradeFlightPhase {
     val p = progress.coerceIn(0f, 1f)
     return when {
         p >= 0.995f -> UpgradeFlightPhase.LANDED
-        p < 0.50f -> UpgradeFlightPhase.TAKEOFF
-        else -> UpgradeFlightPhase.LANDING
+        p < 0.30f -> UpgradeFlightPhase.TAKEOFF
+        p < 0.65f -> UpgradeFlightPhase.LANDING
+        else -> UpgradeFlightPhase.GATE
     }
 }
 
 /**
- * Full-screen transparent background video layer playing the bundled
- * `res/raw/update_cinema_video.mp4` (1280×720 H.264/AAC) inside a center-cropped
- * [TextureView] behind the App Update screen UI.
+ * Full-screen transparent 4K background video layer playing the bundled
+ * `res/raw/update_cinema_video.mp4` (3840×2160 H.264/AAC, 20.0s takeoff -> landing -> gate)
+ * inside a center-cropped [TextureView] behind the App Update screen UI.
  *
- * Sync modes:
- * - When [syncToExternalProgress] is `true`, free playback is paused and the video frame is
- *   strictly seeked to [targetProgress] (used for real APK download % and settled states).
- * - When [syncToExternalProgress] is `false`, the video plays smoothly (looping when
- *   [loopPlayback] is `true`) and reports its real `currentPosition / duration` via
- *   [onPlaybackProgressChanged] so the UI progress ring stays locked to the video frame.
+ * Sync & dynamic stretch/shrink modes:
+ * - When [isAdaptiveDownloadSync] is `true`, the video **plays continuously while dynamically
+ *   stretching (down to 0.25x) or shrinking (up to 4.0x)** using `PlaybackParams` to match the
+ *   actual download pace ([targetSpeedMultiplier]), gently seeking only if drift exceeds ~4%.
+ * - When [syncToExternalProgress] is `true` (settled states like Ready 0%, Permission 96%,
+ *   Landed 100%), free playback is paused and the video frame holds exactly at [targetProgress].
+ * - When both are `false` (ReleasePreview / Flight Demo), the video plays smoothly at 1.0x and
+ *   reports `currentPosition / duration` via [onPlaybackProgressChanged] so the ring stays locked.
  */
 @Composable
 fun UpdateBackgroundVideoLayer(
     targetProgress: Float,
     syncToExternalProgress: Boolean,
+    isAdaptiveDownloadSync: Boolean = false,
+    targetSpeedMultiplier: Float = 1.0f,
     isPaused: Boolean,
     isMuted: Boolean,
     loopPlayback: Boolean,
@@ -86,8 +93,12 @@ fun UpdateBackgroundVideoLayer(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val clampedTarget = targetProgress.coerceIn(0f, 1f)
+    val clampedSpeed = targetSpeedMultiplier.coerceIn(0.25f, 4.0f)
+
     val currentTargetProgress by rememberUpdatedState(clampedTarget)
     val currentSyncExternal by rememberUpdatedState(syncToExternalProgress)
+    val currentAdaptiveDownload by rememberUpdatedState(isAdaptiveDownloadSync)
+    val currentTargetSpeed by rememberUpdatedState(clampedSpeed)
     val currentIsPaused by rememberUpdatedState(isPaused)
     val currentIsMuted by rememberUpdatedState(isMuted)
     val currentLoopPlayback by rememberUpdatedState(loopPlayback)
@@ -99,25 +110,47 @@ fun UpdateBackgroundVideoLayer(
     var videoDurationMs by remember { mutableLongStateOf(0L) }
     var lastSeekTargetMs by remember { mutableLongStateOf(-1L) }
 
-    // Ensure looping flag stays aligned with the current mode (ReleasePreview vs single Flight Demo)
-    LaunchedEffect(mediaPlayer, isVideoPrepared, loopPlayback) {
+    // Ensure looping flag stays aligned with the current mode
+    LaunchedEffect(mediaPlayer, isVideoPrepared, loopPlayback, isAdaptiveDownloadSync) {
         val player = mediaPlayer ?: return@LaunchedEffect
         if (!isVideoPrepared) return@LaunchedEffect
-        runCatching { player.isLooping = loopPlayback }
+        runCatching { player.isLooping = !isAdaptiveDownloadSync && loopPlayback }
     }
 
-    // Apply mute state; silence during external frame-scrubbing so seeks never burst audio
-    LaunchedEffect(mediaPlayer, isVideoPrepared, isMuted, syncToExternalProgress) {
+    // Apply mute state; silence when playback speed stretches/shrinks significantly to avoid pitch artifacts
+    LaunchedEffect(mediaPlayer, isVideoPrepared, isMuted, syncToExternalProgress, isAdaptiveDownloadSync, clampedSpeed) {
         val player = mediaPlayer ?: return@LaunchedEffect
         if (!isVideoPrepared) return@LaunchedEffect
-        val vol = if (isMuted || syncToExternalProgress) 0f else 1f
+        val speedDistorted = isAdaptiveDownloadSync && (clampedSpeed < 0.72f || clampedSpeed > 1.45f)
+        val vol = if (isMuted || syncToExternalProgress || speedDistorted) 0f else 1f
         runCatching { player.setVolume(vol, vol) }
     }
 
-    // Handle external-progress sync mode (real download %, ready 0%, landed 100%)
-    LaunchedEffect(mediaPlayer, isVideoPrepared, syncToExternalProgress, clampedTarget, videoDurationMs) {
+    // Dynamically stretch or shrink playback speed during an active real download
+    LaunchedEffect(mediaPlayer, isVideoPrepared, isAdaptiveDownloadSync, clampedSpeed, clampedTarget, videoDurationMs) {
         val player = mediaPlayer ?: return@LaunchedEffect
-        if (!isVideoPrepared || !syncToExternalProgress) return@LaunchedEffect
+        if (!isVideoPrepared || !isAdaptiveDownloadSync) return@LaunchedEffect
+        val dur = videoDurationMs.takeIf { it > 0L } ?: return@LaunchedEffect
+        runCatching {
+            val desiredMs = computeSeekFrameMs(clampedTarget, dur)
+            val currentPos = player.currentPosition.toLong().coerceIn(0L, dur)
+            // Resync gently only if real download % drifted significantly from current video frame
+            val driftToleranceMs = (dur * 0.045f).toLong().coerceAtLeast(650L)
+            if (abs(currentPos - desiredMs) > driftToleranceMs) {
+                lastSeekTargetMs = desiredMs
+                seekPlayerSafely(player, desiredMs)
+            }
+            applyPlaybackSpeedSafely(player, clampedSpeed)
+            if (!player.isPlaying) {
+                player.start()
+            }
+        }
+    }
+
+    // Handle external-progress static frame hold mode (Ready 0%, Permission 96%, Landed 100%)
+    LaunchedEffect(mediaPlayer, isVideoPrepared, syncToExternalProgress, isAdaptiveDownloadSync, clampedTarget, videoDurationMs) {
+        val player = mediaPlayer ?: return@LaunchedEffect
+        if (!isVideoPrepared || !syncToExternalProgress || isAdaptiveDownloadSync) return@LaunchedEffect
         val duration = videoDurationMs.takeIf { it > 0L } ?: return@LaunchedEffect
         runCatching {
             if (player.isPlaying) {
@@ -132,13 +165,14 @@ fun UpdateBackgroundVideoLayer(
         }
     }
 
-    // Handle free-playing mode (ReleasePreview loop or Flight Demo once) + live % reporting
-    LaunchedEffect(mediaPlayer, isVideoPrepared, syncToExternalProgress, isPaused, loopPlayback) {
+    // Handle normal preview mode (ReleasePreview loop or Flight Demo once) + live % reporting
+    LaunchedEffect(mediaPlayer, isVideoPrepared, syncToExternalProgress, isAdaptiveDownloadSync, isPaused, loopPlayback) {
         val player = mediaPlayer ?: return@LaunchedEffect
-        if (!isVideoPrepared || syncToExternalProgress) return@LaunchedEffect
+        if (!isVideoPrepared || syncToExternalProgress || isAdaptiveDownloadSync) return@LaunchedEffect
 
         lastSeekTargetMs = -1L
         runCatching {
+            applyPlaybackSpeedSafely(player, 1.0f)
             if (isPaused) {
                 if (player.isPlaying) player.pause()
             } else {
@@ -146,8 +180,8 @@ fun UpdateBackgroundVideoLayer(
             }
         }
 
-        // Poll actual decoded playback position so the progress ring & % never drift from the video
-        while (!currentSyncExternal && isVideoPrepared) {
+        // Poll decoded playback position so progress ring stays locked to the video frame
+        while (!currentSyncExternal && !currentAdaptiveDownload && isVideoPrepared) {
             val dur = videoDurationMs.takeIf { it > 0L } ?: runCatching { player.duration.toLong() }.getOrDefault(0L)
             if (dur > 0L) {
                 val pos = runCatching { player.currentPosition.toLong() }.getOrDefault(0L).coerceIn(0L, dur)
@@ -166,9 +200,10 @@ fun UpdateBackgroundVideoLayer(
         runCatching {
             lastSeekTargetMs = 0L
             seekPlayerSafely(player, 0L)
-            if (!currentSyncExternal) {
+            if (!currentSyncExternal && !currentAdaptiveDownload) {
                 currentOnProgress(0f)
                 if (!currentIsPaused && !player.isPlaying) {
+                    applyPlaybackSpeedSafely(player, 1.0f)
                     player.start()
                 }
             }
@@ -185,7 +220,13 @@ fun UpdateBackgroundVideoLayer(
                     if (player.isPlaying) player.pause()
                 }
                 Lifecycle.Event.ON_RESUME -> runCatching {
-                    if (!currentSyncExternal && !currentIsPaused && !player.isPlaying) {
+                    if (currentAdaptiveDownload) {
+                        if (videoDurationMs > 0L) {
+                            seekPlayerSafely(player, computeSeekFrameMs(currentTargetProgress, videoDurationMs))
+                        }
+                        applyPlaybackSpeedSafely(player, currentTargetSpeed)
+                        if (!player.isPlaying) player.start()
+                    } else if (!currentSyncExternal && !currentIsPaused && !player.isPlaying) {
                         player.start()
                     } else if (currentSyncExternal && videoDurationMs > 0L) {
                         seekPlayerSafely(player, computeSeekFrameMs(currentTargetProgress, videoDurationMs))
@@ -255,9 +296,9 @@ fun UpdateBackgroundVideoLayer(
                                     )
                                     setDataSource(viewCtx, videoUri)
                                     setSurface(surface)
-                                    isLooping = currentLoopPlayback
+                                    isLooping = !currentAdaptiveDownload && currentLoopPlayback
                                     setOnCompletionListener {
-                                        if (!currentSyncExternal && !currentLoopPlayback) {
+                                        if (!currentSyncExternal && !currentAdaptiveDownload && !currentLoopPlayback) {
                                             currentOnProgress(1f)
                                             currentOnCompleted?.invoke()
                                         }
@@ -275,12 +316,23 @@ fun UpdateBackgroundVideoLayer(
                                             viewWidth = width,
                                             viewHeight = height
                                         )
-                                        if (currentSyncExternal && dur > 0L) {
-                                            val initialMs = computeSeekFrameMs(currentTargetProgress, dur)
-                                            lastSeekTargetMs = initialMs
-                                            seekPlayerSafely(mp, initialMs)
-                                        } else if (!currentSyncExternal && !currentIsPaused) {
-                                            mp.start()
+                                        when {
+                                            currentAdaptiveDownload && dur > 0L -> {
+                                                val initialMs = computeSeekFrameMs(currentTargetProgress, dur)
+                                                lastSeekTargetMs = initialMs
+                                                seekPlayerSafely(mp, initialMs)
+                                                applyPlaybackSpeedSafely(mp, currentTargetSpeed)
+                                                mp.start()
+                                            }
+                                            currentSyncExternal && dur > 0L -> {
+                                                val initialMs = computeSeekFrameMs(currentTargetProgress, dur)
+                                                lastSeekTargetMs = initialMs
+                                                seekPlayerSafely(mp, initialMs)
+                                            }
+                                            !currentIsPaused -> {
+                                                applyPlaybackSpeedSafely(mp, 1.0f)
+                                                mp.start()
+                                            }
                                         }
                                     }
                                     setOnVideoSizeChangedListener { _, vw, vh ->
@@ -356,11 +408,20 @@ fun UpdateBackgroundVideoLayer(
     }
 }
 
+private fun applyPlaybackSpeedSafely(player: MediaPlayer, speed: Float) {
+    val safeSpeed = speed.coerceIn(0.25f, 4.0f)
+    runCatching {
+        val params = player.playbackParams ?: PlaybackParams()
+        params.speed = safeSpeed
+        params.pitch = 1.0f
+        player.playbackParams = params
+    }
+}
+
 private fun computeSeekFrameMs(progress: Float, durationMs: Long): Long {
     if (durationMs <= 0L) return 0L
     val clamped = progress.coerceIn(0f, 1f)
-    // Hold slightly before the final container boundary so the 100% landed checkmark frame renders cleanly
-    val maxFrameMs = (durationMs - 450L).coerceAtLeast(0L)
+    val maxFrameMs = (durationMs - 250L).coerceAtLeast(0L)
     return if (clamped >= 0.995f) {
         maxFrameMs
     } else {
