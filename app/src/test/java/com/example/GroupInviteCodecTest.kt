@@ -390,4 +390,118 @@ class GroupInviteCodecTest {
         }
     }
 
+    @Test
+    fun liveGoogleFlights_thailandRouteCalibrationRejectsImpossibleDetoursAndUpdatesByDate() {
+        val maa = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
+        val dmk = LiveFlightRadarService.knownAirports.first { it.iata == "DMK" }
+        val bkk = LiveFlightRadarService.knownAirports.first { it.iata == "BKK" }
+
+        val peakSoon = com.example.data.remote.LiveGoogleFlightsService.buildCalibratedCorridorQuote(
+            origin = maa,
+            dest = dmk,
+            departureDate = java.time.LocalDate.now().plusDays(2),
+            returnDate = java.time.LocalDate.now().plusDays(7),
+            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY
+        )
+        val advanceFeb = com.example.data.remote.LiveGoogleFlightsService.buildCalibratedCorridorQuote(
+            origin = maa,
+            dest = dmk,
+            departureDate = java.time.LocalDate.now().plusDays(35),
+            returnDate = java.time.LocalDate.now().plusDays(40),
+            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY
+        )
+
+        // Different booking dates must dynamically update fares
+        assertTrue(
+            "Expected near-term departure fare (${peakSoon.lowestPriceLocal}) > 35-day advance (${advanceFeb.lowestPriceLocal})",
+            peakSoon.lowestPriceLocal > advanceFeb.lowestPriceLocal
+        )
+
+        // Real MAA -> DMK nonstop carrier is Thai AirAsia (FD), never Singapore Airlines nonstop or IST/DXB/DOH detours
+        assertTrue(peakSoon.offers.any { it.carrierCode == "FD" && it.isNonstop })
+        assertTrue(peakSoon.offers.none { it.transitHubIata in setOf("IST", "DXB", "DOH", "FRA") })
+        assertTrue(peakSoon.offers.all { offer ->
+            offer.isNonstop || offer.durationMinutes >= 340
+        })
+
+        // MAA -> BKK should surface real nonstop operators (6E / AI / TG)
+        val bkkQuote = com.example.data.remote.LiveGoogleFlightsService.buildCalibratedCorridorQuote(
+            origin = maa,
+            dest = bkk,
+            departureDate = java.time.LocalDate.now().plusDays(15),
+            returnDate = java.time.LocalDate.now().plusDays(20),
+            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY
+        )
+        assertTrue(bkkQuote.offers.any { it.isNonstop && it.carrierCode in setOf("6E", "AI", "TG") })
+        assertTrue(peakSoon.googleFlightsUrl.startsWith("https://www.google.com/travel/flights?tfs="))
+        assertTrue(peakSoon.googleFlightsUrl.contains("curr=INR"))
+    }
+
+    @Test
+    fun liveGoogleFlights_parsesEmbeddedDs1PayloadAccurately() {
+        val maa = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
+        val dmk = LiveFlightRadarService.knownAirports.first { it.iata == "DMK" }
+        val depDate = java.time.LocalDate.of(2027, 1, 12)
+        val retDate = java.time.LocalDate.of(2027, 1, 17)
+
+        val mockDs1Html = """
+            <html><head></head><body><script>
+            AF_initDataCallback({key: 'ds:1', hash: '1', data: [
+              null,
+              null,
+              [[
+                [[null, ["FD"], [
+                  [null, null, null, "MAA", null, null, "DMK", null, [23, 5], null, [4, 25], 200, null, null, null, null, null, "Airbus A320", null, null, null, null, ["FD", "154", null, "Thai AirAsia"]],
+                ], null, null, null, null, null, null, 200, null, null, null, [], null, null, null, null, null, null, null, null, [null, null, null, null, -8]],
+                [null, 17850]],
+                [[null, ["6E"], [
+                  [null, null, null, "MAA", null, null, "BLR", null, [6, 15], null, [7, 25], 70, null, null, null, null, null, "Airbus A320neo", null, null, null, null, ["6E", "412", null, "IndiGo"]],
+                  [null, null, null, "BLR", null, null, "DMK", null, [9, 30], null, [14, 55], 235, null, null, null, null, null, "Airbus A320neo", null, null, null, null, ["6E", "1053", null, "IndiGo"]]
+                ], null, null, null, null, null, null, 430, null, null, null, [[125]], null, null, null, null, null, null, null, null, [null, null, null, null, 0]],
+                [null, 21400]]
+              ]],
+              null,
+              null,
+              [[16900], [24800]]
+            ], sideChannel: {}});
+            </script></body></html>
+        """.trimIndent()
+
+        val parsed = com.example.data.remote.LiveGoogleFlightsService.parseGoogleFlightsHtml(
+            html = mockDs1Html,
+            origin = maa,
+            dest = dmk,
+            departureDate = depDate,
+            returnDate = retDate,
+            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY,
+            currency = com.example.data.remote.CurrencyDescriptor("INR", "₹", 85.5),
+            usdRate = 85.5,
+            isLiveFx = true,
+            distanceKm = 2212,
+            isDomestic = false,
+            googleUrl = "https://www.google.com/travel/flights?tfs=mock"
+        )
+
+        assertNotNull(parsed)
+        assertEquals(com.example.data.remote.FareDataSource.LIVE_GOOGLE_FLIGHTS, parsed!!.dataSource)
+        assertEquals(17850, parsed.lowestPriceLocal)
+        assertEquals(2, parsed.offers.size)
+        assertEquals("FD", parsed.offers.first().carrierCode)
+        assertEquals("Thai AirAsia", parsed.offers.first().airline)
+        assertTrue(parsed.offers.first().isNonstop)
+        assertEquals("11:05 PM", parsed.offers.first().departTime)
+        assertEquals("6E", parsed.offers[1].carrierCode)
+        assertEquals("BLR", parsed.offers[1].transitHubIata)
+        assertEquals(16900, parsed.typicalLowLocal)
+        assertEquals(24800, parsed.typicalHighLocal)
+    }
+
 }

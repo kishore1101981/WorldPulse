@@ -37,6 +37,20 @@ class FlightWidgetProvider : AppWidgetProvider() {
                 setTextViewText(R.id.widget_flight_title, snap.title)
                 setTextViewText(R.id.widget_flight_subtitle, snap.subtitle)
                 setTextViewText(R.id.widget_flight_badge, snap.badge)
+                val hasSchedule = snap.departureTime.isNotBlank() || snap.scheduleLabel.isNotBlank()
+                if (hasSchedule) {
+                    val depText = if (snap.departureTime.isNotBlank()) {
+                        "DEP: ${snap.departureTime}"
+                    } else "DEP: Live"
+                    val arrText = if (snap.arrivalTime.isNotBlank()) {
+                        "ARR: ${snap.arrivalTime}"
+                    } else "ARR: En Route"
+                    setTextViewText(R.id.widget_flight_departure, depText)
+                    setTextViewText(R.id.widget_flight_arrival, arrText)
+                    setViewVisibility(R.id.widget_flight_schedule_box, android.view.View.VISIBLE)
+                } else {
+                    setViewVisibility(R.id.widget_flight_schedule_box, android.view.View.GONE)
+                }
                 val serviceIntent = Intent(context, RecentFlightWidgetService::class.java).apply {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
                     data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
@@ -90,6 +104,12 @@ class OverheadFlightWidgetProvider : AppWidgetProvider() {
                 setTextViewText(R.id.widget_overhead_title, titleText)
                 setTextViewText(R.id.widget_overhead_route, routeText)
                 setTextViewText(R.id.widget_overhead_telemetry, telemetryText)
+                if (enabled && snap != null && snap.scheduleLabel.isNotBlank()) {
+                    setTextViewText(R.id.widget_overhead_schedule, snap.scheduleLabel)
+                    setViewVisibility(R.id.widget_overhead_schedule, android.view.View.VISIBLE)
+                } else {
+                    setViewVisibility(R.id.widget_overhead_schedule, android.view.View.GONE)
+                }
                 setViewVisibility(
                     R.id.widget_overhead_label_flipper,
                     if (enabled) android.view.View.VISIBLE else android.view.View.GONE

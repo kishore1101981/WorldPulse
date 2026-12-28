@@ -349,13 +349,30 @@ fun UpgradeFlightCinemaStage(
                         )
                     }
 
+                    // Solid Asphalt Runway Strip visible at all times (Takeoff & Landing)
+                    val horizonY = h * 0.56f
+                    val runwayPath = Path().apply {
+                        moveTo(w * 0.32f, horizonY)
+                        lineTo(w * 0.68f, horizonY)
+                        lineTo(w * 0.94f, h)
+                        lineTo(w * 0.06f, h)
+                        close()
+                    }
+                    drawPath(
+                        path = runwayPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(Color(0xFF0B132B), Color(0xFF1E293B), Color(0xFF070C18)),
+                            startY = horizonY,
+                            endY = h
+                        )
+                    )
+
                     // 3D Runway perspective centerline & edge lights chasing under aircraft
                     val runwayFlowSpeed = if (p < 0.50f) {
                         0.4f + (p / 0.50f) * 2.1f
                     } else {
                         (2.2f * (1f - ((p - 0.50f) / 0.50f).pow(0.85f))).coerceAtLeast(0.08f)
                     }
-                    val horizonY = h * 0.56f
                     val lightRows = 10
                     for (r in 0 until lightRows) {
                         val rawZ = ((r.toFloat() / lightRows) + clockSec * runwayFlowSpeed) % 1f
@@ -469,8 +486,8 @@ fun UpgradeFlightCinemaStage(
                         val approachT = ((p - 0.50f) / 0.34f).coerceIn(0f, 1f)
                         val rolloutT = ((p - 0.84f) / 0.16f).coerceIn(0f, 1f)
 
-                        val planeX = w * (0.20f + approachT * 0.36f + rolloutT.pow(0.75f) * 0.26f)
-                        val planeY = h * (0.24f + approachT.pow(0.92f) * 0.45f)
+                        val planeX = w * (0.22f + approachT * 0.34f + rolloutT.pow(0.75f) * 0.28f)
+                        val planeY = h * (0.40f + approachT.pow(0.85f) * 0.29f)
                         val pitchDeg = when {
                             p < 0.77f -> 6.5f // Nose slightly low / level on stabilized glideslope
                             p < 0.85f -> 6.5f - ((p - 0.77f) / 0.08f) * 12.5f // Nose-up flare

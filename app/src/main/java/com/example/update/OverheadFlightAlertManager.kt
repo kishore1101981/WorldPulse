@@ -321,12 +321,18 @@ object OverheadFlightAlertManager {
             if (candidate == candidates.first()) {
                 val (title, bigText) = formatFlightNotificationContent(enriched, candidate.distanceKm)
                 val lines = bigText.lines()
+                val oIata = enriched.route?.originIata.orEmpty()
+                val dIata = enriched.route?.destinationIata.orEmpty()
+                val schedLabel = if (oIata.isNotBlank() && dIata.isNotBlank()) "DEP ($oIata) ➔ ARR ($dIata)" else ""
                 WidgetDataBridge.saveOverheadFlight(
                     context = appContext,
                     title = title,
                     route = lines.getOrElse(0) { "" },
                     telemetry = lines.drop(1).joinToString(" · "),
-                    updatedAtMillis = nowMs
+                    updatedAtMillis = nowMs,
+                    departureAirport = oIata,
+                    arrivalAirport = dIata,
+                    scheduleLabel = schedLabel
                 )
             }
         }

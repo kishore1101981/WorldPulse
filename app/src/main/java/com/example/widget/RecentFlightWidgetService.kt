@@ -18,6 +18,12 @@ class RecentFlightWidgetService : RemoteViewsService() {
             return RemoteViews(packageName, R.layout.widget_recent_flight_row).apply {
                 setTextViewText(R.id.recent_flight_title, flight.title)
                 setTextViewText(R.id.recent_flight_subtitle, flight.subtitle)
+                if (flight.scheduleLabel.isNotBlank()) {
+                    setTextViewText(R.id.recent_flight_schedule, flight.scheduleLabel)
+                    setViewVisibility(R.id.recent_flight_schedule, android.view.View.VISIBLE)
+                } else {
+                    setViewVisibility(R.id.recent_flight_schedule, android.view.View.GONE)
+                }
             }
         }
         override fun getLoadingView(): RemoteViews? = null

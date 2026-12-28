@@ -578,7 +578,7 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFF34D399)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
+                version = "v3.13.28",
                 uniqueName = "Glass Horizon & Ringtone Pulse",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
@@ -602,6 +602,30 @@ object AppEvolutionTimeline {
                     "Removed redundant High-Contrast theme duplicate"
                 ),
                 accentColor = Color(0xFF38BDF8)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Live Airfare Sync",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Live Google Flights Airfare & FX Sync",
+                    "Verified Regional Carriers & Hubs (No Fake Detours)",
+                    "Date-Responsive 14-Day Forecast & Refresh"
+                ),
+                tagline = "Real-time Google Flights fare lookup, verified airline corridors, and date-responsive pricing",
+                newFeatures = listOf(
+                    "Live Google Flights search parser & tfs URL engine paired with real-time FX currency conversion",
+                    "One-tap Refresh Fares controls in Flight Search and Search Results with live fetch status & timestamps"
+                ),
+                improvements = listOf(
+                    "Corridor-accurate airlines for Thailand & SE Asia (Thai AirAsia on DMK, IndiGo/Air India/Thai Airways on BKK) plus real great-circle leg durations",
+                    "14-day forecast bars and price advisories synced to travel dates and advance-booking seasonality"
+                ),
+                fixes = listOf(
+                    "Fixed static frozen Thailand trip airfares that failed to update across dates",
+                    "Removed geographically impossible westward transit detours and phantom nonstop carriers on regional routes"
+                ),
+                accentColor = Color(0xFF34D399)
             )
         )
     }

@@ -387,6 +387,22 @@ private fun QuickPocketApp(
                     viewModel.selectMode(AppMode.TRANSLATE)
                 }
 
+                val syncRouteTravelContext: (String, String, String) -> Unit = { currencyCode, src, tgt ->
+                    if (currencyCode.isNotBlank()) {
+                        viewModel.setForeignCurrency(currencyCode)
+                    }
+                    if (tgt.isNotBlank()) {
+                        val effectiveSrc = if (src.isNotBlank() && !src.equals(tgt, ignoreCase = true)) {
+                            src
+                        } else if (state.sourceLang.equals(tgt, ignoreCase = true) && !tgt.equals("en", ignoreCase = true)) {
+                            "en"
+                        } else {
+                            state.sourceLang
+                        }
+                        viewModel.setLanguages(effectiveSrc, tgt)
+                    }
+                }
+
                 AnimatedContent(
                     targetState = state.activeMode,
                     transitionSpec = {
@@ -424,7 +440,8 @@ private fun QuickPocketApp(
                             activeTheme = state.selectedTheme,
                             onOpenLiveMap = { viewModel.selectMode(AppMode.LIVE_MAP) },
                             onBranchToConvert = branchToConvert,
-                            onBranchToTranslate = branchToTranslate
+                            onBranchToTranslate = branchToTranslate,
+                            onSyncRouteContext = syncRouteTravelContext
                         )
 
                         AppMode.LIVE_MAP -> LiveMapScreen(

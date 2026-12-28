@@ -639,6 +639,16 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Live Google Flights Airfare Sync & Corridor Accuracy",
+                    highlights = listOf(
+                        "Connected Flight Search & In-App Results to live Google Flights search data + real-time currency FX conversion with manual Refresh controls and timestamps.",
+                        "Calibrated Thailand and regional corridors so MAA → DMK displays real nonstop Thai AirAsia (FD) & BKK/KUL/SIN options with true multi-leg great-circle durations, eliminating impossible westward detours.",
+                        "Synced the 14-day forecast chart, cabin fare tiers, and Price Advisory range directly to selected dates, advance-booking demand, and Google Flights URLs."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.28",
                     date = "Keyless Maps, 13 Phone Ringtones, Realistic Flight Upgrade & 8 Glass Themes",
                     highlights = listOf(
                         "Fixed Live Flight Radar & Route Maps so world, dark, satellite, and topo map tiles load directly via keyless ArcGIS and OpenStreetMap sources with zero API-key watermarks.",

@@ -57,9 +57,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "Keyless Live Radar Maps: Fixed map tiles to stream cleanly via keyless ArcGIS & OpenStreetMap layers without API key prompts.",
-        "13 Iconic Phone Ringtones & 1× 3D Timeline: Silent Easter Egg default with selectable Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, and OnePlus/Pixel audio plus larger 1× animations.",
-        "Realistic Upgrade Flight & 8 Glass Themes: Animated runway takeoff & flare landing without text clutter inside the larger wavy ring, plus 6 new translucent Glass Effect theme packs."
+        "Live Google Flights Fare Sync: Updated Flight Search & Results with live Google Flights data, real-time FX conversion, and one-tap Refresh Fares controls.",
+        "Accurate Thailand & Global Corridors: Fixed India–Thailand & regional routes to reflect real nonstop carriers (Thai AirAsia on DMK, IndiGo/Air India/Thai Airways on BKK) and true connecting leg times.",
+        "Date-Responsive 14-Day Forecast: Forecast bars and Price Advisories now dynamically respond to travel dates, season, and advance booking windows."
     )
 
     /**

@@ -22,6 +22,14 @@ object WidgetDataBridge {
     private const val KEY_OVERHEAD_ROUTE = "overhead_route"
     private const val KEY_OVERHEAD_TELEMETRY = "overhead_telemetry"
     private const val KEY_OVERHEAD_UPDATED_MS = "overhead_updated_ms"
+    private const val KEY_FLIGHT_DEP_TIME = "flight_dep_time"
+    private const val KEY_FLIGHT_ARR_TIME = "flight_arr_time"
+    private const val KEY_FLIGHT_DEP_AIRPORT = "flight_dep_airport"
+    private const val KEY_FLIGHT_ARR_AIRPORT = "flight_arr_airport"
+    private const val KEY_FLIGHT_SCHEDULE = "flight_schedule"
+    private const val KEY_OVERHEAD_DEP_TIME = "overhead_dep_time"
+    private const val KEY_OVERHEAD_ARR_TIME = "overhead_arr_time"
+    private const val KEY_OVERHEAD_SCHEDULE = "overhead_schedule"
 
     data class CurrencyWidgetSnapshot(
         val foreignCode: String,
@@ -33,14 +41,24 @@ object WidgetDataBridge {
     data class FlightWidgetSnapshot(
         val title: String,
         val subtitle: String,
-        val badge: String
+        val badge: String,
+        val departureTime: String = "",
+        val arrivalTime: String = "",
+        val departureAirport: String = "",
+        val arrivalAirport: String = "",
+        val scheduleLabel: String = ""
     )
 
     data class OverheadWidgetSnapshot(
         val title: String,
         val route: String,
         val telemetry: String,
-        val updatedAtMillis: Long
+        val updatedAtMillis: Long,
+        val departureTime: String = "",
+        val arrivalTime: String = "",
+        val departureAirport: String = "",
+        val arrivalAirport: String = "",
+        val scheduleLabel: String = ""
     )
 
     fun saveCurrencyRate(
@@ -94,15 +112,36 @@ object WidgetDataBridge {
         context: Context,
         title: String,
         subtitle: String,
-        badge: String = "LIVE"
+        badge: String = "LIVE",
+        departureTime: String = "",
+        arrivalTime: String = "",
+        departureAirport: String = "",
+        arrivalAirport: String = "",
+        scheduleLabel: String = ""
     ) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val computedSchedule = scheduleLabel.ifBlank {
+            if (departureTime.isNotBlank() && arrivalTime.isNotBlank()) {
+                val depLoc = if (departureAirport.isNotBlank()) " ($departureAirport)" else ""
+                val arrLoc = if (arrivalAirport.isNotBlank()) " ($arrivalAirport)" else ""
+                "DEP $departureTime$depLoc ➔ ARR $arrivalTime$arrLoc"
+            } else ""
+        }
         val previous = runCatching {
             val array = org.json.JSONArray(prefs.getString("recent_flights", "[]"))
             (0 until array.length()).mapNotNull { array.optJSONObject(it) }
         }.getOrDefault(emptyList())
         val recent = org.json.JSONArray()
-        recent.put(org.json.JSONObject().put("title", title).put("subtitle", subtitle).put("badge", badge))
+        val currentObj = org.json.JSONObject()
+            .put("title", title)
+            .put("subtitle", subtitle)
+            .put("badge", badge)
+            .put("departureTime", departureTime)
+            .put("arrivalTime", arrivalTime)
+            .put("departureAirport", departureAirport)
+            .put("arrivalAirport", arrivalAirport)
+            .put("scheduleLabel", computedSchedule)
+        recent.put(currentObj)
         previous.filter { it.optString("title") != title }.take(9).forEach { recent.put(it) }
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -111,6 +150,11 @@ object WidgetDataBridge {
             .putString(KEY_FLIGHT_TITLE, title)
             .putString(KEY_FLIGHT_SUBTITLE, subtitle)
             .putString(KEY_FLIGHT_BADGE, badge)
+            .putString(KEY_FLIGHT_DEP_TIME, departureTime)
+            .putString(KEY_FLIGHT_ARR_TIME, arrivalTime)
+            .putString(KEY_FLIGHT_DEP_AIRPORT, departureAirport)
+            .putString(KEY_FLIGHT_ARR_AIRPORT, arrivalAirport)
+            .putString(KEY_FLIGHT_SCHEDULE, computedSchedule)
             .apply()
         refreshWidget(context, FlightWidgetProvider::class.java)
     }
@@ -120,18 +164,39 @@ object WidgetDataBridge {
         val array = org.json.JSONArray(prefs.getString("recent_flights", "[]"))
         (0 until array.length()).mapNotNull { index ->
             array.optJSONObject(index)?.let {
-                FlightWidgetSnapshot(it.optString("title"), it.optString("subtitle"), it.optString("badge"))
+                FlightWidgetSnapshot(
+                    title = it.optString("title"),
+                    subtitle = it.optString("subtitle"),
+                    badge = it.optString("badge"),
+                    departureTime = it.optString("departureTime", ""),
+                    arrivalTime = it.optString("arrivalTime", ""),
+                    departureAirport = it.optString("departureAirport", ""),
+                    arrivalAirport = it.optString("arrivalAirport", ""),
+                    scheduleLabel = it.optString("scheduleLabel", "")
+                )
             }
         }
     }.getOrDefault(emptyList())
 
     fun readFlightSnapshot(context: Context): FlightWidgetSnapshot {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val dep = prefs.getString(KEY_FLIGHT_DEP_TIME, "").orEmpty()
+        val arr = prefs.getString(KEY_FLIGHT_ARR_TIME, "").orEmpty()
+        val depAir = prefs.getString(KEY_FLIGHT_DEP_AIRPORT, "").orEmpty()
+        val arrAir = prefs.getString(KEY_FLIGHT_ARR_AIRPORT, "").orEmpty()
+        val sched = prefs.getString(KEY_FLIGHT_SCHEDULE, "").orEmpty()
         return FlightWidgetSnapshot(
             title = prefs.getString(KEY_FLIGHT_TITLE, "Live Flight Radar") ?: "Live Flight Radar",
             subtitle = prefs.getString(KEY_FLIGHT_SUBTITLE, "Tap to view arrivals & departures")
                 ?: "Tap to view arrivals & departures",
-            badge = prefs.getString(KEY_FLIGHT_BADGE, "RADAR") ?: "RADAR"
+            badge = prefs.getString(KEY_FLIGHT_BADGE, "RADAR") ?: "RADAR",
+            departureTime = dep,
+            arrivalTime = arr,
+            departureAirport = depAir,
+            arrivalAirport = arrAir,
+            scheduleLabel = sched.ifBlank {
+                if (dep.isNotBlank() && arr.isNotBlank()) "DEP $dep ➔ ARR $arr" else ""
+            }
         )
     }
 
@@ -140,8 +205,20 @@ object WidgetDataBridge {
         title: String,
         route: String,
         telemetry: String,
-        updatedAtMillis: Long = System.currentTimeMillis()
+        updatedAtMillis: Long = System.currentTimeMillis(),
+        departureTime: String = "",
+        arrivalTime: String = "",
+        departureAirport: String = "",
+        arrivalAirport: String = "",
+        scheduleLabel: String = ""
     ) {
+        val computedSchedule = scheduleLabel.ifBlank {
+            if (departureTime.isNotBlank() && arrivalTime.isNotBlank()) {
+                val depLoc = if (departureAirport.isNotBlank()) " ($departureAirport)" else ""
+                val arrLoc = if (arrivalAirport.isNotBlank()) " ($arrivalAirport)" else ""
+                "DEP $departureTime$depLoc ➔ ARR $arrivalTime$arrLoc"
+            } else ""
+        }
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -149,6 +226,9 @@ object WidgetDataBridge {
             .putString(KEY_OVERHEAD_ROUTE, route)
             .putString(KEY_OVERHEAD_TELEMETRY, telemetry)
             .putLong(KEY_OVERHEAD_UPDATED_MS, updatedAtMillis)
+            .putString(KEY_OVERHEAD_DEP_TIME, departureTime)
+            .putString(KEY_OVERHEAD_ARR_TIME, arrivalTime)
+            .putString(KEY_OVERHEAD_SCHEDULE, computedSchedule)
             .apply()
         refreshOverheadWidget(context)
     }
@@ -156,11 +236,19 @@ object WidgetDataBridge {
     fun readOverheadSnapshot(context: Context): OverheadWidgetSnapshot? {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val title = prefs.getString(KEY_OVERHEAD_TITLE, null)?.takeIf { it.isNotBlank() } ?: return null
+        val dep = prefs.getString(KEY_OVERHEAD_DEP_TIME, "").orEmpty()
+        val arr = prefs.getString(KEY_OVERHEAD_ARR_TIME, "").orEmpty()
+        val sched = prefs.getString(KEY_OVERHEAD_SCHEDULE, "").orEmpty()
         return OverheadWidgetSnapshot(
             title = title,
             route = prefs.getString(KEY_OVERHEAD_ROUTE, "").orEmpty(),
             telemetry = prefs.getString(KEY_OVERHEAD_TELEMETRY, "").orEmpty(),
-            updatedAtMillis = prefs.getLong(KEY_OVERHEAD_UPDATED_MS, 0L)
+            updatedAtMillis = prefs.getLong(KEY_OVERHEAD_UPDATED_MS, 0L),
+            departureTime = dep,
+            arrivalTime = arr,
+            scheduleLabel = sched.ifBlank {
+                if (dep.isNotBlank() && arr.isNotBlank()) "DEP $dep ➔ ARR $arr" else ""
+            }
         )
     }
 

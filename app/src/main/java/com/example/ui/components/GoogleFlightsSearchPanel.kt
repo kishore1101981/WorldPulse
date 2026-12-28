@@ -53,10 +53,12 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
@@ -107,8 +109,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.R
 import com.example.data.remote.AirportMeta
+import com.example.data.remote.FareDataSource
 import com.example.data.remote.LiveAircraftFlight
 import com.example.data.remote.LiveFlightRadarService
+import com.example.data.remote.LiveGoogleFlightsService
+import com.example.data.remote.LiveRouteQuote
+import com.example.data.remote.ServiceCabinClass
+import com.example.data.remote.ServiceTripType
 import com.example.ui.theme.tabular
 import java.time.Instant
 import java.time.LocalDate
@@ -200,6 +207,42 @@ fun GoogleFlightsSearchPanel(
     var showInAppResults by remember { mutableStateOf(false) }
     var pendingOpenResultsAfterPick by remember { mutableStateOf(false) }
     var swapTurn by remember { mutableFloatStateOf(0f) }
+    var fareRefreshNonce by remember { mutableIntStateOf(0) }
+    var liveQuote by remember { mutableStateOf<LiveRouteQuote?>(null) }
+    var isFetchingFares by remember { mutableStateOf(false) }
+
+    LaunchedEffect(
+        sourceAirport.iata,
+        destinationAirport?.iata,
+        departureDate,
+        returnDate,
+        tripType,
+        passengerCount,
+        cabinClass,
+        fareRefreshNonce
+    ) {
+        val dst = destinationAirport
+        if (dst == null) {
+            liveQuote = null
+            isFetchingFares = false
+            return@LaunchedEffect
+        }
+        isFetchingFares = true
+        try {
+            liveQuote = LiveGoogleFlightsService.fetchRouteQuote(
+                origin = sourceAirport,
+                dest = dst,
+                departureDate = departureDate,
+                returnDate = if (tripType == FlightTripType.ROUND_TRIP) returnDate else null,
+                tripType = tripType.toServiceType(),
+                passengers = passengerCount,
+                cabin = cabinClass.toServiceCabin(),
+                forceRefresh = fareRefreshNonce > 0
+            )
+        } finally {
+            isFetchingFares = false
+        }
+    }
 
     val swapRotation by animateFloatAsState(
         targetValue = swapTurn,
@@ -767,22 +810,48 @@ fun GoogleFlightsSearchPanel(
                 ) + scaleOut(targetScale = 0.96f) + fadeOut()
             ) {
                 val dst = destinationAirport
-                val effectiveDistance = routeDistanceKm ?: 2450
-                val isDomestic = dst != null && sourceAirport.country.equals(dst.country, ignoreCase = true)
-                val currencyMeta = remember(sourceAirport.country) {
-                    currencyForCountry(sourceAirport.country)
+                val effectiveReturnDate = if (tripType == FlightTripType.ROUND_TRIP) returnDate else null
+                val fallbackQuote = remember(
+                    sourceAirport.iata,
+                    dst?.iata,
+                    departureDate,
+                    effectiveReturnDate,
+                    tripType,
+                    passengerCount,
+                    cabinClass
+                ) {
+                    dst?.let { target ->
+                        LiveGoogleFlightsService.buildCalibratedCorridorQuote(
+                            origin = sourceAirport,
+                            dest = target,
+                            departureDate = departureDate,
+                            returnDate = effectiveReturnDate,
+                            tripType = tripType.toServiceType(),
+                            passengers = passengerCount,
+                            cabin = cabinClass.toServiceCabin()
+                        )
+                    }
                 }
-                val selectedFareUsd = remember(sourceAirport.country, effectiveDistance, isDomestic, cabinClass, tripType) {
-                    estimateFlightFareUsd(
-                        originCountry = sourceAirport.country,
-                        distanceKm = effectiveDistance,
-                        isDomestic = isDomestic,
-                        cabin = cabinClass,
-                        tripType = tripType
+                val activeQuote = liveQuote?.takeIf {
+                    dst != null &&
+                        it.originIata == sourceAirport.iata &&
+                        it.destIata == dst.iata &&
+                        it.departureDate == departureDate &&
+                        it.returnDate == effectiveReturnDate &&
+                        it.tripType == tripType.toServiceType() &&
+                        it.passengers == passengerCount &&
+                        it.cabin == cabinClass.toServiceCabin()
+                } ?: fallbackQuote
+
+                val currencyMeta = remember(sourceAirport.country, activeQuote?.currencySymbol, activeQuote?.usdToLocalRate) {
+                    val desc = LiveGoogleFlightsService.currencyForCountry(sourceAirport.country)
+                    FlightCurrencyInfo(
+                        symbol = activeQuote?.currencySymbol ?: desc.symbol,
+                        ratePerUsd = activeQuote?.usdToLocalRate ?: desc.fallbackRatePerUsd
                     )
                 }
-                val selectedTotalUsd = (selectedFareUsd * passengerCount).roundToInt()
-                val selectedTotalLocal = (selectedFareUsd * passengerCount * currencyMeta.ratePerUsd).roundToInt()
+                val selectedTotalLocal = activeQuote?.lowestPriceLocal ?: 0
+                val selectedTotalUsd = activeQuote?.lowestPriceUsd ?: 0
 
                 Column(
                     modifier = Modifier
@@ -799,7 +868,7 @@ fun GoogleFlightsSearchPanel(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Route Prices & Trends Header
+                    // Route Prices & Trends Header + Refresh Fares control
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -833,11 +902,36 @@ fun GoogleFlightsSearchPanel(
                                     softWrap = false
                                 )
                             }
+                        } else {
+                            IconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    fareRefreshNonce++
+                                },
+                                enabled = !isFetchingFares,
+                                modifier = Modifier.testTag("flight_panel_refresh_fares_button")
+                            ) {
+                                if (isFetchingFares) {
+                                    CircularProgressIndicator(
+                                        strokeWidth = 2.dp,
+                                        modifier = Modifier.size(18.dp),
+                                        color = primary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Refresh Google Flights fares",
+                                        tint = primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
-                    if (dst != null && routeDistanceKm != null) {
-                        // Current Estimated Fare Banner (matching Panel 2 top card)
+                    if (dst != null && routeDistanceKm != null && activeQuote != null) {
+                        val isLiveGoogle = activeQuote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS
+                        // Current Fare Banner synced to Google Flights & Live FX
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -848,40 +942,42 @@ fun GoogleFlightsSearchPanel(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "ESTIMATED FARE: ≈ ${formatCurrencyAmount(selectedTotalLocal, currencyMeta.symbol)} ($${formatPlainNumber(selectedTotalUsd)})",
+                                text = "${if (isLiveGoogle) "GOOGLE FLIGHTS" else "FROM"} ${formatCurrencyAmount(selectedTotalLocal, currencyMeta.symbol)} ($${formatPlainNumber(selectedTotalUsd)})",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular(),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Star,
                                     contentDescription = null,
-                                    tint = primary,
+                                    tint = if (isLiveGoogle) Color(0xFF34C759) else primary,
                                     modifier = Modifier.size(13.dp)
                                 )
+                                val statusBadge = when {
+                                    isFetchingFares -> "UPDATING LIVE FARES..."
+                                    isLiveGoogle -> "LIVE GOOGLE FLIGHTS · ${activeQuote.fetchedClockText}"
+                                    else -> "${activeQuote.sourceLabel.uppercase(Locale.ROOT)} · ${activeQuote.fetchedClockText}"
+                                }
                                 Text(
-                                    text = "ESTIMATE · VERIFY LIVE FARE · ${cabinClass.label.uppercase(Locale.ROOT)} · ~$routeDistanceKm KM",
+                                    text = "$statusBadge · ${cabinClass.label.uppercase(Locale.ROOT)} · ~$routeDistanceKm KM",
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (isLiveGoogle) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
                         // Economy, Premium Eco, Business, First Class Cost Cards
-                        val fareCards = remember(sourceAirport.country, routeDistanceKm, isDomestic, tripType, passengerCount, currencyMeta) {
+                        val fareCards = remember(activeQuote, passengerCount) {
                             FlightCabinClass.entries.map { cabin ->
-                                val perPaxUsd = estimateFlightFareUsd(
-                                    originCountry = sourceAirport.country,
-                                    distanceKm = routeDistanceKm,
-                                    isDomestic = isDomestic,
-                                    cabin = cabin,
-                                    tripType = tripType
-                                )
-                                val totalLocal = (perPaxUsd * passengerCount * currencyMeta.ratePerUsd).roundToInt()
-                                val perPaxLocal = (perPaxUsd * currencyMeta.ratePerUsd).roundToInt()
+                                val totalLocal = activeQuote.cabinTotalsLocal[cabin.toServiceCabin()]
+                                    ?: selectedTotalLocal
+                                val perPaxLocal = (totalLocal.toDouble() / passengerCount.coerceAtLeast(1))
+                                    .roundToInt().coerceAtLeast(1)
                                 Triple(cabin, totalLocal, perPaxLocal)
                             }
                         }
@@ -925,12 +1021,13 @@ fun GoogleFlightsSearchPanel(
                             }
                         }
 
-                        // Upcoming 14-Day Forecast Dotted Bar Chart (matching Panel 2)
-                        val forecastDays = remember(sourceAirport.iata, dst.iata, selectedTotalLocal, departureDate) {
+                        // Upcoming 14-Day Forecast Dotted Bar Chart calibrated to selected quote & dates
+                        val forecastDays = remember(activeQuote, departureDate, effectiveReturnDate, tripType) {
                             build14DayForecast(
-                                seedKey = "${sourceAirport.iata}_${dst.iata}_${cabinClass.name}",
                                 basePriceLocal = selectedTotalLocal,
                                 startDate = departureDate,
+                                returnDate = effectiveReturnDate,
+                                tripType = tripType,
                                 formatter = chartDateFmt
                             )
                         }
@@ -985,17 +1082,14 @@ fun GoogleFlightsSearchPanel(
                             )
                         }
 
-                        // Sample Airline Schedule & Guide Options (matching Panel 2 bottom cards)
-                        val sampleAirlines = remember(sourceAirport.iata, dst.iata, isDomestic, routeDistanceKm, selectedTotalLocal) {
-                            buildSampleAirlineOptions(
-                                origin = sourceAirport,
-                                dest = dst,
-                                isDomestic = isDomestic,
-                                distanceKm = routeDistanceKm,
-                                baseFareLocal = selectedTotalLocal
-                            )
-                        }
-                        sampleAirlines.forEach { option ->
+                        // Real Verified Airlines & Schedules synced with Google Flights / Corridor Engine
+                        activeQuote.offers.take(4).forEach { offer ->
+                            val firstLegCode = offer.legs.firstOrNull()?.flightNumber ?: offer.carrierCode
+                            val routeText = if (offer.transitHubIata != null) {
+                                "${offer.originIata} → ${offer.transitHubIata} → ${offer.destIata}"
+                            } else {
+                                "${offer.originIata} → ${offer.destIata}"
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1015,31 +1109,35 @@ fun GoogleFlightsSearchPanel(
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        text = "${option.airline.uppercase(Locale.ROOT)} · ${option.flightCode}",
+                                        text = "${offer.airlineSummary.uppercase(Locale.ROOT)} · $firstLegCode",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${option.routeText} · ${option.stopLabel} · ${option.durationText}",
+                                        text = "$routeText · ${offer.stopSummary} · ${offer.durationLabel}",
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "Guide: ${option.timesText}",
+                                        text = "${offer.departTime} – ${offer.arriveTime}${offer.transitLayoverText?.let { " · $it" } ?: ""}",
                                         style = MaterialTheme.typography.labelSmall.tabular(),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = "≈ ${formatCurrencyAmount(option.fareLocal, currencyMeta.symbol)}",
+                                        text = formatCurrencyAmount(offer.priceLocal, currencyMeta.symbol),
                                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular(),
                                         color = primary
                                     )
                                     Text(
-                                        text = "Tap for Live Fare",
+                                        text = if (offer.isLiveGoogleData) "Google Live" else offer.tripLabel,
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1301,6 +1399,8 @@ fun GoogleFlightsSearchPanel(
             tripType = tripType,
             passengers = passengerCount,
             cabinClass = cabinClass,
+            initialQuote = liveQuote,
+            onQuoteUpdated = { liveQuote = it },
             onDismiss = { showInAppResults = false },
             onBranchToConvert = onBranchToConvert,
             onBranchToTranslate = onBranchToTranslate
@@ -1491,20 +1591,34 @@ private data class ForecastDayPoint(
 )
 
 private fun build14DayForecast(
-    seedKey: String,
     basePriceLocal: Int,
     startDate: LocalDate,
+    returnDate: LocalDate?,
+    tripType: FlightTripType,
     formatter: DateTimeFormatter
 ): List<ForecastDayPoint> {
-    val hash = seedKey.hashCode()
+    val svcTrip = tripType.toServiceType()
+    val tripLengthDays = if (svcTrip == ServiceTripType.ROUND_TRIP && returnDate != null) {
+        java.time.temporal.ChronoUnit.DAYS.between(startDate, returnDate).coerceAtLeast(1L)
+    } else 4L
+    val anchorMult = LiveGoogleFlightsService.computeDateDemandMultiplier(
+        departureDate = startDate,
+        returnDate = returnDate,
+        tripType = svcTrip
+    ).coerceAtLeast(0.5)
+
     return (0 until 14).map { idx ->
         val day = startDate.plusDays(idx.toLong())
-        val wave = sin(idx * 0.62 + (hash % 7) * 0.4) * 0.10 + cos(idx * 0.35) * 0.06
-        val weekendBump = if (day.dayOfWeek.value >= 5) 0.08 else -0.04
-        val factor = (1.0 + wave + weekendBump).coerceIn(0.84, 1.24)
+        val dayReturn = if (svcTrip == ServiceTripType.ROUND_TRIP) day.plusDays(tripLengthDays) else null
+        val dayMult = LiveGoogleFlightsService.computeDateDemandMultiplier(
+            departureDate = day,
+            returnDate = dayReturn,
+            tripType = svcTrip
+        )
+        val relative = (dayMult / anchorMult).coerceIn(0.76, 1.38)
         ForecastDayPoint(
             dateLabel = day.format(formatter),
-            priceLocal = (basePriceLocal * factor).roundToInt().coerceAtLeast(1)
+            priceLocal = (basePriceLocal * relative).roundToInt().coerceAtLeast(1)
         )
     }
 }
@@ -1596,86 +1710,16 @@ private fun FourteenDayForecastChart(
     }
 }
 
-private data class SampleAirlineOption(
-    val airline: String,
-    val flightCode: String,
-    val routeText: String,
-    val stopLabel: String,
-    val durationText: String,
-    val timesText: String,
-    val fareLocal: Int
-)
+internal fun FlightTripType.toServiceType(): ServiceTripType = when (this) {
+    FlightTripType.ROUND_TRIP -> ServiceTripType.ROUND_TRIP
+    FlightTripType.ONE_WAY -> ServiceTripType.ONE_WAY
+}
 
-private fun buildSampleAirlineOptions(
-    origin: AirportMeta,
-    dest: AirportMeta,
-    isDomestic: Boolean,
-    distanceKm: Int,
-    baseFareLocal: Int
-): List<SampleAirlineOption> {
-    val estHours = (distanceKm / 780.0 + 0.45)
-    val h = estHours.toInt()
-    val m = ((estHours - h) * 60).roundToInt()
-    val durText = "${h}h ${m}m"
-
-    return if (isDomestic) {
-        listOf(
-            SampleAirlineOption(
-                airline = "Nonstop Express",
-                flightCode = "${origin.iata} Direct",
-                routeText = "${origin.iata} → ${dest.iata}",
-                stopLabel = "Direct",
-                durationText = durText,
-                timesText = "07:15 AM – 09:40 AM",
-                fareLocal = (baseFareLocal * 0.96).roundToInt()
-            ),
-            SampleAirlineOption(
-                airline = "Flagship Carrier",
-                flightCode = "${origin.iata} 538",
-                routeText = "${origin.iata} → ${dest.iata}",
-                stopLabel = "Direct",
-                durationText = durText,
-                timesText = "01:30 PM – 04:05 PM",
-                fareLocal = (baseFareLocal * 1.05).roundToInt()
-            )
-        )
-    } else {
-        val transitHub = when {
-            dest.country.equals("Indonesia", true) || dest.country.equals("Philippines", true) -> "SIN"
-            dest.country.equals("Egypt", true) -> "DXB"
-            dest.country.equals("Mexico", true) -> "DFW"
-            else -> "DXB"
-        }
-        listOf(
-            SampleAirlineOption(
-                airline = "Direct International",
-                flightCode = "AI 129",
-                routeText = "${origin.iata} → ${dest.iata}",
-                stopLabel = "Nonstop",
-                durationText = durText,
-                timesText = "09:30 AM – 04:35 PM",
-                fareLocal = baseFareLocal
-            ),
-            SampleAirlineOption(
-                airline = "Connecting Transit",
-                flightCode = "EK 543",
-                routeText = "${origin.iata} → $transitHub → ${dest.iata}",
-                stopLabel = "1 Stop",
-                durationText = "${h + 2}h ${m}m",
-                timesText = "08:15 AM – 05:45 PM",
-                fareLocal = (baseFareLocal * 1.08).roundToInt()
-            ),
-            SampleAirlineOption(
-                airline = "Overnight Direct",
-                flightCode = "SQ 529",
-                routeText = "${origin.iata} → ${dest.iata}",
-                stopLabel = "Nonstop",
-                durationText = durText,
-                timesText = "10:45 PM – 06:10 AM",
-                fareLocal = (baseFareLocal * 1.14).roundToInt()
-            )
-        )
-    }
+internal fun FlightCabinClass.toServiceCabin(): ServiceCabinClass = when (this) {
+    FlightCabinClass.ECONOMY -> ServiceCabinClass.ECONOMY
+    FlightCabinClass.PREMIUM_ECONOMY -> ServiceCabinClass.PREMIUM_ECONOMY
+    FlightCabinClass.BUSINESS -> ServiceCabinClass.BUSINESS
+    FlightCabinClass.FIRST -> ServiceCabinClass.FIRST
 }
 
 @Composable
@@ -2052,21 +2096,23 @@ private fun openGoogleFlights(
     passengers: Int,
     cabinClass: FlightCabinClass
 ) {
-    val query = buildString {
-        if (destination != null) {
-            append("flights from ${origin.city} (${origin.iata}) to ${destination.city} (${destination.iata})")
-        } else {
-            append("cheap flights from ${origin.city} (${origin.iata})")
-        }
-        append(" on $departureDate")
-        if (tripType == FlightTripType.ROUND_TRIP && !returnDate.isNullOrBlank()) {
-            append(" returning $returnDate")
-        } else {
-            append(" one way")
-        }
-        append(" $passengers ${if (passengers == 1) "passenger" else "passengers"} ${cabinClass.queryText}")
+    val currency = LiveGoogleFlightsService.currencyForCountry(origin.country)
+    val url = if (destination != null) {
+        val depLocal = runCatching { LocalDate.parse(departureDate) }.getOrDefault(LocalDate.now().plusDays(1))
+        val retLocal = returnDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        LiveGoogleFlightsService.buildGoogleFlightsSearchUrl(
+            origin = origin,
+            dest = destination,
+            departureDate = depLocal,
+            returnDate = if (tripType == FlightTripType.ROUND_TRIP) retLocal else null,
+            tripType = tripType.toServiceType(),
+            passengers = passengers,
+            cabin = cabinClass.toServiceCabin(),
+            currencyCode = currency.code
+        )
+    } else {
+        "https://www.google.com/travel/flights?q=${Uri.encode("cheap flights from ${origin.city} (${origin.iata})")}&curr=${currency.code}&hl=en"
     }
-    val url = "https://www.google.com/travel/flights?q=${Uri.encode(query)}"
     runCatching {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -2075,40 +2121,13 @@ private fun openGoogleFlights(
 }
 
 private fun openGoogleFlightsDeals(context: Context, origin: AirportMeta) {
-    val url = "https://www.google.com/travel/flights?q=${Uri.encode("flight deals from ${origin.city} (${origin.iata}) to anywhere")}"
+    val currency = LiveGoogleFlightsService.currencyForCountry(origin.country)
+    val url = "https://www.google.com/travel/flights?q=${Uri.encode("flight deals from ${origin.city} (${origin.iata}) to anywhere")}&curr=${currency.code}&hl=en"
     runCatching {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }
-}
-
-private fun currencyForCountry(country: String): FlightCurrencyInfo = flightCurrencyForCountry(country)
-
-internal fun estimateFlightFareUsd(
-    originCountry: String,
-    distanceKm: Int,
-    isDomestic: Boolean,
-    cabin: FlightCabinClass,
-    tripType: FlightTripType
-): Double {
-    val c = originCountry.lowercase(Locale.ROOT)
-    val isLowCostRegion = c in setOf("india", "indonesia", "philippines", "thailand", "vietnam", "malaysia", "egypt", "mexico")
-    val oneWayEconomy = when {
-        isDomestic && isLowCostRegion -> (22.0 + distanceKm * 0.028).coerceIn(28.0, 170.0)
-        isDomestic -> (39.0 + distanceKm * 0.044).coerceIn(48.0, 290.0)
-        distanceKm <= 2500 -> (58.0 + distanceKm * 0.048).coerceIn(75.0, 260.0)
-        distanceKm <= 6500 -> (135.0 + distanceKm * 0.046).coerceIn(195.0, 620.0)
-        else -> (245.0 + distanceKm * 0.042).coerceIn(410.0, 1180.0)
-    }
-    val cabinMult = when (cabin) {
-        FlightCabinClass.ECONOMY -> 1.0
-        FlightCabinClass.PREMIUM_ECONOMY -> 1.48
-        FlightCabinClass.BUSINESS -> 2.85
-        FlightCabinClass.FIRST -> 4.60
-    }
-    val tripMult = if (tripType == FlightTripType.ROUND_TRIP) 1.82 else 1.0
-    return oneWayEconomy * cabinMult * tripMult
 }
 
 private fun formatCurrencyAmount(amount: Int, symbol: String): String {

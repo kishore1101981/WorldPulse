@@ -49,16 +49,20 @@ import androidx.compose.material.icons.rounded.ConnectingAirports
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -80,7 +84,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.remote.AirportMeta
+import com.example.data.remote.FareDataSource
 import com.example.data.remote.LiveFlightRadarService
+import com.example.data.remote.LiveGoogleFlightsService
+import com.example.data.remote.LiveRouteQuote
 import com.example.ui.theme.tabular
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -102,17 +109,6 @@ private enum class ResultsStopFilter(val label: String) {
     ONE_STOP("1 Stop Transit"),
     LOW_EMISSIONS("Low CO2e")
 }
-
-private data class CarrierSpec(
-    val name: String,
-    val iata: String,
-    val badgeBg: Color,
-    val badgeText: Color,
-    val baseFactor: Double,
-    val emissionsDeltaPct: Int,
-    val hubIata: String?,
-    val hubCity: String?
-)
 
 data class FlightLegSummary(
     val flightNumber: String,
@@ -166,6 +162,8 @@ fun InAppFlightResultsDialog(
     tripType: FlightTripType,
     passengers: Int,
     cabinClass: FlightCabinClass,
+    initialQuote: LiveRouteQuote? = null,
+    onQuoteUpdated: (LiveRouteQuote) -> Unit = {},
     onDismiss: () -> Unit,
     onBranchToConvert: (String) -> Unit = {},
     onBranchToTranslate: (String) -> Unit = {}
@@ -174,6 +172,7 @@ fun InAppFlightResultsDialog(
     val haptic = LocalHapticFeedback.current
     val isoFmt = remember { DateTimeFormatter.ISO_LOCAL_DATE }
     val shortDateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
+    val effectiveReturnDate = if (tripType == FlightTripType.ROUND_TRIP) returnDate else null
 
     val distanceKm = remember(origin.iata, destination.iata) {
         LiveFlightRadarService.haversineKm(origin.lat, origin.lon, destination.lat, destination.lon).roundToInt()
@@ -182,33 +181,129 @@ fun InAppFlightResultsDialog(
     val isDomestic = remember(origin.country, destination.country) {
         origin.country.equals(destination.country, ignoreCase = true)
     }
-    val currencyMeta = remember(origin.country) { flightCurrencyForCountry(origin.country) }
 
-    val itineraries = remember(origin.iata, destination.iata, distanceKm, isDomestic, cabinClass, tripType, passengers) {
-        buildRealisticItineraries(
-            origin = origin,
-            dest = destination,
-            distanceKm = distanceKm,
-            isDomestic = isDomestic,
-            cabin = cabinClass,
-            tripType = tripType,
-            passengers = passengers,
-            currencySymbol = currencyMeta.symbol,
-            ratePerUsd = currencyMeta.ratePerUsd
+    var refreshNonce by remember { mutableIntStateOf(0) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    var quote by remember(
+        origin.iata,
+        destination.iata,
+        departureDate,
+        effectiveReturnDate,
+        tripType,
+        passengers,
+        cabinClass
+    ) {
+        val matchingInitial = initialQuote?.takeIf {
+            it.originIata == origin.iata &&
+                it.destIata == destination.iata &&
+                it.departureDate == departureDate &&
+                it.returnDate == effectiveReturnDate &&
+                it.tripType == tripType.toServiceType() &&
+                it.passengers == passengers &&
+                it.cabin == cabinClass.toServiceCabin()
+        }
+        mutableStateOf(
+            matchingInitial ?: LiveGoogleFlightsService.buildCalibratedCorridorQuote(
+                origin = origin,
+                dest = destination,
+                departureDate = departureDate,
+                returnDate = effectiveReturnDate,
+                tripType = tripType.toServiceType(),
+                passengers = passengers,
+                cabin = cabinClass.toServiceCabin()
+            )
         )
     }
 
-    val lowestPrice = remember(itineraries) { itineraries.minOfOrNull { it.priceLocal } ?: 0 }
-    val highestPrice = remember(itineraries) { itineraries.maxOfOrNull { it.priceLocal } ?: lowestPrice }
-    val typicalFloor = remember(lowestPrice) { (lowestPrice * 0.96).roundToInt() }
-    val typicalCeil = remember(lowestPrice) { (lowestPrice * 1.38).roundToInt() }
-    val priceTier = remember(origin.iata, destination.iata, departureDate) {
-        when (abs((origin.iata + destination.iata + departureDate.dayOfYear).hashCode()) % 3) {
-            0 -> "low"
-            1 -> "typical"
-            else -> "high"
+    LaunchedEffect(
+        origin.iata,
+        destination.iata,
+        departureDate,
+        effectiveReturnDate,
+        tripType,
+        passengers,
+        cabinClass,
+        refreshNonce
+    ) {
+        val alreadyLiveMatches = refreshNonce == 0 &&
+            quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS &&
+            quote.originIata == origin.iata &&
+            quote.destIata == destination.iata &&
+            quote.departureDate == departureDate &&
+            quote.returnDate == effectiveReturnDate &&
+            quote.passengers == passengers &&
+            quote.cabin == cabinClass.toServiceCabin()
+
+        if (!alreadyLiveMatches) {
+            isRefreshing = true
+            try {
+                val updated = LiveGoogleFlightsService.fetchRouteQuote(
+                    origin = origin,
+                    dest = destination,
+                    departureDate = departureDate,
+                    returnDate = effectiveReturnDate,
+                    tripType = tripType.toServiceType(),
+                    passengers = passengers,
+                    cabin = cabinClass.toServiceCabin(),
+                    forceRefresh = refreshNonce > 0
+                )
+                quote = updated
+                onQuoteUpdated(updated)
+            } finally {
+                isRefreshing = false
+            }
         }
     }
+
+    val currencyMeta = remember(quote.currencySymbol, quote.usdToLocalRate) {
+        FlightCurrencyInfo(symbol = quote.currencySymbol, ratePerUsd = quote.usdToLocalRate)
+    }
+
+    val itineraries = remember(quote) {
+        quote.offers.map { offer ->
+            InAppFlightItinerary(
+                id = offer.id,
+                airline = offer.airline,
+                airlineSummary = offer.airlineSummary,
+                carrierCode = offer.carrierCode,
+                badgeBg = Color(offer.badgeBgArgb),
+                badgeText = Color(offer.badgeTextArgb),
+                departTime = offer.departTime,
+                arriveTime = offer.arriveTime,
+                originIata = offer.originIata,
+                destIata = offer.destIata,
+                isNonstop = offer.isNonstop,
+                stopSummary = offer.stopSummary,
+                durationMinutes = offer.durationMinutes,
+                durationLabel = offer.durationLabel,
+                emissionsDeltaPct = offer.emissionsDeltaPct,
+                priceLocal = offer.priceLocal,
+                currencySymbol = offer.currencySymbol,
+                tripLabel = offer.tripLabel,
+                ecoTreesAbsorbed = offer.ecoTreesAbsorbed,
+                transitHubIata = offer.transitHubIata,
+                transitLayoverText = offer.transitLayoverText,
+                legs = offer.legs.map { leg ->
+                    FlightLegSummary(
+                        flightNumber = leg.flightNumber,
+                        airline = leg.airline,
+                        fromIata = leg.fromIata,
+                        toIata = leg.toIata,
+                        departTime = leg.departTime,
+                        arriveTime = leg.arriveTime,
+                        durationText = leg.durationText,
+                        aircraft = leg.aircraft
+                    )
+                }
+            )
+        }
+    }
+
+    val lowestPrice = quote.lowestPriceLocal
+    val highestPrice = remember(itineraries) { itineraries.maxOfOrNull { it.priceLocal } ?: lowestPrice }
+    val typicalFloor = quote.typicalLowLocal
+    val typicalCeil = quote.typicalHighLocal
+    val priceTier = quote.priceTier
 
     var sortMode by remember { mutableStateOf(ResultsSortMode.TOP) }
     var stopFilter by remember { mutableStateOf(ResultsStopFilter.ALL) }
@@ -286,7 +381,7 @@ fun InAppFlightResultsDialog(
                                 }
                             }
                             Spacer(Modifier.width(10.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${origin.city} (${origin.iata}) → ${destination.city} (${destination.iata})",
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
@@ -305,6 +400,29 @@ fun InAppFlightResultsDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                refreshNonce++
+                            },
+                            enabled = !isRefreshing,
+                            modifier = Modifier.testTag("flight_results_refresh_button")
+                        ) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = "Refresh Google Flights fares",
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -347,7 +465,15 @@ fun InAppFlightResultsDialog(
                             }
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    if (isRefreshing) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                        )
+                    } else {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    }
 
                     LazyColumn(
                         modifier = Modifier
@@ -477,24 +603,57 @@ fun InAppFlightResultsDialog(
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
 
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            PriceStatusGauge(
-                                                tier = priceTier,
-                                                dotColor = tierColor,
-                                                modifier = Modifier.size(width = 30.dp, height = 10.dp)
-                                            )
-                                            Text(
-                                                text = "Prices are currently $priceTier",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                PriceStatusGauge(
+                                                    tier = priceTier,
+                                                    dotColor = tierColor,
+                                                    modifier = Modifier.size(width = 30.dp, height = 10.dp)
+                                                )
+                                                Text(
+                                                    text = "Prices are currently $priceTier",
+                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(50),
+                                                color = if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS) {
+                                                    Color(0xFF34C759).copy(alpha = 0.16f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                }
+                                            ) {
+                                                Text(
+                                                    text = if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS) {
+                                                        "Google Live · ${quote.fetchedClockText}"
+                                                    } else {
+                                                        "${quote.sourceLabel} · ${quote.fetchedClockText}"
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 10.sp
+                                                    ),
+                                                    color = if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS) {
+                                                        Color(0xFF22C55E)
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primary
+                                                    },
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                )
+                                            }
                                         }
 
                                         AnimatedVisibility(visible = showPriceBreakdown) {
                                             Text(
-                                                text = "The least expensive ${if (isDomestic) "domestic" else "international"} fares for ${origin.iata}–${destination.iata} usually range between ${formatMoney(typicalFloor, currencyMeta.symbol)} and ${formatMoney(typicalCeil, currencyMeta.symbol)} for ${cabinClass.label}. Including 1-stop transit connections can unlock more schedule times.",
+                                                text = "The least expensive ${if (isDomestic) "domestic" else "international"} fares for ${origin.iata}–${destination.iata} usually range between ${formatMoney(typicalFloor, currencyMeta.symbol)} and ${formatMoney(typicalCeil, currencyMeta.symbol)} for ${cabinClass.label} (${quote.currencyCode} at live FX). ${if (quote.dataSource != FareDataSource.LIVE_GOOGLE_FLIGHTS) "Tap Refresh above or Compare Live Ticketing on Web to confirm real-time carrier inventory." else "Verified directly against live Google Flights search."}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1027,238 +1186,10 @@ private fun InAppFlightOptionCard(
     }
 }
 
-private fun buildRealisticItineraries(
-    origin: AirportMeta,
-    dest: AirportMeta,
-    distanceKm: Int,
-    isDomestic: Boolean,
-    cabin: FlightCabinClass,
-    tripType: FlightTripType,
-    passengers: Int,
-    currencySymbol: String,
-    ratePerUsd: Double
-): List<InAppFlightItinerary> {
-    val oneWayOrRoundUsd = estimateFlightFareUsd(
-        originCountry = origin.country,
-        distanceKm = distanceKm,
-        isDomestic = isDomestic,
-        cabin = cabin,
-        tripType = tripType
-    )
-    val baseLocal = (oneWayOrRoundUsd * passengers * ratePerUsd).roundToInt().coerceAtLeast(1)
-
-    val directFlightMinutes = ((distanceKm / 810.0) * 60.0 + 32).roundToInt().coerceAtLeast(55)
-    val carriers = selectRegionalCarriers(origin, dest, isDomestic)
-
-    val slotStartMinutes = listOf(15 * 60 + 10, 7 * 60 + 10, 12 * 60 + 40, 18 * 60 + 25, 22 * 60 + 15)
-    val aircraftDirect = if (distanceKm > 4500) "Boeing 787-9" else if (distanceKm > 2000) "Airbus A321neo" else "Airbus A320neo"
-    val treesSaved = (140 + distanceKm / 14).coerceIn(120, 620)
-    val tripLabel = if (tripType == FlightTripType.ROUND_TRIP) "round trip" else "one way"
-
-    return carriers.mapIndexed { index, spec ->
-        val isTransit = spec.hubIata != null && spec.hubIata != origin.iata && spec.hubIata != dest.iata
-        val layoverMinutes = if (isTransit) (95 + (index * 25) % 85) else 0
-        val extraFlightMinutes = if (isTransit) (45 + (distanceKm * 0.012).roundToInt().coerceAtMost(95)) else 0
-        val totalMinutes = directFlightMinutes + layoverMinutes + extraFlightMinutes + (if (index == 2) 5 else 0)
-
-        val depMin = slotStartMinutes[index % slotStartMinutes.size]
-        val arrTotalMin = depMin + totalMinutes
-        val nextDaySuffix = if (arrTotalMin >= 24 * 60) "+1" else ""
-        val depStr = formatMinutesClock(depMin)
-        val arrStr = "${formatMinutesClock(arrTotalMin)}$nextDaySuffix"
-
-        val priceLocal = (baseLocal * spec.baseFactor).roundToInt().coerceAtLeast(1)
-        val durStr = formatDuration(totalMinutes)
-
-        val legs = if (isTransit && spec.hubIata != null) {
-            val leg1Mins = ((directFlightMinutes + extraFlightMinutes) * 0.52).roundToInt().coerceAtLeast(50)
-            val leg2Mins = (directFlightMinutes + extraFlightMinutes - leg1Mins).coerceAtLeast(50)
-            val hubArrMin = depMin + leg1Mins
-            val hubDepMin = hubArrMin + layoverMinutes
-            listOf(
-                FlightLegSummary(
-                    flightNumber = "${spec.iata} ${120 + index * 47}",
-                    airline = spec.name,
-                    fromIata = origin.iata,
-                    toIata = spec.hubIata,
-                    departTime = depStr,
-                    arriveTime = formatMinutesClock(hubArrMin),
-                    durationText = formatDuration(leg1Mins),
-                    aircraft = if (distanceKm > 3500) "Boeing 777-300ER" else "Airbus A321neo"
-                ),
-                FlightLegSummary(
-                    flightNumber = "${spec.iata} ${310 + index * 53}",
-                    airline = spec.name,
-                    fromIata = spec.hubIata,
-                    toIata = dest.iata,
-                    departTime = formatMinutesClock(hubDepMin),
-                    arriveTime = arrStr,
-                    durationText = formatDuration(leg2Mins),
-                    aircraft = aircraftDirect
-                )
-            )
-        } else {
-            listOf(
-                FlightLegSummary(
-                    flightNumber = "${spec.iata} ${204 + index * 61}",
-                    airline = spec.name,
-                    fromIata = origin.iata,
-                    toIata = dest.iata,
-                    departTime = depStr,
-                    arriveTime = arrStr,
-                    durationText = durStr,
-                    aircraft = aircraftDirect
-                )
-            )
-        }
-
-        InAppFlightItinerary(
-            id = "${origin.iata}_${dest.iata}_${spec.iata}_$index",
-            airline = spec.name,
-            airlineSummary = spec.name,
-            carrierCode = spec.iata,
-            badgeBg = spec.badgeBg,
-            badgeText = spec.badgeText,
-            departTime = depStr,
-            arriveTime = arrStr,
-            originIata = origin.iata,
-            destIata = dest.iata,
-            isNonstop = !isTransit,
-            stopSummary = if (isTransit) "1 stop" else "Nonstop",
-            durationMinutes = totalMinutes,
-            durationLabel = durStr,
-            emissionsDeltaPct = spec.emissionsDeltaPct,
-            priceLocal = priceLocal,
-            currencySymbol = currencySymbol,
-            tripLabel = tripLabel,
-            ecoTreesAbsorbed = if (spec.emissionsDeltaPct < 0) treesSaved else null,
-            transitHubIata = if (isTransit) spec.hubIata else null,
-            transitLayoverText = if (isTransit && spec.hubIata != null) {
-                "${formatDuration(layoverMinutes)} in ${spec.hubCity ?: spec.hubIata} (${spec.hubIata})"
-            } else null,
-            legs = legs
-        )
-    }
-}
-
-private fun selectRegionalCarriers(
-    origin: AirportMeta,
-    dest: AirportMeta,
-    isDomestic: Boolean
-): List<CarrierSpec> {
-    val oCountry = origin.country.lowercase(Locale.ROOT)
-    val dCountry = dest.country.lowercase(Locale.ROOT)
-
-    return when {
-        isDomestic && oCountry == "india" -> listOf(
-            CarrierSpec("IndiGo", "6E", Color(0xFF1E3A8A), Color.White, 1.00, -7, null, null),
-            CarrierSpec("IndiGo", "6E", Color(0xFF1E3A8A), Color.White, 1.04, -7, null, null),
-            CarrierSpec("Akasa Air", "QP", Color(0xFFEA580C), Color.White, 1.06, 0, null, null),
-            CarrierSpec("Air India Express", "IX", Color(0xFFDC2626), Color.White, 1.11, +18, null, null),
-            CarrierSpec("Air India (1-Stop BOM)", "AI", Color(0xFFB91C1C), Color.White, 1.16, +26, "BOM", "Mumbai")
-        )
-        oCountry == "indonesia" || dCountry == "indonesia" -> listOf(
-            CarrierSpec("Garuda Indonesia", "GA", Color(0xFF0369A1), Color.White, 1.02, -6, null, null),
-            CarrierSpec("Singapore Airlines", "SQ", Color(0xFFB45309), Color.White, 1.09, -4, "SIN", "Singapore"),
-            CarrierSpec("Batik Air", "ID", Color(0xFF7C3AED), Color.White, 0.97, 0, null, null),
-            CarrierSpec("Malaysia Airlines", "MH", Color(0xFF1D4ED8), Color.White, 1.14, +12, "KUL", "Kuala Lumpur"),
-            CarrierSpec("Emirates", "EK", Color(0xFF991B1B), Color.White, 1.24, +19, "DXB", "Dubai")
-        )
-        oCountry == "philippines" || dCountry == "philippines" -> listOf(
-            CarrierSpec("Philippine Airlines", "PR", Color(0xFF1E40AF), Color.White, 1.00, -6, null, null),
-            CarrierSpec("Cebu Pacific", "5J", Color(0xFFCA8A04), Color.Black, 0.94, 0, null, null),
-            CarrierSpec("Singapore Airlines", "SQ", Color(0xFFB45309), Color.White, 1.12, -4, "SIN", "Singapore"),
-            CarrierSpec("Cathay Pacific", "CX", Color(0xFF0F766E), Color.White, 1.15, +9, "HKG", "Hong Kong"),
-            CarrierSpec("ANA All Nippon", "NH", Color(0xFF0284C7), Color.White, 1.21, +14, "HND", "Tokyo")
-        )
-        oCountry == "egypt" || dCountry == "egypt" -> listOf(
-            CarrierSpec("EgyptAir", "MS", Color(0xFF1D4ED8), Color.White, 1.00, -5, null, null),
-            CarrierSpec("Emirates", "EK", Color(0xFF991B1B), Color.White, 1.11, +8, "DXB", "Dubai"),
-            CarrierSpec("Qatar Airways", "QR", Color(0xFF6B213A), Color.White, 1.14, +6, "DOH", "Doha"),
-            CarrierSpec("Turkish Airlines", "TK", Color(0xFFDC2626), Color.White, 1.07, 0, "IST", "Istanbul"),
-            CarrierSpec("Saudia", "SV", Color(0xFF15803D), Color.White, 1.18, +15, "JED", "Jeddah")
-        )
-        oCountry == "mexico" || dCountry == "mexico" -> listOf(
-            CarrierSpec("Aeromexico", "AM", Color(0xFF1E3A8A), Color.White, 1.00, -8, null, null),
-            CarrierSpec("Volaris", "Y4", Color(0xFF7E22CE), Color.White, 0.93, 0, null, null),
-            CarrierSpec("United Airlines", "UA", Color(0xFF0369A1), Color.White, 1.10, +11, "IAH", "Houston"),
-            CarrierSpec("American Airlines", "AA", Color(0xFF334155), Color.White, 1.13, +14, "DFW", "Dallas"),
-            CarrierSpec("Delta Air Lines", "DL", Color(0xFF991B1B), Color.White, 1.17, +17, "ATL", "Atlanta")
-        )
-        isDomestic && oCountry == "usa" -> listOf(
-            CarrierSpec("Delta Air Lines", "DL", Color(0xFF991B1B), Color.White, 1.00, -6, null, null),
-            CarrierSpec("United Airlines", "UA", Color(0xFF0369A1), Color.White, 1.04, 0, null, null),
-            CarrierSpec("Southwest Airlines", "WN", Color(0xFF1D4ED8), Color.White, 0.98, +4, null, null),
-            CarrierSpec("American Airlines", "AA", Color(0xFF334155), Color.White, 1.09, +12, "DFW", "Dallas")
-        )
-        else -> listOf(
-            CarrierSpec("Singapore Airlines", "SQ", Color(0xFFB45309), Color.White, 1.00, -8, null, null),
-            CarrierSpec("Emirates", "EK", Color(0xFF991B1B), Color.White, 1.06, 0, "DXB", "Dubai"),
-            CarrierSpec("Qatar Airways", "QR", Color(0xFF6B213A), Color.White, 1.09, -3, "DOH", "Doha"),
-            CarrierSpec("Turkish Airlines", "TK", Color(0xFFDC2626), Color.White, 1.04, +11, "IST", "Istanbul"),
-            CarrierSpec("Lufthansa", "LH", Color(0xFF1E3A8A), Color.White, 1.16, +18, "FRA", "Frankfurt")
-        )
-    }
-}
-
 internal data class FlightCurrencyInfo(
     val symbol: String,
     val ratePerUsd: Double
 )
-
-internal fun flightCurrencyForCountry(country: String): FlightCurrencyInfo = when (country.lowercase(Locale.ROOT)) {
-    "india" -> FlightCurrencyInfo("₹", 84.5)
-    "indonesia" -> FlightCurrencyInfo("Rp ", 15900.0)
-    "philippines" -> FlightCurrencyInfo("₱", 57.5)
-    "egypt" -> FlightCurrencyInfo("E£", 49.5)
-    "mexico" -> FlightCurrencyInfo("MX$", 20.1)
-    "singapore" -> FlightCurrencyInfo("S$", 1.34)
-    "malaysia" -> FlightCurrencyInfo("RM ", 4.45)
-    "thailand" -> FlightCurrencyInfo("฿", 34.5)
-    "vietnam" -> FlightCurrencyInfo("₫", 25400.0)
-    "uae" -> FlightCurrencyInfo("AED ", 3.67)
-    "qatar" -> FlightCurrencyInfo("QAR ", 3.64)
-    "saudi arabia" -> FlightCurrencyInfo("SAR ", 3.75)
-    "turkey" -> FlightCurrencyInfo("₺", 35.2)
-    "sri lanka" -> FlightCurrencyInfo("LKR ", 295.0)
-    "united kingdom" -> FlightCurrencyInfo("£", 0.79)
-    "france", "germany", "netherlands", "spain", "italy", "ireland", "austria", "portugal" -> FlightCurrencyInfo("€", 0.92)
-    "switzerland" -> FlightCurrencyInfo("CHF ", 0.89)
-    "japan" -> FlightCurrencyInfo("¥", 154.0)
-    "south korea" -> FlightCurrencyInfo("₩", 1420.0)
-    "china" -> FlightCurrencyInfo("¥", 7.25)
-    "taiwan" -> FlightCurrencyInfo("NT$", 32.5)
-    "hong kong" -> FlightCurrencyInfo("HK$", 7.78)
-    "australia" -> FlightCurrencyInfo("A$", 1.54)
-    "new zealand" -> FlightCurrencyInfo("NZ$", 1.72)
-    "canada" -> FlightCurrencyInfo("CA$", 1.41)
-    "brazil" -> FlightCurrencyInfo("R$", 5.9)
-    "south africa" -> FlightCurrencyInfo("R ", 18.2)
-    else -> FlightCurrencyInfo("$", 1.0)
-}
-
-private fun formatMinutesClock(totalMinutes: Int): String {
-    val wrapped = ((totalMinutes % (24 * 60)) + (24 * 60)) % (24 * 60)
-    val hour24 = wrapped / 60
-    val min = wrapped % 60
-    val amPm = if (hour24 >= 12) "PM" else "AM"
-    val hour12 = when {
-        hour24 == 0 -> 12
-        hour24 > 12 -> hour24 - 12
-        else -> hour24
-    }
-    return "%d:%02d %s".format(Locale.ENGLISH, hour12, min, amPm)
-}
-
-private fun formatDuration(totalMinutes: Int): String {
-    val h = totalMinutes / 60
-    val m = totalMinutes % 60
-    return when {
-        h > 0 && m == 0 -> "$h hr"
-        h > 0 -> "$h hr $m min"
-        else -> "$m min"
-    }
-}
 
 private fun formatMoney(amount: Int, symbol: String): String {
     val formatted = java.text.NumberFormat.getIntegerInstance(Locale.US).format(amount)
@@ -1275,17 +1206,19 @@ private fun openExternalGoogleFlights(
     passengers: Int,
     cabinClass: FlightCabinClass
 ) {
-    val query = buildString {
-        append("flights from ${origin.city} (${origin.iata}) to ${destination.city} (${destination.iata})")
-        append(" on $departureDate")
-        if (tripType == FlightTripType.ROUND_TRIP && !returnDate.isNullOrBlank()) {
-            append(" returning $returnDate")
-        } else {
-            append(" one way")
-        }
-        append(" $passengers ${if (passengers == 1) "passenger" else "passengers"} ${cabinClass.queryText}")
-    }
-    val url = "https://www.google.com/travel/flights?q=${Uri.encode(query)}"
+    val currency = LiveGoogleFlightsService.currencyForCountry(origin.country)
+    val depLocal = runCatching { LocalDate.parse(departureDate) }.getOrDefault(LocalDate.now().plusDays(1))
+    val retLocal = returnDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val url = LiveGoogleFlightsService.buildGoogleFlightsSearchUrl(
+        origin = origin,
+        dest = destination,
+        departureDate = depLocal,
+        returnDate = if (tripType == FlightTripType.ROUND_TRIP) retLocal else null,
+        tripType = tripType.toServiceType(),
+        passengers = passengers,
+        cabin = cabinClass.toServiceCabin(),
+        currencyCode = currency.code
+    )
     runCatching {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

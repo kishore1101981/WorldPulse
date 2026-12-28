@@ -178,7 +178,8 @@ fun FlightModeScreen(
     rateSnapshot: RateSnapshot = RateSnapshot(emptyMap(), 0L, false, ""),
     onOpenLiveMap: () -> Unit = {},
     onBranchToConvert: (String) -> Unit = {},
-    onBranchToTranslate: (String) -> Unit = {}
+    onBranchToTranslate: (String) -> Unit = {},
+    onSyncRouteContext: (currencyCode: String, sourceLang: String, targetLang: String) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -673,6 +674,11 @@ fun FlightModeScreen(
             distanceUnit = session.distanceUnit
         )
         val routePair = f.route?.codePair ?: "${nearestAirport.iata} · ${session.distanceUnit.formatDistance(f.distanceKm)}"
+        val origIata = f.route?.originIata ?: nearestAirport.iata
+        val destIata = f.route?.destinationIata ?: nearestAirport.iata
+        val depTimeStr = times.gateDepartureDisplay
+        val arrTimeStr = times.landingDisplay.ifBlank { times.estimatedArrivalCompact }
+        val schedStr = "DEP $depTimeStr ($origIata) ➔ ARR $arrTimeStr ($destIata)"
         val altStr = f.altitudeFeet?.let { if (it <= 0) "GND" else "${String.format(Locale.US, "%,d", it)} ft" } ?: "—"
         WidgetDataBridge.saveFlightSnapshot(
             context = context,
@@ -682,7 +688,12 @@ fun FlightModeScreen(
                 LiveFlightStatus.IN_AIR -> "IN FLIGHT"
                 LiveFlightStatus.ARRIVED -> "LANDED"
                 LiveFlightStatus.SCHEDULED -> "SCHED"
-            }
+            },
+            departureTime = "$depTimeStr ($origIata)",
+            arrivalTime = "$arrTimeStr ($destIata)",
+            departureAirport = origIata,
+            arrivalAirport = destIata,
+            scheduleLabel = schedStr
         )
     }
 
