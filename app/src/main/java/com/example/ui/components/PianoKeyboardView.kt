@@ -298,15 +298,15 @@ fun AlternatingEvolutionTimeline(
     ) {
         val viewportW = maxWidth
         val slotWidth: Dp = when {
-            compactHeight -> 134.dp
-            viewportW >= 560.dp -> 186.dp
-            else -> 164.dp
+            compactHeight -> 146.dp
+            viewportW >= 560.dp -> 236.dp
+            else -> 208.dp
         }
         val startPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(16.dp)
         val endPad = (viewportW / 2f - slotWidth / 2f).coerceAtLeast(16.dp)
         val totalTrackW = startPad + slotWidth * entries.size + endPad
         val maxScrollPx = with(density) { (slotWidth * (entries.size - 1).coerceAtLeast(0)).toPx() }
-        val axisColor = Color(0xFFE2E8F0).copy(alpha = 0.52f)
+        val axisColor = Color(0xFFE2E8F0).copy(alpha = 0.56f)
         val dotAccent = Color(0xFFEF4444)
 
         // Drive smooth left-to-right scroll directly from master progress while playing
@@ -320,11 +320,11 @@ fun AlternatingEvolutionTimeline(
         }
 
         val trackHeight = if (compactHeight) {
-            maxHeight.coerceIn(195.dp, 236.dp)
+            maxHeight.coerceIn(202.dp, 240.dp)
         } else {
-            maxHeight.coerceIn(290.dp, 460.dp)
+            maxHeight.coerceIn(340.dp, 520.dp)
         }
-        val cardAreaH = (trackHeight - if (compactHeight) 32.dp else 44.dp) / 2f
+        val cardAreaH = (trackHeight - if (compactHeight) 32.dp else 48.dp) / 2f
 
         Box(
             modifier = Modifier
@@ -415,29 +415,29 @@ fun AlternatingEvolutionTimeline(
                                 }
                             }
 
-                            // Center axis node dot (with halo glow or focus frame like reference image)
+                            // Center axis node dot (larger luminous halo glow & focus frame)
                             Box(
-                                modifier = Modifier.size(34.dp),
+                                modifier = Modifier.size(40.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (isActive) {
                                     Box(
                                         modifier = Modifier
-                                            .size((26f + 6f * pulse).dp)
+                                            .size((30f + 8f * pulse).dp)
                                             .clip(CircleShape)
-                                            .background(entry.accentColor.copy(alpha = 0.28f))
+                                            .background(entry.accentColor.copy(alpha = 0.34f))
                                     )
                                     if (idx == entries.lastIndex) {
                                         Box(
                                             modifier = Modifier
-                                                .size(28.dp)
-                                                .border(1.4.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
+                                                .size(32.dp)
+                                                .border(1.6.dp, Color.White.copy(alpha = 0.90f), RoundedCornerShape(5.dp))
                                         )
                                     }
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .size(if (isActive) 15.dp else 11.dp)
+                                        .size(if (isActive) 18.dp else 12.dp)
                                         .clip(CircleShape)
                                         .background(
                                             when {
@@ -447,7 +447,7 @@ fun AlternatingEvolutionTimeline(
                                             }
                                         )
                                         .border(
-                                            width = if (isActive) 2.dp else 1.dp,
+                                            width = if (isActive) 2.2.dp else 1.dp,
                                             color = if (isActive) Color.White else Color.White.copy(alpha = 0.4f),
                                             shape = CircleShape
                                         )
@@ -510,49 +510,49 @@ private fun TimelineTextOpposite(
         if (isTop) {
             Text(
                 text = entry.tagline,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
-                color = if (isActive) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.65f),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = if (isActive) Color.White.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.68f),
                 textAlign = TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = entry.version,
-                fontSize = if (isActive) 22.sp else 18.sp,
+                fontSize = if (isActive) 27.sp else 20.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Black,
-                color = if (isActive) lerp(entry.accentColor, Color.White, 0.35f) else Color.White.copy(alpha = 0.88f),
+                color = if (isActive) lerp(entry.accentColor, Color.White, 0.35f) else Color.White.copy(alpha = 0.90f),
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
             Text(
                 text = entry.releaseDate,
-                fontSize = 9.sp,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
-                color = Color.White.copy(alpha = 0.55f)
+                color = Color.White.copy(alpha = 0.60f)
             )
         } else {
             Text(
                 text = entry.version,
-                fontSize = if (isActive) 22.sp else 18.sp,
+                fontSize = if (isActive) 27.sp else 20.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Black,
-                color = if (isActive) lerp(entry.accentColor, Color.White, 0.35f) else Color.White.copy(alpha = 0.88f),
+                color = if (isActive) lerp(entry.accentColor, Color.White, 0.35f) else Color.White.copy(alpha = 0.90f),
                 textAlign = TextAlign.Center,
                 maxLines = 1
             )
             Text(
                 text = entry.releaseDate,
-                fontSize = 9.sp,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
-                color = Color.White.copy(alpha = 0.55f)
+                color = Color.White.copy(alpha = 0.60f)
             )
             Text(
                 text = entry.tagline,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
-                color = if (isActive) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.65f),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                color = if (isActive) Color.White.copy(alpha = 0.96f) else Color.White.copy(alpha = 0.68f),
                 textAlign = TextAlign.Center,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
@@ -596,31 +596,31 @@ private fun TimelineEditorialCard(
     }.coerceIn(-0.9f, 0.9f)
 
     Surface(
-        shape = RoundedCornerShape(if (compactHeight) 12.dp else 16.dp),
+        shape = RoundedCornerShape(if (compactHeight) 14.dp else 18.dp),
         color = Color(0xFF0F172A),
         border = BorderStroke(
-            width = if (isActive) 2.0.dp else 1.dp,
+            width = if (isActive) 2.4.dp else 1.1.dp,
             color = borderColor
         ),
-        shadowElevation = if (isActive) 18.dp else 6.dp,
+        shadowElevation = if (isActive) 24.dp else 6.dp,
         modifier = modifier
-            .height(if (compactHeight) 82.dp else 152.dp)
+            .height(if (compactHeight) 92.dp else 186.dp)
             .graphicsLayer {
-                cameraDistance = 18f * density
-                var sX = if (isActive) 1.05f else 0.92f
-                var sY = if (isActive) 1.05f else 0.92f
+                cameraDistance = 20f * density
+                var sX = if (isActive) 1.12f else 0.90f
+                var sY = if (isActive) 1.12f else 0.90f
                 var tX = 0f
                 var tY = 0f
-                var rotX = if (isActive) 4f * sin(fxClockSec * 2.2f) else 0f
-                var rotY = delta * -8f
+                var rotX = if (isActive) 6f * sin(fxClockSec * 2.4f) else 0f
+                var rotY = delta * -12f
                 var rotZ = 0f
-                var a = if (isActive) 1f else (0.86f - absDelta * 0.06f).coerceAtLeast(0.55f)
+                var a = if (isActive) 1f else (0.86f - absDelta * 0.07f).coerceAtLeast(0.55f)
 
                 when (animStyle) {
                     EasterEggAnimOption.ALTERNATING_HORIZON -> {
-                        rotY = (delta * -14f).coerceIn(-36f, 36f)
-                        rotX = if (isActive) 5f * sin(fxClockSec * 2.1f) else (if (slotIndex % 2 == 0) 8f else -8f)
-                        tY = if (isActive) -4f * sin(fxClockSec * 2.4f) else 0f
+                        rotY = (delta * -18f).coerceIn(-42f, 42f)
+                        rotX = if (isActive) 7f * sin(fxClockSec * 2.2f) else (if (slotIndex % 2 == 0) 10f else -10f)
+                        tY = if (isActive) -7f * sin(fxClockSec * 2.5f) else 0f
                     }
                     EasterEggAnimOption.ZOOM_BURST -> {
                         val pop = if (isActive) 1.15f + 0.035f * sin(fxClockSec * 5.5f) else (0.84f - absDelta * 0.06f).coerceAtLeast(0.68f)
@@ -767,12 +767,17 @@ private fun TimelineEditorialCard(
                         accentColor = accent,
                         timeSec = fxClockSec,
                         modifier = Modifier
-                            .width(102.dp)
+                            .width(if (compactHeight) 104.dp else 128.dp)
                             .graphicsLayer {
-                                val pX = (delta * -6f).coerceIn(-14f, 14f)
+                                val pX = (delta * -7f).coerceIn(-16f, 16f)
                                 translationX = pX
-                                scaleX = if (isActive) 0.78f else 0.70f
-                                scaleY = if (isActive) 0.78f else 0.70f
+                                val sc = if (compactHeight) {
+                                    if (isActive) 0.80f else 0.72f
+                                } else {
+                                    if (isActive) 0.94f else 0.80f
+                                }
+                                scaleX = sc
+                                scaleY = sc
                             }
                     )
                     Surface(

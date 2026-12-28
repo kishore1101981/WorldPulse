@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import com.example.BuildConfig
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -123,20 +124,9 @@ internal object SlippyTileCache {
 
         if (layer == FlightMapLayer.DARK_RADAR) {
             return withContext(Dispatchers.IO) {
-                // 1. High-DPI Retina CartoDB Dark Matter (@2x 512x512) with sharp, readable city & street labels
-                val cartoRetina = downloadBitmap(
-                    "https://basemaps.cartocdn.com/dark_all/$z/$x/$y@2x.png",
-                    preferredConfig = Bitmap.Config.ARGB_8888
-                )
-                if (cartoRetina != null) {
-                    val img = cartoRetina.asImageBitmap()
-                    cache.put(key, img)
-                    return@withContext img
-                }
-
-                // 2. Fallback: ArcGIS World Dark Gray Base + high-contrast brightened Reference labels
+                // 1. Keyless ArcGIS World Dark Gray Base + high-contrast brightened Reference city/road labels
                 val baseBmp = downloadBitmap(
-                    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x",
+                    "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x",
                     preferredConfig = Bitmap.Config.ARGB_8888
                 )
                 if (baseBmp != null) {
@@ -145,7 +135,7 @@ internal object SlippyTileCache {
                         baseBmp.recycle()
                     }
                     val refBmp = downloadBitmap(
-                        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/$z/$y/$x",
+                        "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/$z/$y/$x",
                         preferredConfig = Bitmap.Config.ARGB_8888
                     )
                     if (refBmp != null && out.isMutable) {
@@ -154,10 +144,10 @@ internal object SlippyTileCache {
                             colorFilter = android.graphics.ColorMatrixColorFilter(
                                 android.graphics.ColorMatrix(
                                     floatArrayOf(
-                                        1.65f, 0f, 0f, 0f, 44f,
-                                        0f, 1.65f, 0f, 0f, 48f,
-                                        0f, 0f, 1.75f, 0f, 56f,
-                                        0f, 0f, 0f, 1.15f, 0f
+                                        1.75f, 0f, 0f, 0f, 48f,
+                                        0f, 1.75f, 0f, 0f, 52f,
+                                        0f, 0f, 1.85f, 0f, 60f,
+                                        0f, 0f, 0f, 1.20f, 0f
                                     )
                                 )
                             )
@@ -172,7 +162,7 @@ internal object SlippyTileCache {
                     return@withContext img
                 }
 
-                // 3. Zero-key OpenStreetMap fallback rendered into high-contrast Nothing OS dark radar tone
+                // 2. Zero-key OpenStreetMap fallback rendered into high-contrast Nothing OS dark radar tone
                 val osmBmp = downloadBitmap(
                     "https://tile.openstreetmap.org/$z/$x/$y.png",
                     preferredConfig = Bitmap.Config.ARGB_8888
@@ -180,6 +170,18 @@ internal object SlippyTileCache {
                 if (osmBmp != null) {
                     val darkOsm = toDarkMonochromeBitmap(osmBmp)
                     val img = darkOsm.asImageBitmap()
+                    cache.put(key, img)
+                    return@withContext img
+                }
+
+                // 3. Keyless ArcGIS World Street Map darkened as final resilience fallback
+                val arcStreetBmp = downloadBitmap(
+                    "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x",
+                    preferredConfig = Bitmap.Config.ARGB_8888
+                )
+                if (arcStreetBmp != null) {
+                    val darkStreet = toDarkMonochromeBitmap(arcStreetBmp)
+                    val img = darkStreet.asImageBitmap()
                     cache.put(key, img)
                     return@withContext img
                 }
@@ -191,16 +193,16 @@ internal object SlippyTileCache {
             FlightMapLayer.DARK_RADAR -> emptyList()
             FlightMapLayer.TERRAIN -> listOf(
                 "https://tile.opentopomap.org/$z/$x/$y.png",
-                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x",
+                "https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/$z/$y/$x",
                 "https://tile.openstreetmap.org/$z/$x/$y.png"
             )
             FlightMapLayer.SATELLITE -> listOf(
-                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x",
+                "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/$z/$y/$x",
                 "https://tile.openstreetmap.org/$z/$x/$y.png"
             )
             FlightMapLayer.STREET -> listOf(
                 "https://tile.openstreetmap.org/$z/$x/$y.png",
-                "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x"
+                "https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$z/$y/$x"
             )
         }
 
@@ -247,7 +249,7 @@ internal object SlippyTileCache {
                 requestMethod = "GET"
                 connectTimeout = 6_000
                 readTimeout = 6_000
-                setRequestProperty("User-Agent", "WorldPulse/3.12.4 (OpenMap Radar)")
+                setRequestProperty("User-Agent", "WorldPulse/${BuildConfig.VERSION_NAME} (OpenMap Radar; https://worldpulse.app)")
             }
             if (conn.responseCode in 200..299) {
                 val opts = BitmapFactory.Options().apply {

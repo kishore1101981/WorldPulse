@@ -9,24 +9,24 @@ enum class EasterEggSoundOption(
     val isContinuousTrack: Boolean = false,
     val durationSec: Int = 34
 ) {
-    AIRPORT_CONCOURSE("airport_concourse", "International Terminal Ambience (34s)", isContinuousTrack = true, durationSec = 34),
-    TERMINAL_BOARDING_PA("terminal_boarding_pa", "Gate Boarding PA Announcements (34s)", isContinuousTrack = true, durationSec = 34),
-    FLIGHT_TAKEOFF_RUNWAY("flight_takeoff_runway", "Widebody Jet Takeoff & Climb (34s)", isContinuousTrack = true, durationSec = 34),
-    FLIGHT_LANDING_TOUCHDOWN("flight_landing_touchdown", "Approach, Touchdown & Reverse Thrust (34s)", isContinuousTrack = true, durationSec = 34),
-    BAGGAGE_CLAIM_CAROUSEL("baggage_claim_carousel", "Baggage Claim Belt & Hall (34s)", isContinuousTrack = true, durationSec = 34),
-    SECURITY_CHECKPOINT("security_checkpoint", "Airport Security & X-Ray Scanners (34s)", isContinuousTrack = true, durationSec = 34),
-    ATC_TOWER_RADIO("atc_tower_radio", "Control Tower ATC & Radio Squelch (34s)", isContinuousTrack = true, durationSec = 34),
-    SKYBRIDGE_BOARDING("skybridge_boarding", "Jetbridge Walk & Cabin Door Chimes (34s)", isContinuousTrack = true, durationSec = 34),
-    TAXIWAY_APRON_GROUND("taxiway_apron_ground", "Tarmac Engine Start & Pushback (34s)", isContinuousTrack = true, durationSec = 34),
-    LOUNGE_PA_CAFE("lounge_pa_cafe", "Departure Lounge & Boarding Calls (34s)", isContinuousTrack = true, durationSec = 34),
-    CUSTOMS_PASSPORT_HALL("customs_passport_hall", "Arrivals Immigration & E-Gates (34s)", isContinuousTrack = true, durationSec = 34),
-    RUNWAY_ALL_TRAFFIC("runway_all_traffic", "Spotter Deck: Landing & Takeoff (34s)", isContinuousTrack = true, durationSec = 34),
-    NIGHT_RED_EYE_TERMINAL("night_red_eye_terminal", "Midnight Terminal & Final Call PA (34s)", isContinuousTrack = true, durationSec = 34),
-    SILENT("silent", "Muted / Silent", isContinuousTrack = false, durationSec = 0);
+    SILENT("silent", "Muted / Silent (Default)", isContinuousTrack = false, durationSec = 0),
+    NOKIA_TUNE("nokia_tune", "Nokia · Classic Tune (34s)", isContinuousTrack = true, durationSec = 34),
+    APPLE_MARIMBA("apple_marimba", "Apple · iPhone Marimba & Opening (34s)", isContinuousTrack = true, durationSec = 34),
+    SONY_XPERIA("sony_xperia", "Sony · Xperia Crystal Harp (34s)", isContinuousTrack = true, durationSec = 34),
+    MOTO_HELLO("moto_hello", "Moto · Hello Moto Chime (34s)", isContinuousTrack = true, durationSec = 34),
+    SAMSUNG_HORIZON("samsung_horizon", "Samsung · Over the Horizon (34s)", isContinuousTrack = true, durationSec = 34),
+    OPPO_SERENITY("oppo_serenity", "Oppo · Water Drop Calm (34s)", isContinuousTrack = true, durationSec = 34),
+    REALME_SPARK("realme_spark", "Realme · Bright Synth Pulse (34s)", isContinuousTrack = true, durationSec = 34),
+    XIAOMI_MI("xiaomi_mi", "Xiaomi · Mi Electronic Bell (34s)", isContinuousTrack = true, durationSec = 34),
+    VIVO_AURA("vivo_aura", "Vivo · Blue Aura Kalimba (34s)", isContinuousTrack = true, durationSec = 34),
+    IQOO_MONSTER("iqoo_monster", "iQOO · Monster Gaming Synth (34s)", isContinuousTrack = true, durationSec = 34),
+    HUAWEI_DREAM("huawei_dream", "Huawei · Dream Harmony (34s)", isContinuousTrack = true, durationSec = 34),
+    RED_MAGIC_CYBER("red_magic_cyber", "RedMagic · Cyber Blade Pulse (34s)", isContinuousTrack = true, durationSec = 34),
+    ONEPLUS_PIXEL("oneplus_pixel", "OnePlus & Pixel · Zen Chime (34s)", isContinuousTrack = true, durationSec = 34);
 
     companion object {
         fun fromId(id: String?): EasterEggSoundOption =
-            entries.firstOrNull { it.id == id } ?: AIRPORT_CONCOURSE
+            entries.firstOrNull { it.id == id } ?: SILENT
     }
 }
 
@@ -86,7 +86,7 @@ object DeveloperPreferences {
 
     fun getEasterEggSound(context: Context): EasterEggSoundOption {
         val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_EASTER_EGG_SOUND, EasterEggSoundOption.AIRPORT_CONCOURSE.id)
+            .getString(KEY_EASTER_EGG_SOUND, EasterEggSoundOption.SILENT.id)
         return EasterEggSoundOption.fromId(id)
     }
 

@@ -80,16 +80,21 @@ fun AppTheme.tabularNumericStyle(
         AppTheme.RETRO_Y2K,
         AppTheme.MONOCHROME -> IbmPlexMonoFamily
         AppTheme.GLASSMORPHISM,
+        AppTheme.GLASS_OBSIDIAN_SMOKE,
+        AppTheme.GLASS_EMERALD_AURORA,
         AppTheme.NEUMORPHISM,
         AppTheme.WARM_EARTHY -> PlusJakartaSansFamily
+        AppTheme.GLASS_CRYSTAL_MIST,
+        AppTheme.GLASS_OCEAN_ABYSS -> OutfitFamily
+        AppTheme.GLASS_ROSE_QUARTZ,
+        AppTheme.PASTEL_COZY,
+        AppTheme.ILLUSTRATED_STORYTELLING -> PoppinsFamily
+        AppTheme.GLASS_SUNSET_AMBER,
+        AppTheme.NEO_BRUTALISM -> SpaceGroteskFamily
         AppTheme.EDITORIAL_MAGAZINE,
         AppTheme.OLED_DARK,
         AppTheme.MINIMALIST_FLAT,
-        AppTheme.HIGH_CONTRAST,
         AppTheme.CORPORATE_FINTECH -> InterFamily
-        AppTheme.PASTEL_COZY,
-        AppTheme.ILLUSTRATED_STORYTELLING -> PoppinsFamily
-        AppTheme.NEO_BRUTALISM -> SpaceGroteskFamily
         AppTheme.MATERIAL_YOU -> RobotoFlexFamily
     }
     return TextStyle(
@@ -233,6 +238,7 @@ fun typographyForTheme(theme: AppTheme): Typography = when (theme) {
         expressiveDisplaySize = 38f
     )
     AppTheme.PASTEL_COZY,
+    AppTheme.GLASS_ROSE_QUARTZ,
     AppTheme.ILLUSTRATED_STORYTELLING -> buildThemeTypography(
         displayFamily = PoppinsFamily,
         bodyFamily = PoppinsFamily,
@@ -240,7 +246,24 @@ fun typographyForTheme(theme: AppTheme): Typography = when (theme) {
         displayWeight = FontWeight.Bold,
         headlineWeight = FontWeight.SemiBold
     )
+    AppTheme.GLASS_CRYSTAL_MIST,
+    AppTheme.GLASS_OCEAN_ABYSS -> buildThemeTypography(
+        displayFamily = OutfitFamily,
+        bodyFamily = PlusJakartaSansFamily,
+        monoFamily = OutfitFamily,
+        displayWeight = FontWeight.Bold,
+        headlineWeight = FontWeight.SemiBold
+    )
+    AppTheme.GLASS_SUNSET_AMBER -> buildThemeTypography(
+        displayFamily = SpaceGroteskFamily,
+        bodyFamily = PlusJakartaSansFamily,
+        monoFamily = IbmPlexMonoFamily,
+        displayWeight = FontWeight.Bold,
+        headlineWeight = FontWeight.SemiBold
+    )
     AppTheme.GLASSMORPHISM,
+    AppTheme.GLASS_OBSIDIAN_SMOKE,
+    AppTheme.GLASS_EMERALD_AURORA,
     AppTheme.NEUMORPHISM,
     AppTheme.WARM_EARTHY -> buildThemeTypography(
         displayFamily = PlusJakartaSansFamily,
@@ -251,7 +274,6 @@ fun typographyForTheme(theme: AppTheme): Typography = when (theme) {
     )
     AppTheme.OLED_DARK,
     AppTheme.MINIMALIST_FLAT,
-    AppTheme.HIGH_CONTRAST,
     AppTheme.CORPORATE_FINTECH -> buildThemeTypography(
         displayFamily = InterFamily,
         bodyFamily = InterFamily,

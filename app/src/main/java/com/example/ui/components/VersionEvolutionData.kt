@@ -557,26 +557,51 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFF38BDF8)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
-                uniqueName = "Dreamliner 4K & Terminal",
+                version = "v3.13.27",
+                uniqueName = "Runway 4K & Terminal",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
-                    "4K Boeing 787 Takeoff & Landing Upgrade",
+                    "4K Airliner Takeoff & Landing Upgrade",
                     "50% Takeoff / 50% Landing + Arrival SFX",
-                    "13 Realistic Airport Terminal Sounds"
+                    "13 Airport Terminal Soundscapes"
                 ),
-                tagline = "4K-upscaled Boeing 787 Upgrade cinema & authentic airport terminal soundscapes",
+                tagline = "4K-upscaled Upgrade flight cinema & airport terminal soundscapes",
                 newFeatures = listOf(
-                    "4K-upscaled Boeing 787 Upgrade cinema (0–50% takeoff climb, 50–100% landing flare, reverse thrust & smooth arrival)",
-                    "Progress-synced Boeing 787 engine, gear, touchdown & completion chime audio",
-                    "13 Airport Easter Egg soundscapes (Terminal Ambience, Boarding PA, Takeoffs, Landings, Baggage Carousel, Security, ATC, Jetbridge, Customs)"
+                    "4K-upscaled Upgrade flight cinema (0–50% takeoff climb, 50–100% landing flare, reverse thrust & smooth arrival)",
+                    "Progress-synced engine, gear, touchdown & completion chime audio"
                 ),
                 improvements = listOf(
-                    "Interactive 787 Flight Demo right on the Upgrade screen with mute toggle",
-                    "Replaced all legacy Easter Egg tracks with realistic vaulted-hall airport acoustics"
+                    "Interactive Flight Demo right on the Upgrade screen with mute toggle",
+                    "Expanded Upgrade telemetry HUD with N1, airspeed & altitude"
                 ),
-                fixes = listOf("Cleared choppy legacy Easter Egg synth presets"),
+                fixes = listOf("Polished cloud crossfade transition at 50% download mark"),
                 accentColor = Color(0xFF34D399)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Glass Horizon & Ringtone Pulse",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Keyless ArcGIS & OSM Live Radar Maps",
+                    "13 Iconic Phone Brand Ringtone SFX + 1× 3D",
+                    "20 Unique Themes · 8 Glass Effect Packs"
+                ),
+                tagline = "Keyless radar maps, 13 phone ringtone SFX, 1× larger 3D Easter egg, realistic Upgrade flight & 8 Glass Effect themes",
+                newFeatures = listOf(
+                    "13 iconic phone ringtone sound effects in Easter Egg & Developer Options (Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, OnePlus & Pixel) with silent default",
+                    "6 new Glass Effect theme packs (Crystal Ice, Obsidian Smoke, Ocean Abyss, Rose Quartz, Emerald Aurora, Sunset Amber) + deduplicated 20-theme catalog"
+                ),
+                improvements = listOf(
+                    "Keyless ArcGIS & OpenStreetMap Live Radar tiles replacing API-key watermarked sources",
+                    "Larger 1× normal-speed Easter egg cards & 3D key-version timeline",
+                    "Realistic animated widebody takeoff/landing cinema & enlarged non-overlapping Upgrade progress ring"
+                ),
+                fixes = listOf(
+                    "Fixed Maps API key required banner",
+                    "Removed brand model labels and takeoff/landing words inside the Upgrade ring",
+                    "Removed redundant High-Contrast theme duplicate"
+                ),
+                accentColor = Color(0xFF38BDF8)
             )
         )
     }

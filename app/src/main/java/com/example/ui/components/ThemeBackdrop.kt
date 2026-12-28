@@ -22,7 +22,7 @@ fun ThemeAnimatedBackdrop(
     modifier: Modifier = Modifier
 ) {
     val bgColor = MaterialTheme.colorScheme.background
-    val hasMeshGradient = themeOption == AppTheme.GLASSMORPHISM
+    val hasMeshGradient = themeOption.isGlassEffect
     val hasSubtleDepth = themeOption == AppTheme.CYBERPUNK_NEON ||
         themeOption == AppTheme.RETRO_Y2K
 

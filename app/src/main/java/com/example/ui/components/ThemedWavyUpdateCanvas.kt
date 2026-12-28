@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +35,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,8 +73,7 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
 
     return when (theme) {
         AppThemeOption.MONOCHROME,
-        AppThemeOption.MINIMALIST_FLAT,
-        AppThemeOption.HIGH_CONTRAST -> ThemeUpdateVisuals(
+        AppThemeOption.MINIMALIST_FLAT -> ThemeUpdateVisuals(
             backdropColor = nothingObsidian,
             waveColor = Color(0xFFFFFFFF),
             waveSecondaryColor = Color(0xFFA1A1AA),
@@ -183,6 +185,72 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
             waveCount = 15,
             waveAmplitudeDp = 5.0f,
             speedMillis = 2_650
+        )
+        AppThemeOption.GLASS_CRYSTAL_MIST -> ThemeUpdateVisuals(
+            backdropColor = nothingObsidian,
+            waveColor = Color(0xFF38BDF8),
+            waveSecondaryColor = Color(0xFFA5F3FC),
+            trackColor = nothingTrack,
+            particleColor = Color(0xFFBAE6FD).copy(alpha = 0.54f),
+            particleStyle = UpdateParticleStyle.SNOWFLAKES,
+            waveCount = 18,
+            waveAmplitudeDp = 5.6f,
+            speedMillis = 2_500
+        )
+        AppThemeOption.GLASS_OBSIDIAN_SMOKE -> ThemeUpdateVisuals(
+            backdropColor = Color(0xFF090C12),
+            waveColor = Color(0xFFE2E8F0),
+            waveSecondaryColor = Color(0xFF64748B),
+            trackColor = Color.White.copy(alpha = 0.16f),
+            particleColor = Color(0xFFCBD5E1).copy(alpha = 0.42f),
+            particleStyle = UpdateParticleStyle.AURORA,
+            waveCount = 16,
+            waveAmplitudeDp = 5.2f,
+            speedMillis = 2_600
+        )
+        AppThemeOption.GLASS_OCEAN_ABYSS -> ThemeUpdateVisuals(
+            backdropColor = Color(0xFF031522),
+            waveColor = Color(0xFF00E5FF),
+            waveSecondaryColor = Color(0xFF14B8A6),
+            trackColor = nothingTrack,
+            particleColor = Color(0xFF22D3EE).copy(alpha = 0.52f),
+            particleStyle = UpdateParticleStyle.BUBBLES,
+            waveCount = 18,
+            waveAmplitudeDp = 5.8f,
+            speedMillis = 2_300
+        )
+        AppThemeOption.GLASS_ROSE_QUARTZ -> ThemeUpdateVisuals(
+            backdropColor = nothingObsidian,
+            waveColor = Color(0xFFF472B6),
+            waveSecondaryColor = Color(0xFFFBCFE8),
+            trackColor = nothingTrack,
+            particleColor = Color(0xFFF9A8D4).copy(alpha = 0.52f),
+            particleStyle = UpdateParticleStyle.PETALS,
+            waveCount = 16,
+            waveAmplitudeDp = 5.4f,
+            speedMillis = 2_750
+        )
+        AppThemeOption.GLASS_EMERALD_AURORA -> ThemeUpdateVisuals(
+            backdropColor = Color(0xFF041914),
+            waveColor = Color(0xFF34D399),
+            waveSecondaryColor = Color(0xFF22D3EE),
+            trackColor = nothingTrack,
+            particleColor = Color(0xFF6EE7B7).copy(alpha = 0.50f),
+            particleStyle = UpdateParticleStyle.AURORA,
+            waveCount = 18,
+            waveAmplitudeDp = 5.8f,
+            speedMillis = 2_350
+        )
+        AppThemeOption.GLASS_SUNSET_AMBER -> ThemeUpdateVisuals(
+            backdropColor = Color(0xFF1B0E0A),
+            waveColor = Color(0xFFF59E0B),
+            waveSecondaryColor = Color(0xFFFB7185),
+            trackColor = nothingTrack,
+            particleColor = Color(0xFFFDE68A).copy(alpha = 0.52f),
+            particleStyle = UpdateParticleStyle.SPARKLES,
+            waveCount = 18,
+            waveAmplitudeDp = 5.8f,
+            speedMillis = 2_400
         )
     }
 }
@@ -352,7 +420,7 @@ fun WavyCircularUpdateRing(
     centerSubText: String,
     primaryTextColor: Color,
     secondaryTextColor: Color,
-    ringSize: Dp = 246.dp,
+    ringSize: Dp = 260.dp,
     modifier: Modifier = Modifier
 ) {
     val animatedProgress by animateFloatAsState(
@@ -433,7 +501,14 @@ fun WavyCircularUpdateRing(
             }
         }
 
+        val innerTextMaxSize = (ringSize - 68.dp).coerceAtLeast(110.dp)
+        val primaryFontSp = (ringSize.value * 0.165f).coerceIn(30f, 46f).sp
+        val subFontSp = (ringSize.value * 0.050f).coerceIn(11f, 13.5f).sp
+
         Column(
+            modifier = Modifier
+                .sizeIn(maxWidth = innerTextMaxSize, maxHeight = innerTextMaxSize)
+                .padding(horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -441,11 +516,12 @@ fun WavyCircularUpdateRing(
                 text = centerPrimaryText,
                 style = MaterialTheme.typography.displayMedium.tabular().copy(
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 48.sp,
+                    fontSize = primaryFontSp,
                     letterSpacing = (-1.0).sp
                 ),
                 color = primaryTextColor,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                maxLines = 1
             )
             if (centerSubText.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
@@ -453,10 +529,13 @@ fun WavyCircularUpdateRing(
                     text = centerSubText,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = FontWeight.Medium,
-                        fontSize = 14.sp
+                        fontSize = subFontSp,
+                        lineHeight = (subFontSp.value + 3f).sp
                     ),
                     color = secondaryTextColor,
-                    textAlign = TextAlign.Center
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

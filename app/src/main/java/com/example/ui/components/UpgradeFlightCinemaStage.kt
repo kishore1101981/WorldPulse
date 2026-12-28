@@ -86,9 +86,9 @@ enum class UpgradeFlightPhase(
     val shortTitle: String,
     val detailCaption: String
 ) {
-    TAKEOFF("TAKEOFF 0–50%", "Boeing 787-8/9 spool-up, Vr rotation & twilight climb"),
+    TAKEOFF("TAKEOFF 0–50%", "Full-thrust takeoff roll, Vr rotation & twilight climb"),
     LANDING("LANDING 50–100%", "Final approach flare, runway touchdown & reverse thrust"),
-    LANDED("FLIGHT LANDED · 100%", "Boeing 787 docked cleanly at arrival gate")
+    LANDED("LANDED · 100%", "Widebody airliner docked cleanly at arrival gate")
 }
 
 /**
@@ -104,14 +104,12 @@ fun resolveUpgradeFlightPhase(progress: Float): UpgradeFlightPhase {
 }
 
 /**
- * 4K-upscaled hardware-accelerated Boeing 787 ("780") Takeoff-to-Landing cinema stage.
+ * 4K-upscaled hardware-accelerated Airliner Takeoff-to-Landing cinema stage.
  *
- * - 0% – 50%: Photorealistic Dreamliner takeoff layer with GPU sub-pixel dolly zoom,
- *   3D accelerating runway centerline strobes, GEnx engine spool glow, rotation pitch-up,
- *   climbing contrails & volumetric clouds.
- * - 50% – 100%: Seamless cloud-veil crossfade into photorealistic Dreamliner landing flare
- *   over PAPI red/white lights, nose landing beam cone, main gear tire smoke puffs at ~85%,
- *   twin reverse-thrust exhaust streaks (~86–94%), and smooth taxi deceleration.
+ * - 0% – 50%: Photorealistic runway twilight layer with animated widebody airliner accelerating down
+ *   the runway, rotating nose-up at Vr, retracting landing gear, and climbing into clouds.
+ * - 50% – 100%: Seamless cloud-veil crossfade into 3° ILS glideslope descent, gear extension,
+ *   nose spotlight cone, PAPI lights, tire touchdown smoke puffs, reverse-thrust plumes, and smooth gate stop.
  * - 100%: Silky arrival halo & spring-animated completion seal.
  */
 @Composable
@@ -261,11 +259,11 @@ fun UpgradeFlightCinemaStage(
                 val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
                 val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
 
-                // Layer 1A: 4K Boeing 787 Takeoff cinema artwork (0% -> 50%)
+                // Layer 1A: 4K Runway Twilight Takeoff cinema artwork (0% -> 50%)
                 if (takeoffBlend > 0.005f) {
                     Image(
-                        painter = painterResource(id = R.drawable.boeing_upgrade_cinema_1798439768614),
-                        contentDescription = "Boeing 787 Dreamliner twilight runway takeoff",
+                        painter = painterResource(id = R.drawable.airliner_runway_takeoff_4k_1798446453325),
+                        contentDescription = "Widebody airliner twilight runway takeoff scene",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -280,11 +278,11 @@ fun UpgradeFlightCinemaStage(
                     )
                 }
 
-                // Layer 1B: 4K Boeing 787 Landing cinema artwork (50% -> 100%)
+                // Layer 1B: 4K Runway Twilight Landing cinema artwork (50% -> 100%)
                 if (landingBlend > 0.005f) {
                     Image(
-                        painter = painterResource(id = R.drawable.boeing_landing_cinema_1798439790870),
-                        contentDescription = "Boeing 787 Dreamliner runway flare landing",
+                        painter = painterResource(id = R.drawable.airliner_runway_landing_4k_1798446452367),
+                        contentDescription = "Widebody airliner runway flare arrival scene",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
@@ -386,38 +384,59 @@ fun UpgradeFlightCinemaStage(
                         )
                     }
 
-                    // Phase-specific flight effects
+                    // Phase-specific realistic animated airliner flight trajectory & effects
+                    val strobeFlash = if ((clockSec * 1.8f) % 1f < 0.14f) 1f else 0.18f
+
                     if (p < 0.50f) {
-                        // Takeoff: warm GEnx engine spool glow + climbing contrail + strobe pulse
-                        val climbProgress = (p / 0.50f).coerceIn(0f, 1f)
-                        val planeX = w * (0.44f + climbProgress * 0.08f)
-                        val planeY = h * (0.49f - climbProgress * 0.14f)
+                        // Takeoff 0–50%: runway roll -> Vr nose-up rotation -> gear retraction -> twilight climb
+                        val rollT = (p / 0.22f).coerceIn(0f, 1f)
+                        val climbT = ((p - 0.22f) / 0.28f).coerceIn(0f, 1f)
+                        val planeX = w * (0.18f + (rollT.pow(1.45f) * 0.22f) + climbT * 0.36f)
+                        val planeY = h * (0.69f - climbT.pow(1.3f) * 0.44f)
+                        val pitchDeg = when {
+                            p < 0.18f -> 0f
+                            p < 0.30f -> -16f * ((p - 0.18f) / 0.12f)
+                            else -> -16f - sin(climbT * PI).toFloat() * 3f
+                        }
+                        val gearDeployed = if (p < 0.31f) 1f else (1f - ((p - 0.31f) / 0.10f).coerceIn(0f, 1f))
+                        val groundProximity = (1f - climbT * 2.2f).coerceIn(0f, 1f)
 
-                        // Subtle wingtip beacon & strobe flash
-                        val strobeFlash = if ((clockSec * 1.8f) % 1f < 0.14f) 1f else 0.18f
-                        drawCircle(
-                            color = Color(0xFFEF4444).copy(alpha = 0.55f * strobeFlash),
-                            radius = 10.dp.toPx(),
-                            center = Offset(planeX - w * 0.08f, planeY + h * 0.05f),
+                        // Ground shadow beneath airliner during roll & liftoff
+                        if (groundProximity > 0.02f) {
+                            drawOval(
+                                color = Color.Black.copy(alpha = 0.38f * groundProximity),
+                                topLeft = Offset(planeX - 42.dp.toPx(), h * 0.74f - 5.dp.toPx()),
+                                size = Size(84.dp.toPx(), 10.dp.toPx())
+                            )
+                        }
+
+                        // Engine exhaust shimmer behind nacelle
+                        val exhaustLen = (14.dp.toPx() + (p / 0.50f) * 26.dp.toPx())
+                        drawLine(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color(0xFFBAE6FD).copy(alpha = 0.32f),
+                                    Color(0xFFFDE68A).copy(alpha = 0.55f)
+                                )
+                            ),
+                            start = Offset(planeX - 18.dp.toPx() - exhaustLen, planeY + 6.dp.toPx()),
+                            end = Offset(planeX - 6.dp.toPx(), planeY + 4.dp.toPx()),
+                            strokeWidth = 4.5.dp.toPx(),
+                            cap = StrokeCap.Round,
                             blendMode = BlendMode.Plus
                         )
-                        drawCircle(
-                            color = Color(0xFF22C55E).copy(alpha = 0.55f * strobeFlash),
-                            radius = 10.dp.toPx(),
-                            center = Offset(planeX + w * 0.14f, planeY - h * 0.02f),
-                            blendMode = BlendMode.Plus
-                        )
 
-                        // After-rotation aerodynamic vapor & twilight contrail shimmer
-                        if (p > 0.20f) {
-                            val trailAlpha = ((p - 0.20f) / 0.30f).coerceIn(0f, 1f) * 0.42f
+                        // Climbing twilight contrail after liftoff
+                        if (p > 0.22f) {
+                            val trailAlpha = climbT.coerceIn(0f, 1f) * 0.45f
                             val contrailPath = Path().apply {
-                                moveTo(planeX - w * 0.02f, planeY + h * 0.03f)
+                                moveTo(planeX - 24.dp.toPx(), planeY + 6.dp.toPx())
                                 quadraticTo(
-                                    planeX - w * 0.22f,
+                                    planeX - w * 0.20f,
                                     planeY + h * 0.16f,
                                     0f,
-                                    h * 0.80f
+                                    h * 0.78f
                                 )
                             }
                             drawPath(
@@ -429,14 +448,36 @@ fun UpgradeFlightCinemaStage(
                                         Color.Transparent
                                     ),
                                     start = Offset(planeX, planeY),
-                                    end = Offset(0f, h * 0.80f)
+                                    end = Offset(0f, h * 0.78f)
                                 ),
                                 style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
+
+                        drawAnimatedWidebodyJet(
+                            center = Offset(planeX, planeY),
+                            scale = 0.92f + (1f - climbT) * 0.12f,
+                            pitchDeg = pitchDeg,
+                            gearExtension = gearDeployed,
+                            thrustGlow = (0.55f + (p / 0.50f) * 0.45f).coerceIn(0f, 1f),
+                            strobeFlash = strobeFlash,
+                            reverseDeployed = false
+                        )
                     } else {
-                        // Landing 50–100%: PAPI 4-light glide slope, nose beam, touchdown smoke & reverse thrust
+                        // Landing 50–100%: 3° ILS glideslope descent -> gear down -> flare -> touchdown -> reverse thrust -> gate roll-out
                         val landT = ((p - 0.50f) / 0.50f).coerceIn(0f, 1f)
+                        val approachT = ((p - 0.50f) / 0.34f).coerceIn(0f, 1f)
+                        val rolloutT = ((p - 0.84f) / 0.16f).coerceIn(0f, 1f)
+
+                        val planeX = w * (0.20f + approachT * 0.36f + rolloutT.pow(0.75f) * 0.26f)
+                        val planeY = h * (0.24f + approachT.pow(0.92f) * 0.45f)
+                        val pitchDeg = when {
+                            p < 0.77f -> 6.5f // Nose slightly low / level on stabilized glideslope
+                            p < 0.85f -> 6.5f - ((p - 0.77f) / 0.08f) * 12.5f // Nose-up flare
+                            p < 0.91f -> -6f * (1f - (p - 0.85f) / 0.06f) // Nose gear lowers onto runway
+                            else -> 0f
+                        }
+                        val gearDeployed = ((p - 0.52f) / 0.09f).coerceIn(0f, 1f)
 
                         // Glowing PAPI precision lights on runway left edge
                         val papiY = h * 0.77f
@@ -460,14 +501,24 @@ fun UpgradeFlightCinemaStage(
                             )
                         }
 
-                        // Nose gear landing spotlight cone sweeping onto tarmac
-                        val beamAlpha = (0.28f * landingBlend * (1f - (landT - 0.90f).coerceAtLeast(0f) * 8f)).coerceIn(0f, 0.35f)
+                        // Ground shadow strengthening into touchdown
+                        val groundProximity = ((p - 0.68f) / 0.16f).coerceIn(0f, 1f)
+                        if (groundProximity > 0.02f) {
+                            drawOval(
+                                color = Color.Black.copy(alpha = 0.42f * groundProximity),
+                                topLeft = Offset(planeX - 46.dp.toPx(), h * 0.74f - 5.dp.toPx()),
+                                size = Size(92.dp.toPx(), 10.dp.toPx())
+                            )
+                        }
+
+                        // Nose gear landing spotlight cone sweeping onto tarmac ahead of nose
+                        val beamAlpha = (0.32f * landingBlend * (1f - (landT - 0.90f).coerceAtLeast(0f) * 8f)).coerceIn(0f, 0.36f)
                         if (beamAlpha > 0.01f) {
-                            val noseTip = Offset(w * 0.74f, h * 0.48f)
+                            val noseTip = Offset(planeX + 34.dp.toPx(), planeY + 4.dp.toPx())
                             val beamPath = Path().apply {
                                 moveTo(noseTip.x, noseTip.y)
-                                lineTo(w * 0.96f, h * 0.79f)
-                                lineTo(w * 0.62f, h * 0.88f)
+                                lineTo(noseTip.x + 115.dp.toPx(), h * 0.78f)
+                                lineTo(noseTip.x + 35.dp.toPx(), h * 0.87f)
                                 close()
                             }
                             drawPath(
@@ -478,59 +529,69 @@ fun UpgradeFlightCinemaStage(
                                         Color.Transparent
                                     ),
                                     start = noseTip,
-                                    end = Offset(w * 0.82f, h * 0.86f)
+                                    end = Offset(noseTip.x + 95.dp.toPx(), h * 0.84f)
                                 ),
                                 blendMode = BlendMode.Plus
                             )
                         }
 
-                        // Main gear tire touchdown white smoke puffs (83%..90%)
+                        // Main gear tire touchdown white smoke puffs (83%..91%)
                         if (p in 0.825f..0.92f) {
                             val smokeLife = 1f - abs((p - 0.865f) / 0.055f).coerceIn(0f, 1f)
                             for (puff in 0..4) {
                                 val drift = (clockSec * 55f + puff * 18f) % 90f
                                 val puffCenter = Offset(
-                                    x = w * (0.48f - puff * 0.055f) - drift,
-                                    y = h * (0.72f - puff * 0.01f)
+                                    x = planeX - 10.dp.toPx() - puff * 14.dp.toPx() - drift * 0.6f,
+                                    y = h * 0.72f - puff * 2.dp.toPx()
                                 )
                                 drawCircle(
                                     brush = Brush.radialGradient(
                                         colors = listOf(
-                                            Color.White.copy(alpha = 0.55f * smokeLife),
-                                            Color(0xFFCBD5E1).copy(alpha = 0.25f * smokeLife),
+                                            Color.White.copy(alpha = 0.62f * smokeLife),
+                                            Color(0xFFCBD5E1).copy(alpha = 0.28f * smokeLife),
                                             Color.Transparent
                                         ),
                                         center = puffCenter,
-                                        radius = 28.dp.toPx() + drift * 0.35f
+                                        radius = 24.dp.toPx() + drift * 0.30f
                                     ),
-                                    radius = 28.dp.toPx() + drift * 0.35f,
+                                    radius = 24.dp.toPx() + drift * 0.30f,
                                     center = puffCenter
                                 )
                             }
                         }
 
-                        // Reverse thrust chevron engine vapor streaks (85%..95%)
-                        if (p in 0.845f..0.955f) {
-                            val revAlpha = (1f - abs((p - 0.90f) / 0.055f).coerceIn(0f, 1f)) * 0.65f
-                            for (stream in 0..2) {
-                                val sy = h * (0.50f + stream * 0.025f)
+                        // Reverse thrust forward-deflected vapor streaks (85%..95%)
+                        val reverseActive = p in 0.845f..0.955f
+                        if (reverseActive) {
+                            val revAlpha = (1f - abs((p - 0.90f) / 0.055f).coerceIn(0f, 1f)) * 0.72f
+                            for (stream in -1..1) {
+                                val sy = planeY + 6.dp.toPx() + stream * 5.dp.toPx()
                                 drawLine(
                                     brush = Brush.horizontalGradient(
                                         colors = listOf(
-                                            Color.Transparent,
                                             Color(0xFF38BDF8).copy(alpha = revAlpha),
-                                            Color(0xFFFDE68A).copy(alpha = revAlpha * 0.8f),
+                                            Color(0xFFFDE68A).copy(alpha = revAlpha * 0.85f),
                                             Color.Transparent
                                         )
                                     ),
-                                    start = Offset(w * 0.50f, sy),
-                                    end = Offset(w * 0.78f, sy - 6.dp.toPx()),
-                                    strokeWidth = 3.dp.toPx(),
+                                    start = Offset(planeX - 4.dp.toPx(), sy),
+                                    end = Offset(planeX + 58.dp.toPx(), sy - 10.dp.toPx()),
+                                    strokeWidth = 3.2.dp.toPx(),
                                     cap = StrokeCap.Round,
                                     blendMode = BlendMode.Plus
                                 )
                             }
                         }
+
+                        drawAnimatedWidebodyJet(
+                            center = Offset(planeX, planeY),
+                            scale = 0.94f + rolloutT * 0.08f,
+                            pitchDeg = pitchDeg,
+                            gearExtension = gearDeployed,
+                            thrustGlow = if (reverseActive) 0.88f else 0.30f,
+                            strobeFlash = strobeFlash,
+                            reverseDeployed = reverseActive
+                        )
                     }
 
                     // Dynamic animated attitude silhouette vector mini-indicator in bottom-right HUD corner
@@ -628,7 +689,7 @@ fun UpgradeFlightCinemaStage(
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = "4K · B787",
+                            text = "4K UHD",
                             color = Color.White,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -730,7 +791,7 @@ fun UpgradeFlightCinemaStage(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Replay,
-                                        contentDescription = "Replay Boeing 787 takeoff and landing",
+                                        contentDescription = "Replay flight takeoff and landing",
                                         tint = Color(0xFFBAE6FD),
                                         modifier = Modifier.size(17.dp)
                                     )
@@ -793,7 +854,7 @@ fun UpgradeFlightCinemaStage(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = "BOEING 787 LANDED · 100% COMPLETE",
+                            text = "FLIGHT LANDED · 100% COMPLETE",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -808,5 +869,178 @@ fun UpgradeFlightCinemaStage(
                 }
             }
         }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAnimatedWidebodyJet(
+    center: Offset,
+    scale: Float,
+    pitchDeg: Float,
+    gearExtension: Float,
+    thrustGlow: Float,
+    strobeFlash: Float,
+    reverseDeployed: Boolean
+) {
+    val u = 1.dp.toPx() * scale
+    rotate(degrees = pitchDeg, pivot = center) {
+        // Vertical tail stabilizer with subtle gradient
+        val tailPath = Path().apply {
+            moveTo(center.x - 24f * u, center.y - 2f * u)
+            lineTo(center.x - 42f * u, center.y - 21f * u)
+            lineTo(center.x - 32f * u, center.y - 21f * u)
+            lineTo(center.x - 14f * u, center.y - 3f * u)
+            close()
+        }
+        drawPath(
+            path = tailPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF0EA5E9), Color(0xFF1E3A8A)),
+                startY = center.y - 21f * u,
+                endY = center.y - 2f * u
+            )
+        )
+
+        // Rear horizontal stabilizer
+        val hStabPath = Path().apply {
+            moveTo(center.x - 28f * u, center.y)
+            lineTo(center.x - 41f * u, center.y - 2f * u)
+            lineTo(center.x - 34f * u, center.y + 2f * u)
+            close()
+        }
+        drawPath(hStabPath, color = Color(0xFFCBD5E1))
+
+        // Far-side wing silhouette
+        val farWing = Path().apply {
+            moveTo(center.x + 2f * u, center.y - 2f * u)
+            lineTo(center.x - 14f * u, center.y - 10f * u)
+            lineTo(center.x - 20f * u, center.y - 9f * u)
+            lineTo(center.x - 6f * u, center.y - 1f * u)
+            close()
+        }
+        drawPath(farWing, color = Color(0xFF94A3B8))
+
+        // Landing gear struts & dual bogie wheels (smoothly retracts/extends)
+        if (gearExtension > 0.05f) {
+            val gearDrop = 9.5f * u * gearExtension
+            // Nose gear
+            drawLine(
+                color = Color(0xFFCBD5E1),
+                start = Offset(center.x + 27f * u, center.y + 3.5f * u),
+                end = Offset(center.x + 27f * u, center.y + 3.5f * u + gearDrop * 0.88f),
+                strokeWidth = 1.6f * u,
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = Color(0xFF0F172A),
+                radius = 2.1f * u * gearExtension,
+                center = Offset(center.x + 27f * u, center.y + 3.5f * u + gearDrop * 0.92f)
+            )
+            // Main bogie gear
+            drawLine(
+                color = Color(0xFFCBD5E1),
+                start = Offset(center.x - 4f * u, center.y + 4.5f * u),
+                end = Offset(center.x - 5f * u, center.y + 4.5f * u + gearDrop),
+                strokeWidth = 2.2f * u,
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = Color(0xFF0F172A),
+                radius = 2.5f * u * gearExtension,
+                center = Offset(center.x - 7.5f * u, center.y + 4.5f * u + gearDrop)
+            )
+            drawCircle(
+                color = Color(0xFF0F172A),
+                radius = 2.5f * u * gearExtension,
+                center = Offset(center.x - 2.5f * u, center.y + 4.5f * u + gearDrop)
+            )
+        }
+
+        // Sleek widebody fuselage with top specular highlight and belly shadow
+        val fuselage = Path().apply {
+            moveTo(center.x - 36f * u, center.y)
+            quadraticTo(center.x - 16f * u, center.y - 6.8f * u, center.x + 26f * u, center.y - 5.2f * u)
+            quadraticTo(center.x + 41f * u, center.y - 2.8f * u, center.x + 43f * u, center.y + 1.2f * u)
+            quadraticTo(center.x + 40f * u, center.y + 5.0f * u, center.x + 24f * u, center.y + 5.4f * u)
+            quadraticTo(center.x - 12f * u, center.y + 5.8f * u, center.x - 36f * u, center.y + 1.2f * u)
+            close()
+        }
+        drawPath(
+            path = fuselage,
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFFFFFFFF), Color(0xFFE2E8F0), Color(0xFF64748B)),
+                startY = center.y - 6.8f * u,
+                endY = center.y + 6.0f * u
+            )
+        )
+
+        // Cockpit windshield visor
+        val cockpit = Path().apply {
+            moveTo(center.x + 31f * u, center.y - 3.6f * u)
+            lineTo(center.x + 37.5f * u, center.y - 1.2f * u)
+            lineTo(center.x + 32f * u, center.y - 0.6f * u)
+            close()
+        }
+        drawPath(cockpit, color = Color(0xFF0F172A))
+
+        // Cabin window line
+        drawLine(
+            color = Color(0xFF1E293B).copy(alpha = 0.78f),
+            start = Offset(center.x - 20f * u, center.y - 1.6f * u),
+            end = Offset(center.x + 26f * u, center.y - 1.6f * u),
+            strokeWidth = 1.4f * u,
+            cap = StrokeCap.Round
+        )
+
+        // Swept near-side wing with raked wingtip
+        val nearWing = Path().apply {
+            moveTo(center.x + 6f * u, center.y + 1.5f * u)
+            lineTo(center.x - 18f * u, center.y + 10.5f * u)
+            lineTo(center.x - 24f * u, center.y + 9.2f * u)
+            lineTo(center.x - 7f * u, center.y + 2.5f * u)
+            close()
+        }
+        drawPath(
+            path = nearWing,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFF8FAFC), Color(0xFF94A3B8)),
+                start = Offset(center.x + 6f * u, center.y),
+                end = Offset(center.x - 22f * u, center.y + 10f * u)
+            )
+        )
+
+        // Underwing high-bypass turbofan nacelle
+        val engineCenter = Offset(center.x + 2f * u, center.y + 5.6f * u)
+        drawRoundRect(
+            color = Color(0xFFCBD5E1),
+            topLeft = Offset(engineCenter.x - 6.5f * u, engineCenter.y - 2.6f * u),
+            size = Size(if (reverseDeployed) 11f * u else 13f * u, 5.2f * u),
+            cornerRadius = CornerRadius(2.4f * u, 2.4f * u)
+        )
+        drawCircle(
+            color = Color(0xFF1E293B),
+            radius = 2.3f * u,
+            center = Offset(engineCenter.x + 5.5f * u, engineCenter.y)
+        )
+        // Core thrust glow
+        drawCircle(
+            color = Color(0xFFFDE68A).copy(alpha = 0.65f * thrustGlow),
+            radius = 3.2f * u,
+            center = Offset(engineCenter.x - 7.5f * u, engineCenter.y),
+            blendMode = BlendMode.Plus
+        )
+
+        // Belly anti-collision & tail navigation strobe lights
+        drawCircle(
+            color = Color(0xFFEF4444).copy(alpha = 0.85f * strobeFlash),
+            radius = 2.4f * u,
+            center = Offset(center.x - 2f * u, center.y + 5.8f * u),
+            blendMode = BlendMode.Plus
+        )
+        drawCircle(
+            color = Color(0xFFFFFFFF).copy(alpha = 0.90f * strobeFlash),
+            radius = 2.2f * u,
+            center = Offset(center.x - 38f * u, center.y - 21f * u),
+            blendMode = BlendMode.Plus
+        )
     }
 }

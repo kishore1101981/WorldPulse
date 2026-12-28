@@ -38,20 +38,25 @@ object ThemeLauncherIconManager {
         AppTheme.ILLUSTRATED_STORYTELLING -> "com.example.LauncherCanisMajor"
 
         AppTheme.OLED_DARK,
-        AppTheme.MONOCHROME -> "com.example.LauncherSapphire"
+        AppTheme.MONOCHROME,
+        AppTheme.GLASS_OBSIDIAN_SMOKE -> "com.example.LauncherSapphire"
 
         AppTheme.MINIMALIST_FLAT,
-        AppTheme.HIGH_CONTRAST,
         AppTheme.EDITORIAL_MAGAZINE,
         AppTheme.NEUMORPHISM -> "com.example.LauncherDaylight"
 
         AppTheme.GLASSMORPHISM,
+        AppTheme.GLASS_CRYSTAL_MIST,
+        AppTheme.GLASS_OCEAN_ABYSS,
+        AppTheme.GLASS_EMERALD_AURORA,
         AppTheme.CORPORATE_FINTECH -> "com.example.LauncherAqua"
 
         AppTheme.CYBERPUNK_NEON,
+        AppTheme.GLASS_ROSE_QUARTZ,
         AppTheme.PASTEL_COZY -> "com.example.LauncherViolet"
 
         AppTheme.NEO_BRUTALISM,
+        AppTheme.GLASS_SUNSET_AMBER,
         AppTheme.RETRO_Y2K -> "com.example.LauncherSunset"
     }
 

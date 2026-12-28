@@ -20,7 +20,7 @@ data class GlanceThemeTokens(
 
 /**
  * Theme-specific design tokens exposed via [LocalTravelThemeTokens].
- * Tuned distinctly for each of the 15 WorldPulse themes.
+ * Tuned distinctly for each of the 20 WorldPulse themes (including 8 Glass Effect packs).
  */
 @Immutable
 data class TravelThemeTokens(
@@ -63,8 +63,7 @@ val LocalTravelThemeTokens = staticCompositionLocalOf {
 }
 
 fun shapesForTheme(theme: AppTheme): Shapes = when (theme) {
-    AppTheme.NEO_BRUTALISM,
-    AppTheme.HIGH_CONTRAST -> Shapes(
+    AppTheme.NEO_BRUTALISM -> Shapes(
         small = RoundedCornerShape(6.dp),
         medium = RoundedCornerShape(10.dp),
         large = RoundedCornerShape(12.dp),
@@ -111,7 +110,13 @@ fun resolveThemeTokens(
         AppTheme.PASTEL_COZY,
         AppTheme.ILLUSTRATED_STORYTELLING,
         AppTheme.WARM_EARTHY,
-        AppTheme.GLASSMORPHISM -> 24.dp
+        AppTheme.GLASSMORPHISM,
+        AppTheme.GLASS_CRYSTAL_MIST,
+        AppTheme.GLASS_OBSIDIAN_SMOKE,
+        AppTheme.GLASS_OCEAN_ABYSS,
+        AppTheme.GLASS_ROSE_QUARTZ,
+        AppTheme.GLASS_EMERALD_AURORA,
+        AppTheme.GLASS_SUNSET_AMBER -> 24.dp
         AppTheme.NEUMORPHISM,
         AppTheme.MINIMALIST_FLAT,
         AppTheme.OLED_DARK -> 20.dp
@@ -120,13 +125,11 @@ fun resolveThemeTokens(
         AppTheme.MONOCHROME -> 16.dp
         AppTheme.CYBERPUNK_NEON,
         AppTheme.RETRO_Y2K -> 14.dp
-        AppTheme.HIGH_CONTRAST -> 10.dp
         AppTheme.NEO_BRUTALISM -> 8.dp
     }
 
     val chipShape = when (theme) {
-        AppTheme.NEO_BRUTALISM,
-        AppTheme.HIGH_CONTRAST -> RoundedCornerShape(6.dp)
+        AppTheme.NEO_BRUTALISM -> RoundedCornerShape(6.dp)
         AppTheme.CYBERPUNK_NEON,
         AppTheme.RETRO_Y2K -> RoundedCornerShape(10.dp)
         AppTheme.EDITORIAL_MAGAZINE,
@@ -136,33 +139,36 @@ fun resolveThemeTokens(
 
     val borderWidth = when (theme) {
         AppTheme.NEO_BRUTALISM -> 3.dp
-        AppTheme.HIGH_CONTRAST -> 2.dp
         AppTheme.CYBERPUNK_NEON,
         AppTheme.RETRO_Y2K -> 1.2.dp
         AppTheme.GLASSMORPHISM,
-        AppTheme.MONOCHROME -> 1.dp
+        AppTheme.GLASS_CRYSTAL_MIST,
+        AppTheme.GLASS_OBSIDIAN_SMOKE,
+        AppTheme.GLASS_OCEAN_ABYSS,
+        AppTheme.GLASS_ROSE_QUARTZ,
+        AppTheme.GLASS_EMERALD_AURORA,
+        AppTheme.GLASS_SUNSET_AMBER,
+        AppTheme.MONOCHROME -> 1.05.dp
         AppTheme.MINIMALIST_FLAT -> 0.75.dp
         else -> 0.85.dp
     }
 
-    val borderColor = when (theme) {
-        AppTheme.NEO_BRUTALISM -> if (isDark) colorScheme.primary else Color.Black
-        AppTheme.HIGH_CONTRAST -> if (isDark) Color.White else Color.Black
-        AppTheme.CYBERPUNK_NEON -> colorScheme.primary.copy(alpha = if (isDark) 0.58f else 0.42f)
-        AppTheme.RETRO_Y2K -> colorScheme.secondary.copy(alpha = 0.50f)
-        AppTheme.GLASSMORPHISM -> if (isDark) Color.White.copy(alpha = 0.24f) else colorScheme.primary.copy(alpha = 0.24f)
-        AppTheme.MONOCHROME -> if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
+    val borderColor = when {
+        theme == AppTheme.NEO_BRUTALISM -> if (isDark) colorScheme.primary else Color.Black
+        theme == AppTheme.CYBERPUNK_NEON -> colorScheme.primary.copy(alpha = if (isDark) 0.58f else 0.42f)
+        theme == AppTheme.RETRO_Y2K -> colorScheme.secondary.copy(alpha = 0.50f)
+        theme.isGlassEffect -> if (isDark) Color.White.copy(alpha = 0.24f) else colorScheme.primary.copy(alpha = 0.28f)
+        theme == AppTheme.MONOCHROME -> if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.14f)
         else -> colorScheme.outlineVariant.copy(alpha = if (isDark) 0.65f else 0.80f)
     }
 
     val dividerColor = when (theme) {
-        AppTheme.HIGH_CONTRAST -> if (isDark) Color.White else Color.Black
         AppTheme.MINIMALIST_FLAT -> colorScheme.outlineVariant
         AppTheme.MONOCHROME -> if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.10f)
         else -> colorScheme.outlineVariant.copy(alpha = 0.65f)
     }
 
-    val isMono = theme == AppTheme.MONOCHROME || theme == AppTheme.MINIMALIST_FLAT || theme == AppTheme.HIGH_CONTRAST
+    val isMono = theme == AppTheme.MONOCHROME || theme == AppTheme.MINIMALIST_FLAT
     val sunriseGradient = if (isMono) {
         if (isDark) listOf(Color(0xFF141416), Color(0xFF1E1E22)) else listOf(Color(0xFFFFFFFF), Color(0xFFECECF0))
     } else if (isDark) {
@@ -202,11 +208,10 @@ fun resolveThemeTokens(
         else -> 0.dp
     }
 
-    val shadowElevation = when (theme) {
-        AppTheme.NEUMORPHISM,
-        AppTheme.GLASSMORPHISM -> 3.dp
-        AppTheme.NEO_BRUTALISM -> 4.dp
-        AppTheme.ILLUSTRATED_STORYTELLING -> 2.dp
+    val shadowElevation = when {
+        theme == AppTheme.NEUMORPHISM || theme.isGlassEffect -> 3.dp
+        theme == AppTheme.NEO_BRUTALISM -> 4.dp
+        theme == AppTheme.ILLUSTRATED_STORYTELLING -> 2.dp
         else -> 0.dp
     }
 
@@ -228,8 +233,8 @@ fun resolveThemeTokens(
         hasPerforatedTicketEdge = theme == AppTheme.EDITORIAL_MAGAZINE || theme == AppTheme.MONOCHROME,
         hasGoldHairlineDividers = theme == AppTheme.EDITORIAL_MAGAZINE,
         hasPassportStampBadges = theme == AppTheme.PASTEL_COZY || theme == AppTheme.WARM_EARTHY || theme == AppTheme.ILLUSTRATED_STORYTELLING,
-        hasGlowingArcs = theme == AppTheme.CYBERPUNK_NEON || theme == AppTheme.OLED_DARK || theme == AppTheme.GLASSMORPHISM,
-        isTonalNoShadow = theme == AppTheme.MINIMALIST_FLAT || theme == AppTheme.MONOCHROME || theme == AppTheme.HIGH_CONTRAST,
+        hasGlowingArcs = theme == AppTheme.CYBERPUNK_NEON || theme == AppTheme.OLED_DARK || theme.isGlassEffect,
+        isTonalNoShadow = theme == AppTheme.MINIMALIST_FLAT || theme == AppTheme.MONOCHROME,
         usesPillNavBar = true,
         flightAccent = colorScheme.primary,
         timeAccent = colorScheme.tertiary,

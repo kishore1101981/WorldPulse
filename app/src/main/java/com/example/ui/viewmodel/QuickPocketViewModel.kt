@@ -106,7 +106,7 @@ data class QuickPocketUiState(
     val logoTapTarget: Int = 3,
     val isDeveloperOptionsUnlocked: Boolean = false,
     val isDeveloperOptionsVisible: Boolean = false,
-    val easterEggSound: EasterEggSoundOption = EasterEggSoundOption.AIRPORT_CONCOURSE,
+    val easterEggSound: EasterEggSoundOption = EasterEggSoundOption.SILENT,
     val easterEggAnim: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
     val isEvolutionEasterEggVisible: Boolean = false,
     val monthEndAutoEnabled: Boolean = true,
@@ -480,7 +480,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         _uiState.update {
             it.copy(
                 selectedFont = AppFontOption.DEFAULT_THEME,
-                easterEggSound = EasterEggSoundOption.AIRPORT_CONCOURSE,
+                easterEggSound = EasterEggSoundOption.SILENT,
                 easterEggAnim = EasterEggAnimOption.ALTERNATING_HORIZON
             )
         }
@@ -848,12 +848,12 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "4K-upscaled Boeing 787 Takeoff & Landing upgrade flight cinema with progress-synced engine audio, plus 13 authentic Airport Easter Egg soundscapes.",
+            notes = "Keyless ArcGIS & OpenStreetMap radar tiles, 13 phone ringtone Easter Egg SFX at 1× speed, realistic Upgrade takeoff/landing cinema, and 20 deduplicated themes with 8 Glass Effect packs.",
             changelogItems = listOf(
-                "4K-upscaled Upgrade Page: Watch & hear a Boeing 787 Dreamliner take off for 0–50% progress, descend & flare for 50–100%, and dock smoothly at 100%.",
-                "Interactive 787 Flight Demo right on the Upgrade screen with mute/audio controls.",
-                "Replaced all Easter Egg sound presets with 13 realistic Airport soundscapes: Gate Boarding PA announcements, Takeoffs, Landings, Baggage Carousel, Security, ATC Tower, Jetbridge, Customs E-Gates, and more.",
-                "Live Map retains Retina @2x dark tiles and sharp city labels down to 1 km / 10 km scale."
+                "Keyless Live Maps: Switched radar & route map tiles to keyless ArcGIS and OpenStreetMap layers so no API key watermark ever appears.",
+                "Realistic Upgrade Flight & Larger Progress Ring: Animated runway takeoff (0–50%) and flare landing (50–100%) without aircraft brand labels or takeoff/landing text inside the enlarged wavy ring.",
+                "13 Phone Ringtone Easter Egg SFX: Silent default with selectable Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, and OnePlus/Pixel melodies plus larger 1× 3D key-version timeline.",
+                "20 Deduplicated Themes · 8 Glass Packs: Removed the redundant High-Contrast duplicate and added 6 new translucent Glass Effect themes."
             ),
             isDirectApk = false
         )

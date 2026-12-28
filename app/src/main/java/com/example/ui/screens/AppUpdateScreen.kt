@@ -106,9 +106,9 @@ private const val FLIGHT_DEMO_DURATION_SEC = 22.0f
 
 /**
  * Full-screen in-app update screen featuring:
- * - 4K-upscaled Boeing 787 ("780") Takeoff (0–50%) & Landing (50–100%) cinema video stage
+ * - 4K-upscaled Widebody Airliner Takeoff (0–50%) & Landing (50–100%) cinema video stage
  *   with smooth touchdown & arrival completion animation
- * - Progress-synced real-time 44.1 kHz Boeing 787 engine, gear, touchdown & reverse-thrust audio
+ * - Progress-synced real-time 44.1 kHz twin-turbofan engine, gear, touchdown & reverse-thrust audio
  * - Interactive 0% -> 100% Upgrade Flight Preview toggle so users can test the full takeoff &
  *   landing upgrade cinema anytime even when already on the latest build
  * - Theme-adaptive WavyCircularUpdateRing and ambient particle backdrop
@@ -218,7 +218,7 @@ fun AppUpdateScreen(
     val activePhase = resolveUpgradeFlightPhase(activeFlightProgress)
     val friendlyMessages = remember {
         listOf(
-            "Cleared for takeoff · Boeing 787 spooling N1 thrust… 🛫",
+            "Cleared for takeoff · twin turbofans spooling N1 thrust… 🛫",
             "Climbing above storm clouds with your fresh WorldPulse build… ☁️",
             "On final approach · deploying flaps & landing gear… 🛬",
             "Touchdown & reverse thrust · locking in new optimizations… ✨"
@@ -246,15 +246,15 @@ fun AppUpdateScreen(
 
     val headline = when {
         isFlightDemoActive -> when (activePhase) {
-            UpgradeFlightPhase.TAKEOFF -> "First 50%: Boeing 787 takeoff & twilight climb…"
+            UpgradeFlightPhase.TAKEOFF -> "First 50%: Runway takeoff & twilight climb…"
             UpgradeFlightPhase.LANDING -> "Next 50%: Final approach flare, touchdown & reverse thrust…"
             UpgradeFlightPhase.LANDED -> "Touchdown complete! Smooth arrival at gate 100%."
         }
         stage is AppUpdateStage.Downloading -> friendlyMessages[quoteIndex]
-        stage is AppUpdateStage.ReleasePreview -> "WorldPulse is up to date & cleared for takeoff."
+        stage is AppUpdateStage.ReleasePreview -> "WorldPulse is up to date & cleared for departure."
         stage is AppUpdateStage.Ready -> "A fresh WorldPulse upgrade is cleared for departure."
-        stage is AppUpdateStage.PermissionRequired -> "Allow app installs so Android can finish landing the update."
-        stage is AppUpdateStage.ReadyToInstall -> "Flight landed! Launch the installer to apply the update."
+        stage is AppUpdateStage.PermissionRequired -> "Allow app installs so Android can finish applying the update."
+        stage is AppUpdateStage.ReadyToInstall -> "Package verified! Launch the installer to apply the update."
         stage is AppUpdateStage.Error -> stage.message
         else -> "WorldPulse Upgrade"
     }
@@ -280,10 +280,10 @@ fun AppUpdateScreen(
     }
 
     val ringSubText = when {
-        isFlightDemoActive -> when (activePhase) {
-            UpgradeFlightPhase.TAKEOFF -> "Takeoff 0–50%"
-            UpgradeFlightPhase.LANDING -> "Landing 50–100%"
-            UpgradeFlightPhase.LANDED -> "Arrived 100%"
+        isFlightDemoActive -> if (flightDemoProgress >= 0.995f) {
+            "Complete"
+        } else {
+            "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
         }
         stage is AppUpdateStage.Downloading -> {
             val dl = AppUpdateNotifier.formatMegabytes(stage.downloadedBytes).ifBlank { "0.0 MB" }
@@ -372,7 +372,7 @@ fun AppUpdateScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top bar: Status pill + Boeing 787 sound toggle + flight demo action
+                // Top bar: Status pill + flight sound toggle + flight demo action
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -441,7 +441,7 @@ fun AppUpdateScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (isFlightDemoActive) "Stop" else "787 Flight Demo",
+                                    text = if (isFlightDemoActive) "Stop" else "Flight Demo",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1
@@ -465,9 +465,9 @@ fun AppUpdateScreen(
                                     Icons.AutoMirrored.Rounded.VolumeUp
                                 },
                                 contentDescription = if (isAudioMuted) {
-                                    "Unmute Boeing 787 upgrade audio"
+                                    "Unmute upgrade flight audio"
                                 } else {
-                                    "Mute Boeing 787 upgrade audio"
+                                    "Mute upgrade flight audio"
                                 },
                                 tint = if (isAudioMuted) secondaryText else accentWave,
                                 modifier = Modifier.size(20.dp)
@@ -511,7 +511,7 @@ fun AppUpdateScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // 4K-Upscaled Boeing 787 Takeoff (0–50%) -> Landing (50–100%) Video Cinema Stage
+                    // 4K-Upscaled Widebody Takeoff (0–50%) -> Landing (50–100%) Video Cinema Stage
                     UpgradeFlightCinemaStage(
                         progress = activeFlightProgress,
                         isActivePlayback = isDownloading || isFlightDemoActive,
@@ -545,7 +545,7 @@ fun AppUpdateScreen(
                         centerSubText = ringSubText,
                         primaryTextColor = primaryText,
                         secondaryTextColor = secondaryText,
-                        ringSize = if (isDownloading || isFlightDemoActive) 186.dp else 172.dp
+                        ringSize = if (isDownloading || isFlightDemoActive) 238.dp else 252.dp
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -561,7 +561,7 @@ fun AppUpdateScreen(
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · 4K Boeing 787 Audio",
+                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · 4K Flight Audio",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = secondaryText,
                         textAlign = TextAlign.Center

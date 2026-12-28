@@ -261,28 +261,148 @@ private val PastelCozyDark = darkColorScheme(
     surfaceContainerHigh = Color(0xFF2B253A), outline = Color(0xFF6B5F85), outlineVariant = Color(0xFF3D3552)
 )
 
-private val HighContrastLight = lightColorScheme(
-    primary = Color(0xFF000000), onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE0E7FF), onPrimaryContainer = Color(0xFF000000),
-    secondary = Color(0xFF0038A8), onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFD6E4FF), onSecondaryContainer = Color(0xFF000000),
-    tertiary = Color(0xFF8A0000), onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFFFFFFF), onBackground = Color(0xFF000000),
-    surface = Color(0xFFFFFFFF), onSurface = Color(0xFF000000),
-    surfaceVariant = Color(0xFFF2F2F2), onSurfaceVariant = Color(0xFF141414),
-    surfaceContainerHigh = Color(0xFFE6E6E6), outline = Color(0xFF000000), outlineVariant = Color(0xFF000000)
+private val CrystalMistGlassLight = lightColorScheme(
+    primary = Color(0xFF0284C7), onPrimary = Color.White,
+    primaryContainer = Color(0xFFD6F0FF), onPrimaryContainer = Color(0xFF073B59),
+    secondary = Color(0xFF38BDF8), onSecondary = Color(0xFF042B42),
+    secondaryContainer = Color(0xFFE0F7FF), onSecondaryContainer = Color(0xFF0C4A6E),
+    tertiary = Color(0xFF6366F1), onTertiary = Color.White,
+    background = Color(0xFFEAF6FF), onBackground = Color(0xFF082F49),
+    surface = Color(0xFFF5FBFF), onSurface = Color(0xFF082F49),
+    surfaceVariant = Color(0xFFD9EEFC), onSurfaceVariant = Color(0xFF355C75),
+    surfaceContainerHigh = Color(0xFFCFE9FA), outline = Color(0xFF7CB7DB), outlineVariant = Color(0xFFB3DCF2)
 )
 
-private val HighContrastDark = darkColorScheme(
-    primary = Color(0xFFFFFFFF), onPrimary = Color(0xFF000000),
-    primaryContainer = Color(0xFF262626), onPrimaryContainer = Color(0xFFFFFFFF),
-    secondary = Color(0xFFFFFF00), onSecondary = Color(0xFF000000),
-    secondaryContainer = Color(0xFF333300), onSecondaryContainer = Color(0xFFFFFF00),
-    tertiary = Color(0xFF00FFFF), onTertiary = Color(0xFF000000),
-    background = Color(0xFF000000), onBackground = Color(0xFFFFFFFF),
-    surface = Color(0xFF0A0A0A), onSurface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFF1A1A1A), onSurfaceVariant = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFF1F1F1F), outline = Color(0xFFFFFFFF), outlineVariant = Color(0xFFFFFFFF)
+private val CrystalMistGlassDark = darkColorScheme(
+    primary = Color(0xFF38BDF8), onPrimary = Color(0xFF03283D),
+    primaryContainer = Color(0xFF0A4A6E), onPrimaryContainer = Color(0xFFE0F2FE),
+    secondary = Color(0xFF7DD3FC), onSecondary = Color(0xFF042F47),
+    secondaryContainer = Color(0xFF123F5C), onSecondaryContainer = Color(0xFFE0F7FF),
+    tertiary = Color(0xFFA5B4FC), onTertiary = Color(0xFF1E1B4B),
+    background = Color(0xFF061624), onBackground = Color(0xFFF0F9FF),
+    surface = Color(0xFF0C2236), onSurface = Color(0xFFF0F9FF),
+    surfaceVariant = Color(0xFF14314A), onSurfaceVariant = Color(0xFF9AC5E3),
+    surfaceContainerHigh = Color(0xFF102A40), outline = Color(0xFF3B6E94), outlineVariant = Color(0xFF1E4463)
+)
+
+private val ObsidianSmokeGlassDark = darkColorScheme(
+    primary = Color(0xFFE2E8F0), onPrimary = Color(0xFF090C12),
+    primaryContainer = Color(0xFF283142), onPrimaryContainer = Color(0xFFF8FAFC),
+    secondary = Color(0xFF94A3B8), onSecondary = Color(0xFF0F172A),
+    secondaryContainer = Color(0xFF1F2736), onSecondaryContainer = Color(0xFFE2E8F0),
+    tertiary = Color(0xFF38BDF8), onTertiary = Color(0xFF04263B),
+    background = Color(0xFF090C12), onBackground = Color(0xFFF8FAFC),
+    surface = Color(0xFF121722), onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1C2332), onSurfaceVariant = Color(0xFFA8B3C5),
+    surfaceContainerHigh = Color(0xFF181E2B), outline = Color(0xFF475569), outlineVariant = Color(0xFF2C3547)
+)
+
+private val ObsidianSmokeGlassLight = lightColorScheme(
+    primary = Color(0xFF334155), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE2E8F0), onPrimaryContainer = Color(0xFF0F172A),
+    secondary = Color(0xFF64748B), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF1F5F9), onSecondaryContainer = Color(0xFF1E293B),
+    tertiary = Color(0xFF0284C7), onTertiary = Color.White,
+    background = Color(0xFFEEF2F6), onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFF8FAFC), onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFE2E8F0), onSurfaceVariant = Color(0xFF475569),
+    surfaceContainerHigh = Color(0xFFD9E1EB), outline = Color(0xFF94A3B8), outlineVariant = Color(0xFFCBD5E1)
+)
+
+private val OceanAbyssGlassDark = darkColorScheme(
+    primary = Color(0xFF00E5FF), onPrimary = Color(0xFF00242B),
+    primaryContainer = Color(0xFF004C5E), onPrimaryContainer = Color(0xFFCFFAFE),
+    secondary = Color(0xFF14B8A6), onSecondary = Color(0xFF022C28),
+    secondaryContainer = Color(0xFF0E4742), onSecondaryContainer = Color(0xFFCCFBF1),
+    tertiary = Color(0xFF60A5FA), onTertiary = Color(0xFF08224A),
+    background = Color(0xFF031522), onBackground = Color(0xFFECFEFF),
+    surface = Color(0xFF082336), onSurface = Color(0xFFECFEFF),
+    surfaceVariant = Color(0xFF0F324A), onSurfaceVariant = Color(0xFF8CD3E6),
+    surfaceContainerHigh = Color(0xFF0C2A40), outline = Color(0xFF287296), outlineVariant = Color(0xFF154563)
+)
+
+private val OceanAbyssGlassLight = lightColorScheme(
+    primary = Color(0xFF0891B2), onPrimary = Color.White,
+    primaryContainer = Color(0xFFCFFAFE), onPrimaryContainer = Color(0xFF083344),
+    secondary = Color(0xFF0D9488), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCCFBF1), onSecondaryContainer = Color(0xFF042F2E),
+    tertiary = Color(0xFF2563EB), onTertiary = Color.White,
+    background = Color(0xFFE6FAFE), onBackground = Color(0xFF062C3B),
+    surface = Color(0xFFF3FDFF), onSurface = Color(0xFF062C3B),
+    surfaceVariant = Color(0xFFD1F3FA), onSurfaceVariant = Color(0xFF2F5E6E),
+    surfaceContainerHigh = Color(0xFFC5EEF7), outline = Color(0xFF6EBBD0), outlineVariant = Color(0xFFA7DFEC)
+)
+
+private val RoseQuartzGlassLight = lightColorScheme(
+    primary = Color(0xFFDB2777), onPrimary = Color.White,
+    primaryContainer = Color(0xFFFCE7F3), onPrimaryContainer = Color(0xFF500724),
+    secondary = Color(0xFFF472B6), onSecondary = Color(0xFF4A042E),
+    secondaryContainer = Color(0xFFFDF2F8), onSecondaryContainer = Color(0xFF701A45),
+    tertiary = Color(0xFF9333EA), onTertiary = Color.White,
+    background = Color(0xFFFFF0F6), onBackground = Color(0xFF4A042E),
+    surface = Color(0xFFFFF8FB), onSurface = Color(0xFF4A042E),
+    surfaceVariant = Color(0xFFFCE1EE), onSurfaceVariant = Color(0xFF7A3859),
+    surfaceContainerHigh = Color(0xFFFAD4E6), outline = Color(0xFFE58FB8), outlineVariant = Color(0xFFF5BBD6)
+)
+
+private val RoseQuartzGlassDark = darkColorScheme(
+    primary = Color(0xFFF472B6), onPrimary = Color(0xFF4A042E),
+    primaryContainer = Color(0xFF6E1245), onPrimaryContainer = Color(0xFFFCE7F3),
+    secondary = Color(0xFFF9A8D4), onSecondary = Color(0xFF4D082D),
+    secondaryContainer = Color(0xFF59173B), onSecondaryContainer = Color(0xFFFDF2F8),
+    tertiary = Color(0xFFC084FC), onTertiary = Color(0xFF2E0B52),
+    background = Color(0xFF1F0A16), onBackground = Color(0xFFFFF0F6),
+    surface = Color(0xFF2D1221), onSurface = Color(0xFFFFF0F6),
+    surfaceVariant = Color(0xFF3C1B2D), onSurfaceVariant = Color(0xFFDFB0C8),
+    surfaceContainerHigh = Color(0xFF361628), outline = Color(0xFF8C456B), outlineVariant = Color(0xFF54253F)
+)
+
+private val EmeraldAuroraGlassDark = darkColorScheme(
+    primary = Color(0xFF34D399), onPrimary = Color(0xFF022C22),
+    primaryContainer = Color(0xFF0B4F3D), onPrimaryContainer = Color(0xFFD1FAE5),
+    secondary = Color(0xFF22D3EE), onSecondary = Color(0xFF022B36),
+    secondaryContainer = Color(0xFF0C4859), onSecondaryContainer = Color(0xFFCFFAFE),
+    tertiary = Color(0xFF818CF8), onTertiary = Color(0xFF16194D),
+    background = Color(0xFF041914), onBackground = Color(0xFFECFDF5),
+    surface = Color(0xFF092921), onSurface = Color(0xFFECFDF5),
+    surfaceVariant = Color(0xFF113930), onSurfaceVariant = Color(0xFF93D4BE),
+    surfaceContainerHigh = Color(0xFF0E3229), outline = Color(0xFF2B7A64), outlineVariant = Color(0xFF194F41)
+)
+
+private val EmeraldAuroraGlassLight = lightColorScheme(
+    primary = Color(0xFF059669), onPrimary = Color.White,
+    primaryContainer = Color(0xFFD1FAE5), onPrimaryContainer = Color(0xFF022C22),
+    secondary = Color(0xFF0891B2), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCFFAFE), onSecondaryContainer = Color(0xFF083344),
+    tertiary = Color(0xFF4F46E5), onTertiary = Color.White,
+    background = Color(0xFFEAFCF5), onBackground = Color(0xFF042F24),
+    surface = Color(0xFFF4FEF9), onSurface = Color(0xFF042F24),
+    surfaceVariant = Color(0xFFD7F7E9), onSurfaceVariant = Color(0xFF296150),
+    surfaceContainerHigh = Color(0xFFCCF2E2), outline = Color(0xFF6BC4A6), outlineVariant = Color(0xFFA3E4CE)
+)
+
+private val SunsetAmberGlassDark = darkColorScheme(
+    primary = Color(0xFFF59E0B), onPrimary = Color(0xFF2B1400),
+    primaryContainer = Color(0xFF613103), onPrimaryContainer = Color(0xFFFEF3C7),
+    secondary = Color(0xFFFB7185), onSecondary = Color(0xFF3D0614),
+    secondaryContainer = Color(0xFF691529), onSecondaryContainer = Color(0xFFFFE4E6),
+    tertiary = Color(0xFFC084FC), onTertiary = Color(0xFF2E0B52),
+    background = Color(0xFF1B0E0A), onBackground = Color(0xFFFFFBEB),
+    surface = Color(0xFF291711), onSurface = Color(0xFFFFFBEB),
+    surfaceVariant = Color(0xFF382019), onSurfaceVariant = Color(0xFFE5BBA6),
+    surfaceContainerHigh = Color(0xFF311B14), outline = Color(0xFF8C4E37), outlineVariant = Color(0xFF522C20)
+)
+
+private val SunsetAmberGlassLight = lightColorScheme(
+    primary = Color(0xFFD97706), onPrimary = Color.White,
+    primaryContainer = Color(0xFFFEF3C7), onPrimaryContainer = Color(0xFF451A03),
+    secondary = Color(0xFFE11D48), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFE4E6), onSecondaryContainer = Color(0xFF4C0519),
+    tertiary = Color(0xFF7C3AED), onTertiary = Color.White,
+    background = Color(0xFFFFF5EB), onBackground = Color(0xFF3D1C08),
+    surface = Color(0xFFFFFAF5), onSurface = Color(0xFF3D1C08),
+    surfaceVariant = Color(0xFFFDE6D2), onSurfaceVariant = Color(0xFF7A4E33),
+    surfaceContainerHigh = Color(0xFFFADCC1), outline = Color(0xFFE3A87D), outlineVariant = Color(0xFFF4CBAE)
 )
 
 private val CorporateFintechLight = lightColorScheme(
@@ -403,11 +523,16 @@ fun resolveColorScheme(
     AppTheme.WARM_EARTHY -> if (darkTheme) WarmEarthyDark else WarmEarthyLight
     AppTheme.CYBERPUNK_NEON -> if (darkTheme) CyberpunkNeonDark else CyberpunkNeonLight
     AppTheme.PASTEL_COZY -> if (darkTheme) PastelCozyDark else PastelCozyLight
-    AppTheme.HIGH_CONTRAST -> if (darkTheme) HighContrastDark else HighContrastLight
     AppTheme.CORPORATE_FINTECH -> if (darkTheme) CorporateFintechDark else CorporateFintechLight
     AppTheme.RETRO_Y2K -> if (darkTheme) RetroY2kDark else RetroY2kLight
     AppTheme.MONOCHROME -> if (darkTheme) MonochromeDark else MonochromeLight
     AppTheme.ILLUSTRATED_STORYTELLING -> if (darkTheme) IllustratedDark else IllustratedLight
+    AppTheme.GLASS_CRYSTAL_MIST -> if (darkTheme) CrystalMistGlassDark else CrystalMistGlassLight
+    AppTheme.GLASS_OBSIDIAN_SMOKE -> if (darkTheme) ObsidianSmokeGlassDark else ObsidianSmokeGlassLight
+    AppTheme.GLASS_OCEAN_ABYSS -> if (darkTheme) OceanAbyssGlassDark else OceanAbyssGlassLight
+    AppTheme.GLASS_ROSE_QUARTZ -> if (darkTheme) RoseQuartzGlassDark else RoseQuartzGlassLight
+    AppTheme.GLASS_EMERALD_AURORA -> if (darkTheme) EmeraldAuroraGlassDark else EmeraldAuroraGlassLight
+    AppTheme.GLASS_SUNSET_AMBER -> if (darkTheme) SunsetAmberGlassDark else SunsetAmberGlassLight
 }
 
 /**

@@ -57,9 +57,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "4K Boeing 787 Upgrade Cinema: Watch and hear a Dreamliner take off across 0–50% progress, flare and touch down with reverse thrust across 50–100%, and glide to a smooth gate arrival—complete with an interactive 787 Flight Demo.",
-        "13 Authentic Airport Easter Egg Soundscapes: Replaced old tracks with realistic International Terminal Ambience, Gate Boarding PA Announcements, Jet Takeoffs & Landings, Baggage Claim Carousel, Security Scanners, ATC Tower Radio, Jetbridge, and Customs E-Gates.",
-        "Crisp Live Map & Developer Preview: Retina @2x dark map tiles with readable city labels down to 1 km / 10 km, plus 3-tap Developer Options with 3D timeline preview."
+        "Keyless Live Radar Maps: Fixed map tiles to stream cleanly via keyless ArcGIS & OpenStreetMap layers without API key prompts.",
+        "13 Iconic Phone Ringtones & 1× 3D Timeline: Silent Easter Egg default with selectable Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, and OnePlus/Pixel audio plus larger 1× animations.",
+        "Realistic Upgrade Flight & 8 Glass Themes: Animated runway takeoff & flare landing without text clutter inside the larger wavy ring, plus 6 new translucent Glass Effect theme packs."
     )
 
     /**

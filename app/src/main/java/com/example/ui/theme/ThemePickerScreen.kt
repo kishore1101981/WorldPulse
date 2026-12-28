@@ -84,7 +84,7 @@ fun ThemePickerScreen(
  * - Compact active theme header with a small typography & color preview on the right
  * - Random Theme button
  * - All 7 display modes
- * - Full 15-theme collection rendered cleanly with small right-side previews
+ * - Full 20-theme deduplicated collection (including 8 Glass Effect packs)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -247,12 +247,12 @@ fun ThemePickerPreviewSection(
         Spacer(modifier = Modifier.height(2.dp))
 
         Text(
-            text = "Themes (${AppTheme.entries.size})",
+            text = "Themes (${AppTheme.entries.size} · ${AppTheme.entries.count { it.isGlassEffect }} Glass Packs)",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // Simplified vertical list of all 15 themes with small right-side color + typography preview
+        // Vertical list of all deduplicated themes with right-side color + typography preview
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -284,10 +284,10 @@ private fun SmallThemePreviewBadge(
 ) {
     val typo = remember(theme) { typographyForTheme(theme) }
     val textColor = if (theme.swatchBg.luminance() > 0.5f) Color(0xFF111827) else Color(0xFFF8FAFC)
-    val borderStroke = if (theme == AppTheme.NEO_BRUTALISM) 2.2.dp else if (theme == AppTheme.HIGH_CONTRAST) 1.6.dp else 0.9.dp
-    val borderCol = when (theme) {
-        AppTheme.NEO_BRUTALISM -> Color.Black
-        AppTheme.HIGH_CONTRAST -> Color.Black
+    val borderStroke = if (theme == AppTheme.NEO_BRUTALISM) 2.2.dp else if (theme.isGlassEffect) 1.2.dp else 0.9.dp
+    val borderCol = when {
+        theme == AppTheme.NEO_BRUTALISM -> Color.Black
+        theme.isGlassEffect -> Color.White.copy(alpha = 0.55f)
         else -> theme.swatchPrimary.copy(alpha = 0.55f)
     }
 
@@ -378,17 +378,39 @@ private fun ThemeSelectorRow(
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = theme.displayName,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 13.5.sp
-                        ),
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = theme.displayName,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                fontSize = 13.5.sp
+                            ),
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (theme.isGlassEffect) {
+                            Text(
+                                text = "GLASS",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.4.sp
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                    .border(0.6.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(percent = 50))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
                     Text(
                         text = theme.fontSummary,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),

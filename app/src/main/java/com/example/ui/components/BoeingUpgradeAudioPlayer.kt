@@ -14,9 +14,9 @@ import kotlin.math.tanh
 /**
  * Progress-synchronized real-time 44.1 kHz PCM aviation audio engine for the Upgrade Page.
  *
- * - 0% – 50% progress: Boeing 787 ("780") Takeoff — cockpit ding, GEnx turbofan TOGA spool-up,
+ * - 0% – 50% progress: Airliner Takeoff — cockpit ding, twin-turbofan TOGA spool-up,
  *   accelerating runway centerline thuds, Vr liftoff climb roar & hydraulic gear retraction.
- * - 50% – 100% progress: Boeing 787 Landing — flap extension, gear down lock, flare hush,
+ * - 50% – 100% progress: Airliner Landing — flap extension, gear down lock, flare hush,
  *   soft radar-altimeter cues, dual main-gear touchdown chirp & thump, reverse-thrust roar,
  *   taxi idle deceleration, and a smooth arrival completion chime at 100%.
  */
@@ -43,7 +43,7 @@ class BoeingUpgradeAudioPlayer {
         audioThread = Thread {
             runLoop()
         }.apply {
-            name = "WorldPulse-Boeing787UpgradeAudio"
+            name = "WorldPulse-UpgradeFlightAudio"
             isDaemon = true
             start()
         }
@@ -158,7 +158,7 @@ class BoeingUpgradeAudioPlayer {
 
                 var mix = 0.0
                 if (playing) {
-                    // Continuous Boeing 787 GEnx twin-turbofan N1 envelope driven by progress (0..50% takeoff, 50..100% landing)
+                    // Continuous twin-turbofan N1 envelope driven by progress (0..50% takeoff, 50..100% landing)
                     val n1 = when {
                         p < 0.08 -> 0.26 + (p / 0.08) * 0.40
                         p < 0.35 -> 0.66 + ((p - 0.08) / 0.27) * 0.32 // Full TOGA climb thrust

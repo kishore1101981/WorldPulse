@@ -76,8 +76,7 @@ fun BrandHeaderBar(
     val seasonalEvent = androidx.compose.runtime.remember { GlobalSeasonalCalendar.currentEvent() }
     val eventWish = androidx.compose.runtime.remember(seasonalEvent.id) { GlobalSeasonalCalendar.wishFor(seasonalEvent) }
     val isMono = themeOption == AppThemeOption.MONOCHROME ||
-        themeOption == AppThemeOption.MINIMALIST_FLAT ||
-        themeOption == AppThemeOption.HIGH_CONTRAST
+        themeOption == AppThemeOption.MINIMALIST_FLAT
 
     Box(
         modifier = modifier
@@ -96,12 +95,14 @@ fun BrandHeaderBar(
             )
             .border(
                 width = if (themeOption == AppThemeOption.NEO_BRUTALISM) 2.5.dp
-                else if (themeOption == AppThemeOption.HIGH_CONTRAST) 1.8.dp
+                else if (themeOption.isGlassEffect) 1.1.dp
                 else 0.9.dp,
-                color = if (themeOption == AppThemeOption.NEO_BRUTALISM || themeOption == AppThemeOption.HIGH_CONTRAST) {
+                color = if (themeOption == AppThemeOption.NEO_BRUTALISM) {
                     if (isLight) Color.Black else Color.White
                 } else if (isMono) {
                     if (isLight) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.16f)
+                } else if (themeOption.isGlassEffect) {
+                    if (isLight) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.28f)
                 } else {
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isLight) 0.75f else 0.45f)
                 },

@@ -33,7 +33,7 @@ enum class AppearanceMode(val id: String, val label: String) {
 }
 
 /**
- * 15 curated WorldPulse themes.
+ * 20 curated, deduplicated WorldPulse themes including 8 Glass Effect packs.
  */
 enum class AppTheme(
     val id: String,
@@ -233,24 +233,6 @@ enum class AppTheme(
         nebulaGlowB = Color(0xFFFED7AA),
         nebulaGlowC = Color(0xFFA7F3D0)
     ),
-    HIGH_CONTRAST(
-        id = "high_contrast",
-        displayName = "High-Contrast",
-        shortTag = "AAA",
-        subtitle = "WCAG AAA black-on-white, bold 2dp outlines & big targets",
-        fontSummary = "Inter",
-        isLight = true,
-        isDarkPreferred = false,
-        isGlassEffect = false,
-        swatchPrimary = Color(0xFF000000),
-        swatchSecondary = Color(0xFF0038A8),
-        swatchBg = Color(0xFFFFFFFF),
-        logoLetterColor = Color(0xFF000000),
-        logoAccentColor = Color(0xFF0038A8),
-        nebulaGlowA = Color(0xFF000000),
-        nebulaGlowB = Color(0xFF0038A8),
-        nebulaGlowC = Color(0xFF333333)
-    ),
     CORPORATE_FINTECH(
         id = "corporate_fintech",
         displayName = "Corporate / Fintech",
@@ -322,19 +304,130 @@ enum class AppTheme(
         nebulaGlowA = Color(0xFFE86F51),
         nebulaGlowB = Color(0xFF2A9D8F),
         nebulaGlowC = Color(0xFFE9C46A)
+    ),
+    GLASS_CRYSTAL_MIST(
+        id = "glass_crystal_mist",
+        displayName = "Crystal Ice Glass",
+        shortTag = "ICE GLASS",
+        subtitle = "Translucent glacier acrylic panels & crisp sky refractions",
+        fontSummary = "Outfit · Frosted",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFF0284C7),
+        swatchSecondary = Color(0xFF38BDF8),
+        swatchBg = Color(0xFFEAF6FF),
+        logoLetterColor = Color(0xFF082F49),
+        logoAccentColor = Color(0xFF0284C7),
+        nebulaGlowA = Color(0xFF38BDF8),
+        nebulaGlowB = Color(0xFFA5F3FC),
+        nebulaGlowC = Color(0xFF818CF8)
+    ),
+    GLASS_OBSIDIAN_SMOKE(
+        id = "glass_obsidian_smoke",
+        displayName = "Obsidian Smoked Glass",
+        shortTag = "SMOKE GLASS",
+        subtitle = "Tinted dark charcoal glass panes with brushed silver rims",
+        fontSummary = "Plus Jakarta Sans",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFFE2E8F0),
+        swatchSecondary = Color(0xFF64748B),
+        swatchBg = Color(0xFF090C12),
+        logoLetterColor = Color(0xFFF8FAFC),
+        logoAccentColor = Color(0xFF94A3B8),
+        nebulaGlowA = Color(0xFF475569),
+        nebulaGlowB = Color(0xFF94A3B8),
+        nebulaGlowC = Color(0xFF1E293B)
+    ),
+    GLASS_OCEAN_ABYSS(
+        id = "glass_ocean_abyss",
+        displayName = "Ocean Abyss Glass",
+        shortTag = "OCEAN GLASS",
+        subtitle = "Deep cerulean glass depths with bioluminescent aqua glow",
+        fontSummary = "Outfit · Luminous",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFF00E5FF),
+        swatchSecondary = Color(0xFF14B8A6),
+        swatchBg = Color(0xFF031522),
+        logoLetterColor = Color(0xFFECFEFF),
+        logoAccentColor = Color(0xFF00E5FF),
+        nebulaGlowA = Color(0xFF00E5FF),
+        nebulaGlowB = Color(0xFF0D9488),
+        nebulaGlowC = Color(0xFF1D4ED8)
+    ),
+    GLASS_ROSE_QUARTZ(
+        id = "glass_rose_quartz",
+        displayName = "Rose Quartz Glass",
+        shortTag = "ROSE GLASS",
+        subtitle = "Translucent blush crystal glass with warm rose highlights",
+        fontSummary = "Poppins · Crystal",
+        isLight = true,
+        isDarkPreferred = false,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFFDB2777),
+        swatchSecondary = Color(0xFFF472B6),
+        swatchBg = Color(0xFFFFF0F6),
+        logoLetterColor = Color(0xFF4A042E),
+        logoAccentColor = Color(0xFFDB2777),
+        nebulaGlowA = Color(0xFFF472B6),
+        nebulaGlowB = Color(0xFFFBCFE8),
+        nebulaGlowC = Color(0xFFC084FC)
+    ),
+    GLASS_EMERALD_AURORA(
+        id = "glass_emerald_aurora",
+        displayName = "Emerald Aurora Glass",
+        shortTag = "AURORA GLASS",
+        subtitle = "Frosted northern-lights glass over deep pine twilight",
+        fontSummary = "Plus Jakarta Sans",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFF34D399),
+        swatchSecondary = Color(0xFF22D3EE),
+        swatchBg = Color(0xFF041914),
+        logoLetterColor = Color(0xFFECFDF5),
+        logoAccentColor = Color(0xFF34D399),
+        nebulaGlowA = Color(0xFF10B981),
+        nebulaGlowB = Color(0xFF06B6D4),
+        nebulaGlowC = Color(0xFF6366F1)
+    ),
+    GLASS_SUNSET_AMBER(
+        id = "glass_sunset_amber",
+        displayName = "Sunset Amber Glass",
+        shortTag = "AMBER GLASS",
+        subtitle = "Warm golden-hour smoked glass with glowing coral horizon",
+        fontSummary = "Space Grotesk",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFFF59E0B),
+        swatchSecondary = Color(0xFFFB7185),
+        swatchBg = Color(0xFF1B0E0A),
+        logoLetterColor = Color(0xFFFFFBEB),
+        logoAccentColor = Color(0xFFF59E0B),
+        nebulaGlowA = Color(0xFFF59E0B),
+        nebulaGlowB = Color(0xFFFB7185),
+        nebulaGlowC = Color(0xFF9333EA)
     );
 
     companion object {
         fun fromId(id: String?): AppTheme {
             val normalized = id?.trim()?.lowercase().orEmpty()
             return entries.firstOrNull { it.id == normalized } ?: when (normalized) {
-                "amoled_neon", "red_eye_cockpit", "glass_obsidian_smoke" -> OLED_DARK
-                "minimal_vibrant", "gemini_tonal", "aero_minimalist" -> MINIMALIST_FLAT
-                "neomorphic_glass", "glass_crystal_mist", "glass_ocean_abyss", "glass_arctic_glacier", "apple_ios" -> GLASSMORPHISM
-                "pastel_dove", "glass_rose_quartz", "glass_lavender_haze", "passport_postcard" -> PASTEL_COZY
-                "retro_neon_80s", "departure_board", "glass_coral_reef", "interactive_3d" -> CYBERPUNK_NEON
+                "amoled_neon", "red_eye_cockpit" -> OLED_DARK
+                "minimal_vibrant", "gemini_tonal", "aero_minimalist", "high_contrast" -> MINIMALIST_FLAT
+                "neomorphic_glass", "apple_ios" -> GLASSMORPHISM
+                "glass_arctic_glacier" -> GLASS_CRYSTAL_MIST
+                "glass_emerald_jade", "glass_alpine_moss" -> GLASS_EMERALD_AURORA
+                "glass_coral_reef" -> GLASS_SUNSET_AMBER
+                "pastel_dove", "glass_lavender_haze", "passport_postcard" -> PASTEL_COZY
+                "retro_neon_80s", "departure_board", "interactive_3d" -> CYBERPUNK_NEON
                 "editorial_ios", "first_class_lounge", "glass_champagne_silk" -> EDITORIAL_MAGAZINE
-                "nature_seasonal", "glass_emerald_jade", "glass_alpine_moss" -> WARM_EARTHY
+                "nature_seasonal" -> WARM_EARTHY
                 "oem_stock_hub", "google_pixel", "material_you_native" -> MATERIAL_YOU
                 "minimalist_mono", "nothing_os" -> MONOCHROME
                 "samsung_one_ui", "huawei_harmonyos", "sony_xperia" -> CORPORATE_FINTECH

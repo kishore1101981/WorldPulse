@@ -306,7 +306,7 @@ fun DeveloperOptionsDialog(
                                     .randomOrNull() ?: EasterEggAnimOption.entries.random()
                                 val nextSound = EasterEggSoundOption.entries
                                     .filter { it != selectedSound && it != EasterEggSoundOption.SILENT }
-                                    .randomOrNull() ?: EasterEggSoundOption.TERMINAL_BOARDING_PA
+                                    .randomOrNull() ?: EasterEggSoundOption.NOKIA_TUNE
                                 onSelectAnim(nextAnim)
                                 onSelectSound(nextSound)
                                 previewAudio.previewSoundOption(nextSound)

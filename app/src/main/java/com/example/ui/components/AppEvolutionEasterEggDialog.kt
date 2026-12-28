@@ -94,28 +94,28 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// Default 2.0x speed plays a full 34.0-second cinematic run (68s timeline / 2.0x = 34s)
-private const val TIMELINE_SWEEP_DURATION_SEC = 54.0f
-private const val ENDING_FINALE_DURATION_SEC = 14.0f
+// Default 1.0x normal speed plays a crisp 34.0-second cinematic evolution run
+private const val TIMELINE_SWEEP_DURATION_SEC = 26.0f
+private const val ENDING_FINALE_DURATION_SEC = 8.0f
 private const val TOTAL_DURATION_SEC = TIMELINE_SWEEP_DURATION_SEC + ENDING_FINALE_DURATION_SEC
 private const val FADE_OUT_DURATION_SEC = 1.6f
 
 private val KEY_EASTER_EGG_VERSIONS = setOf(
     "v1.0", "v2.0", "v3.0", "v3.5", "v3.8",
     "v3.12.0", "v3.12.4", "v3.13.0", "v3.13.13",
-    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23", "v3.13.24", "v3.13.25", "v3.13.26"
+    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23", "v3.13.24", "v3.13.25", "v3.13.26", "v3.13.27"
 )
 
 /**
  * Interactive Version Evolution Easter Egg featuring:
- * - Alternating horizontal editorial timeline scrolling left -> right across key versions (2.0x default speed)
- * - 13 realistic airport & airfield soundscapes (terminal announcements, takeoffs, landings, baggage carousel, ATC, jetbridge)
- * - Supports 14 Developer Options timeline choreography 3D animations
- * - Real-time Volume Slider, Mute, Previous, Pause/Play, Next, and Speed (0.5x–8x, defaulting to 2x)
+ * - Alternating horizontal editorial timeline scrolling left -> right across key versions (1.0x normal default speed)
+ * - Silent by default, or selectable 13 smartphone brand ringtones (Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, OnePlus/Pixel)
+ * - Large, punchy 3D timeline choreography across 14 Developer Options styles
+ * - Real-time Volume Slider, Mute, Previous, Pause/Play, Next, and Speed (0.5x–8x, defaulting to 1x)
  */
 @Composable
 fun AppEvolutionEasterEggDialog(
-    soundOption: EasterEggSoundOption = EasterEggSoundOption.AIRPORT_CONCOURSE,
+    soundOption: EasterEggSoundOption = EasterEggSoundOption.SILENT,
     animOption: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
     onDismiss: () -> Unit
 ) {
@@ -135,7 +135,7 @@ fun AppEvolutionEasterEggDialog(
 
     val audioPlayer = remember { CinematicEvolutionAudioPlayer(soundOption) }
     val speedOptions = remember { listOf(0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f) }
-    var speedIndex by remember { mutableIntStateOf(3) } // Default speed = 2.0x
+    var speedIndex by remember { mutableIntStateOf(1) } // Default normal speed = 1.0x
     val playbackSpeed = speedOptions[speedIndex]
 
     var volume by remember { mutableFloatStateOf(0.80f) }
@@ -508,10 +508,10 @@ private fun WorldPulseMottoEndingStage(
             }
             .testTag("evolution_finale_reveal")
     ) {
-        // Luminous orbiting logo halo
+        // Luminous orbiting logo halo (scaled larger & deeper glow)
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(152.dp)
+            modifier = Modifier.size(174.dp)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val c = Offset(size.width * 0.5f, size.height * 0.5f)
@@ -551,7 +551,7 @@ private fun WorldPulseMottoEndingStage(
                 contentDescription = "WorldPulse logo",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(124.dp)
+                    .size(144.dp)
                     .clip(CircleShape)
             )
         }
@@ -561,22 +561,22 @@ private fun WorldPulseMottoEndingStage(
             for (depth in 5 downTo 1) {
                 Text(
                     text = "WorldPulse",
-                    fontSize = 40.sp,
+                    fontSize = 46.sp,
                     fontWeight = FontWeight.Black,
-                    letterSpacing = 2.4.sp,
+                    letterSpacing = 2.6.sp,
                     color = lerp(Color(0xFF38BDF8), Color.Black, 0.35f + depth * 0.08f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.graphicsLayer {
-                        translationX = depth * 1.2f
-                        translationY = depth * 1.8f
+                        translationX = depth * 1.4f
+                        translationY = depth * 2.0f
                     }
                 )
             }
             Text(
                 text = "WorldPulse",
-                fontSize = 40.sp,
+                fontSize = 46.sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 2.4.sp,
+                letterSpacing = 2.6.sp,
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.displaySmall.copy(
                     brush = Brush.linearGradient(
@@ -902,10 +902,10 @@ private fun VolumeAndPlaybackBar(
                     Surface(
                         onClick = onCycleSpeed,
                         shape = RoundedCornerShape(percent = 50),
-                        color = accentColor.copy(alpha = if (playbackSpeed != 2.0f) 0.28f else 0.14f),
+                        color = accentColor.copy(alpha = if (playbackSpeed != 1.0f) 0.28f else 0.14f),
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (playbackSpeed != 2.0f) accentColor else Color.White.copy(alpha = 0.28f)
+                            color = if (playbackSpeed != 1.0f) accentColor else Color.White.copy(alpha = 0.28f)
                         ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -919,7 +919,7 @@ private fun VolumeAndPlaybackBar(
                             Icon(
                                 imageVector = Icons.Rounded.Speed,
                                 contentDescription = "Playback speed $speedLabel",
-                                tint = if (playbackSpeed != 2.0f) lerp(accentColor, Color.White, 0.4f) else Color.White,
+                                tint = if (playbackSpeed != 1.0f) lerp(accentColor, Color.White, 0.4f) else Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(

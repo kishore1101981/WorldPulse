@@ -93,8 +93,8 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun travelThemeSystem_hasAll15Themes7ModesAndGlobalAirports() {
-        assertEquals(15, AppTheme.entries.size)
+    fun travelThemeSystem_hasAll20UniqueThemes8GlassPacksAndGlobalAirports() {
+        assertEquals(20, AppTheme.entries.size)
         assertEquals(7, com.example.ui.theme.AppearanceMode.entries.size)
         assertTrue(
             AppTheme.entries.containsAll(
@@ -109,17 +109,27 @@ class GroupInviteCodecTest {
                     AppTheme.WARM_EARTHY,
                     AppTheme.CYBERPUNK_NEON,
                     AppTheme.PASTEL_COZY,
-                    AppTheme.HIGH_CONTRAST,
                     AppTheme.CORPORATE_FINTECH,
                     AppTheme.RETRO_Y2K,
                     AppTheme.MONOCHROME,
-                    AppTheme.ILLUSTRATED_STORYTELLING
+                    AppTheme.ILLUSTRATED_STORYTELLING,
+                    AppTheme.GLASS_CRYSTAL_MIST,
+                    AppTheme.GLASS_OBSIDIAN_SMOKE,
+                    AppTheme.GLASS_OCEAN_ABYSS,
+                    AppTheme.GLASS_ROSE_QUARTZ,
+                    AppTheme.GLASS_EMERALD_AURORA,
+                    AppTheme.GLASS_SUNSET_AMBER
                 )
             )
         )
         assertEquals(AppTheme.entries.size, AppTheme.entries.map { it.id }.toSet().size)
+        assertEquals(AppTheme.entries.size, AppTheme.entries.map { it.displayName }.toSet().size)
+        assertTrue(AppTheme.entries.count { it.isGlassEffect } >= 8)
         assertEquals(AppTheme.MATERIAL_YOU, AppTheme.fromId("unknown_theme"))
+        assertEquals(AppTheme.MINIMALIST_FLAT, AppTheme.fromId("high_contrast"))
         assertEquals(AppTheme.OLED_DARK, AppTheme.fromId("red_eye_cockpit"))
+        assertEquals(AppTheme.GLASS_CRYSTAL_MIST, AppTheme.fromId("glass_crystal_mist"))
+        assertEquals(AppTheme.GLASS_OCEAN_ABYSS, AppTheme.fromId("glass_ocean_abyss"))
         assertEquals("tnum", TextStyle.Default.tabular().fontFeatureSettings)
 
         val countries = LiveFlightRadarService.knownAirports.map { it.country }.distinct()
@@ -136,7 +146,7 @@ class GroupInviteCodecTest {
 
         val tokens = resolveThemeTokens(AppTheme.RETRO_Y2K, isDark = true, colorScheme = GeminiLightColorScheme)
         assertTrue(tokens.hasCenterSplitFlaps)
-        val glassTokens = resolveThemeTokens(AppTheme.GLASSMORPHISM, isDark = false, colorScheme = GeminiLightColorScheme)
+        val glassTokens = resolveThemeTokens(AppTheme.GLASS_OCEAN_ABYSS, isDark = true, colorScheme = GeminiLightColorScheme)
         assertTrue(glassTokens.isGlassEffect)
         assertEquals(4, listOf(tokens.sunriseGradient, tokens.daylightGradient, tokens.duskGradient, tokens.nightGradient).size)
     }

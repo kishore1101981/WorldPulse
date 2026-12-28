@@ -639,11 +639,21 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
-                    date = "4K Boeing 787 Upgrade Cinema & Airport Terminal Sounds",
+                    date = "Keyless Maps, 13 Phone Ringtones, Realistic Flight Upgrade & 8 Glass Themes",
                     highlights = listOf(
-                        "Upgraded the App Update page with a 4K-upscaled Boeing 787 Takeoff (0–50%) to Landing (50–100%) cinema video stage, live HUD flight telemetry, PAPI runway approach lighting, touchdown vapor, and a smooth 100% arrival seal.",
-                        "Synchronized real-time Boeing 787 GEnx turbofan spool-up, runway centerline thumps, hydraulic gear retraction/extension, main-gear tire touchdown chirp, reverse thrust roar, and completion chime directly to upgrade progress (plus an interactive 787 Flight Demo button).",
-                        "Removed all old Easter Egg audio presets and replaced them with 13 authentic 34-second Airport Soundscapes inside the terminal and airfield: Gate Boarding PA Announcements, Widebody Takeoffs, Landing Touchdowns, Baggage Claim Carousel, Security X-Ray Scanners, ATC Tower Radio, Jetbridge Boarding, Customs E-Gates, and more."
+                        "Fixed Live Flight Radar & Route Maps so world, dark, satellite, and topo map tiles load directly via keyless ArcGIS and OpenStreetMap sources with zero API-key watermarks.",
+                        "Set Easter Egg default audio to Silent and replaced the 13 sound effects with iconic smartphone ringtone motifs (Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, OnePlus & Pixel), paired with larger 1× normal-speed key-version 3D animations.",
+                        "Upgraded the App Update screen with realistic animated runway takeoff (0–50%) and flare landing (50–100%) physics, removed aircraft model text and takeoff/landing words inside the progress ring, and enlarged the wavy progress circle so text never collides.",
+                        "Deduplicated the theme list to 20 unique styles and added 6 new translucent Glass Effect packs (Crystal Ice, Obsidian Smoke, Ocean Abyss, Rose Quartz, Emerald Aurora, Sunset Amber)."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.27",
+                    date = "4K Airliner Upgrade Cinema & Terminal Soundscapes",
+                    highlights = listOf(
+                        "Upgraded the App Update page with a 4K-upscaled Takeoff (0–50%) to Landing (50–100%) cinema video stage, live HUD flight telemetry, PAPI runway approach lighting, touchdown vapor, and a smooth 100% arrival seal.",
+                        "Synchronized real-time twin-turbofan spool-up, runway centerline thumps, hydraulic gear retraction/extension, main-gear tire touchdown chirp, reverse thrust roar, and completion chime directly to upgrade progress."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
