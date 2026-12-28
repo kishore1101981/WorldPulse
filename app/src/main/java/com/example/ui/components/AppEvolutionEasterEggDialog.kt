@@ -61,9 +61,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -91,28 +94,28 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// Default 2.0x brisk timeline sweep + celebratory finale
-private const val TIMELINE_SWEEP_DURATION_SEC = 28.0f
-private const val ENDING_FINALE_DURATION_SEC = 7.0f
+// Default 2.0x speed plays a full 34.0-second cinematic run (68s timeline / 2.0x = 34s)
+private const val TIMELINE_SWEEP_DURATION_SEC = 54.0f
+private const val ENDING_FINALE_DURATION_SEC = 14.0f
 private const val TOTAL_DURATION_SEC = TIMELINE_SWEEP_DURATION_SEC + ENDING_FINALE_DURATION_SEC
-private const val FADE_OUT_DURATION_SEC = 1.0f
+private const val FADE_OUT_DURATION_SEC = 1.6f
 
 private val KEY_EASTER_EGG_VERSIONS = setOf(
     "v1.0", "v2.0", "v3.0", "v3.5", "v3.8",
     "v3.12.0", "v3.12.4", "v3.13.0", "v3.13.13",
-    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23", "v3.13.24"
+    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23", "v3.13.24", "v3.13.25", "v3.13.26"
 )
 
 /**
  * Interactive Version Evolution Easter Egg featuring:
  * - Alternating horizontal editorial timeline scrolling left -> right across key versions (2.0x default speed)
- * - No continuous background music by default; synthesizes crisp Timeline Zoom SFX on every milestone transition
- * - Supports 14 Developer Options sound presets and 14 timeline choreography animations
+ * - 13 realistic airport & airfield soundscapes (terminal announcements, takeoffs, landings, baggage carousel, ATC, jetbridge)
+ * - Supports 14 Developer Options timeline choreography 3D animations
  * - Real-time Volume Slider, Mute, Previous, Pause/Play, Next, and Speed (0.5x–8x, defaulting to 2x)
  */
 @Composable
 fun AppEvolutionEasterEggDialog(
-    soundOption: EasterEggSoundOption = EasterEggSoundOption.TIMELINE_ZOOM,
+    soundOption: EasterEggSoundOption = EasterEggSoundOption.AIRPORT_CONCOURSE,
     animOption: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
     onDismiss: () -> Unit
 ) {
@@ -935,7 +938,7 @@ private fun VolumeAndPlaybackBar(
 }
 
 @Composable
-private fun EvolutionStageBackdropCanvas(
+internal fun EvolutionStageBackdropCanvas(
     fxClockSec: Float,
     accentColor: Color,
     sweepProgress: Float,
@@ -944,13 +947,15 @@ private fun EvolutionStageBackdropCanvas(
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
         val glowCenter = if (isFinale) {
-            Offset(size.width * 0.5f, size.height * 0.44f)
+            Offset(w * 0.5f, h * 0.44f)
         } else {
-            Offset(size.width * (0.15f + sweepProgress * 0.70f), size.height * 0.42f)
+            Offset(w * (0.15f + sweepProgress * 0.70f), h * 0.42f)
         }
         val maxDim = size.maxDimension
-        val glowAlpha = if (isFinale) 0.34f + 0.14f * sin(fxClockSec * 3.8f) else 0.22f
+        val glowAlpha = if (isFinale) 0.34f + 0.14f * sin(fxClockSec * 3.8f) else 0.24f
 
         drawCircle(
             brush = Brush.radialGradient(
@@ -960,13 +965,118 @@ private fun EvolutionStageBackdropCanvas(
                     Color.Transparent
                 ),
                 center = glowCenter,
-                radius = maxDim * 0.54f
+                radius = maxDim * 0.56f
             ),
-            radius = maxDim * 0.54f,
+            radius = maxDim * 0.56f,
             center = glowCenter
         )
 
-        val emberCount = 22
+        // 1. 3D Perspective Aviation Horizon Floor Grid (converging vanishing point + receding depth lines)
+        val horizonY = h * 0.48f
+        val vanishX = w * (0.5f + sin(fxClockSec * 0.45f) * 0.08f)
+        val gridAlpha = if (isFinale) 0.12f else 0.22f
+        val raySpokes3D = 12
+        for (i in -raySpokes3D..raySpokes3D) {
+            val baseX = w * 0.5f + i * (w * 0.14f)
+            drawLine(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, accentColor.copy(alpha = gridAlpha)),
+                    startY = horizonY,
+                    endY = h
+                ),
+                start = Offset(vanishX, horizonY),
+                end = Offset(baseX, h),
+                strokeWidth = if (i == 0) 1.8f else 1.1f
+            )
+        }
+        // Receding 1/z depth horizontal runway lines rushing smoothly toward the camera
+        val depthStripes = 8
+        for (d in 0 until depthStripes) {
+            val zPhase = ((fxClockSec * 0.55f + d.toFloat() / depthStripes) % 1f)
+            val depthCurve = zPhase * zPhase * zPhase // 3D foreshortening
+            val lineY = horizonY + depthCurve * (h - horizonY)
+            drawLine(
+                color = accentColor.copy(alpha = (zPhase * gridAlpha * 1.15f).coerceAtMost(0.32f)),
+                start = Offset(0f, lineY),
+                end = Offset(w, lineY),
+                strokeWidth = 0.8f + zPhase * 1.6f
+            )
+        }
+
+        // 2. 3D Tilted Orbital Earth Wireframe Rings rotating continuously in depth
+        val ringCx = w * 0.5f
+        val ringCy = h * 0.44f
+        val rx = size.minDimension * 0.36f
+        val ry = size.minDimension * (0.11f + 0.04f * cos(fxClockSec * 0.7f))
+        rotate(degrees = sin(fxClockSec * 0.4f) * 14f, pivot = Offset(ringCx, ringCy)) {
+            drawOval(
+                color = accentColor.copy(alpha = 0.16f),
+                topLeft = Offset(ringCx - rx, ringCy - ry),
+                size = Size(rx * 2f, ry * 2f),
+                style = Stroke(width = 1.6f)
+            )
+            drawOval(
+                color = Color.White.copy(alpha = 0.10f),
+                topLeft = Offset(ringCx - rx * 0.74f, ringCy - ry * 1.45f),
+                size = Size(rx * 1.48f, ry * 2.90f),
+                style = Stroke(width = 1.1f)
+            )
+        }
+
+        // 3. Banking 3D Supersonic Jet & Twin Wingtip Contrails sweeping across sky
+        val jetT = (fxClockSec * 0.11f) % 1f
+        val jetX = lerpFloat(-w * 0.12f, w * 1.12f, jetT)
+        val jetY = h * (0.26f + 0.09f * sin(jetT * PI.toFloat() * 1.4f))
+        val bankDeg = 76f + cos(jetT * PI.toFloat() * 1.4f) * 12f
+        val contrailLen = w * 0.24f
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.24f)),
+                startX = (jetX - contrailLen),
+                endX = jetX
+            ),
+            start = Offset(jetX - contrailLen, jetY - 6f),
+            end = Offset(jetX - 8f, jetY - 4f),
+            strokeWidth = 2.0f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, accentColor.copy(alpha = 0.30f)),
+                startX = (jetX - contrailLen * 0.85f),
+                endX = jetX
+            ),
+            start = Offset(jetX - contrailLen * 0.85f, jetY + 6f),
+            end = Offset(jetX - 8f, jetY + 4f),
+            strokeWidth = 2.0f,
+            cap = StrokeCap.Round
+        )
+        rotate(degrees = bankDeg, pivot = Offset(jetX, jetY)) {
+            val js = 9.dp.toPx()
+            val jetBody = Path().apply {
+                moveTo(jetX, jetY - js * 1.15f)
+                lineTo(jetX + js * 0.24f, jetY - js * 0.25f)
+                lineTo(jetX + js * 1.02f, jetY + js * 0.35f)
+                lineTo(jetX + js * 0.22f, jetY + js * 0.28f)
+                lineTo(jetX + js * 0.42f, jetY + js * 0.96f)
+                lineTo(jetX, jetY + js * 0.78f)
+                lineTo(jetX - js * 0.42f, jetY + js * 0.96f)
+                lineTo(jetX - js * 0.22f, jetY + js * 0.28f)
+                lineTo(jetX - js * 1.02f, jetY + js * 0.35f)
+                lineTo(jetX - js * 0.24f, jetY - js * 0.25f)
+                close()
+            }
+            // Twin orange afterburner glow
+            drawCircle(
+                color = Color(0xFFF59E0B).copy(alpha = 0.48f + 0.22f * sin(fxClockSec * 18f)),
+                radius = js * 0.38f,
+                center = Offset(jetX, jetY + js * 1.08f)
+            )
+            drawPath(jetBody, color = Color.White.copy(alpha = 0.78f))
+        }
+
+        // 4. Floating Volumetric Embers in Depth
+        val emberCount = 24
         for (i in 0 until emberCount) {
             val seed = i * 41.7f
             val xNorm = ((sin(seed) * 0.5f + 0.5f) + cos(fxClockSec * 0.35f + seed) * 0.04f).coerceIn(0f, 1f)
@@ -974,37 +1084,58 @@ private fun EvolutionStageBackdropCanvas(
             val alpha = (0.18f + 0.38f * sin(fxClockSec * 2.2f + seed).coerceAtLeast(0f))
             drawCircle(
                 color = if (i % 2 == 0) accentColor.copy(alpha = alpha) else Color.White.copy(alpha = alpha),
-                radius = 1.6f + (i % 3) * 0.9f,
-                center = Offset(xNorm * size.width, yNorm * size.height)
+                radius = 1.6f + (i % 3) * 1.1f,
+                center = Offset(xNorm * w, yNorm * h)
             )
         }
 
         if (!isFinale) {
             when (animOption) {
-                EasterEggAnimOption.WARP_TUNNEL -> {
-                    val center = Offset(size.width * 0.5f, size.height * 0.46f)
-                    for (s in 0 until 18) {
-                        val ang = s * (2f * PI.toFloat() / 18f)
-                        val streak = (fxClockSec * 1.4f + s * 0.19f) % 1f
-                        val r0 = size.minDimension * 0.12f * (1f + streak * 2.8f)
-                        val r1 = r0 + size.minDimension * 0.10f
+                EasterEggAnimOption.WARP_TUNNEL,
+                EasterEggAnimOption.ZOOM_BURST -> {
+                    val center = Offset(w * 0.5f, h * 0.46f)
+                    for (s in 0 until 20) {
+                        val ang = s * (2f * PI.toFloat() / 20f)
+                        val streak = (fxClockSec * 1.45f + s * 0.19f) % 1f
+                        val r0 = size.minDimension * 0.10f * (1f + streak * 3.0f)
+                        val r1 = r0 + size.minDimension * 0.12f
                         drawLine(
-                            color = accentColor.copy(alpha = (1f - streak) * 0.38f),
+                            color = accentColor.copy(alpha = (1f - streak) * 0.42f),
                             start = Offset(center.x + cos(ang) * r0, center.y + sin(ang) * r0),
                             end = Offset(center.x + cos(ang) * r1, center.y + sin(ang) * r1),
-                            strokeWidth = 2.2f,
+                            strokeWidth = 2.4f,
                             cap = StrokeCap.Round
                         )
                     }
                 }
                 EasterEggAnimOption.RADAR_LOCK -> {
-                    val center = Offset(size.width * 0.5f, size.height * 0.46f)
-                    val pulseR = size.minDimension * (0.15f + ((fxClockSec * 0.45f) % 0.45f))
+                    val center = Offset(w * 0.5f, h * 0.46f)
+                    val sweepDeg = (fxClockSec * 72f) % 360f
+                    rotate(degrees = sweepDeg, pivot = center) {
+                        drawLine(
+                            brush = Brush.horizontalGradient(listOf(accentColor.copy(alpha = 0.45f), Color.Transparent)),
+                            start = center,
+                            end = Offset(center.x + size.minDimension * 0.42f, center.y),
+                            strokeWidth = 2.6f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    val pulseR = size.minDimension * (0.14f + ((fxClockSec * 0.45f) % 0.45f))
                     drawCircle(
-                        color = accentColor.copy(alpha = 0.22f),
+                        color = accentColor.copy(alpha = 0.28f),
                         radius = pulseR,
                         center = center,
-                        style = Stroke(width = 2f)
+                        style = Stroke(width = 2.2f)
+                    )
+                }
+                EasterEggAnimOption.PRISM_SHIMMER -> {
+                    val beamX = w * ((sin(fxClockSec * 0.9f) * 0.5f + 0.5f))
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.10f), Color(0xFFF43F5E).copy(alpha = 0.10f), Color.Transparent),
+                            startX = beamX - w * 0.25f,
+                            endX = beamX + w * 0.25f
+                        )
                     )
                 }
                 else -> Unit
@@ -1202,3 +1333,5 @@ private fun GlowingHorizontalTimeline(
         }
     }
 }
+
+private fun lerpFloat(start: Float, end: Float, frac: Float): Float = start + (end - start) * frac

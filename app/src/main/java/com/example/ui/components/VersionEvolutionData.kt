@@ -527,7 +527,7 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFF34D399)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
+                version = "v3.13.25",
                 uniqueName = "Dev Preview & Skyline",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
@@ -540,6 +540,43 @@ object AppEvolutionTimeline {
                 improvements = listOf("3-tap Developer Options unlock", "All Dev Option sections collapsed by default", "Realistic aviation photography splash screen"),
                 fixes = listOf("Removed 3D splash text while keeping WorldPulse & motto"),
                 accentColor = Color(0xFFA78BFA)
+            ),
+            VersionEvolutionEntry(
+                version = "v3.13.26",
+                uniqueName = "Maverick 3D & Atlas",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Readable map cities at 1–10 km scale",
+                    "14 realistic 34s flight soundscapes",
+                    "3D perspective runway, jet & card sheen"
+                ),
+                tagline = "Crisp readable map cities, 34s flight audio & 3D stage effects",
+                newFeatures = listOf("Zoom-adaptive crisp city labels & @2x dark map tiles", "14 realistic 34-second aviation soundscapes", "3D perspective horizon grid, banking jet & specular card depth"),
+                improvements = listOf("Readable scale down to 1 km / 2 km / 5 km / 10 km", "34s Easter egg runtime synced at 2× default speed", "Live 3D stage + audio timer inside Dev Preview"),
+                fixes = listOf("Fixed tiny raster tile city labels on high-DPI phones"),
+                accentColor = Color(0xFF38BDF8)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Dreamliner 4K & Terminal",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "4K Boeing 787 Takeoff & Landing Upgrade",
+                    "50% Takeoff / 50% Landing + Arrival SFX",
+                    "13 Realistic Airport Terminal Sounds"
+                ),
+                tagline = "4K-upscaled Boeing 787 Upgrade cinema & authentic airport terminal soundscapes",
+                newFeatures = listOf(
+                    "4K-upscaled Boeing 787 Upgrade cinema (0–50% takeoff climb, 50–100% landing flare, reverse thrust & smooth arrival)",
+                    "Progress-synced Boeing 787 engine, gear, touchdown & completion chime audio",
+                    "13 Airport Easter Egg soundscapes (Terminal Ambience, Boarding PA, Takeoffs, Landings, Baggage Carousel, Security, ATC, Jetbridge, Customs)"
+                ),
+                improvements = listOf(
+                    "Interactive 787 Flight Demo right on the Upgrade screen with mute toggle",
+                    "Replaced all legacy Easter Egg tracks with realistic vaulted-hall airport acoustics"
+                ),
+                fixes = listOf("Cleared choppy legacy Easter Egg synth presets"),
+                accentColor = Color(0xFF34D399)
             )
         )
     }

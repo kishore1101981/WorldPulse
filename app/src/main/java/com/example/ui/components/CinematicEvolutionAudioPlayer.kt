@@ -8,31 +8,32 @@ import java.util.Random
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tanh
 
 /**
- * Unified zero-asset audio synthesizer for the Version Evolution Easter Egg.
- * - Default (`TIMELINE_ZOOM`): zero continuous background music; plays a crisp
- *   frequency-swept timeline zoom swoosh sound effect whenever a milestone changes.
- * - Supports all 14 selectable sound presets (11 synthesized milestone-transition SFX,
- *   2 full continuous musical scores, and Silent).
+ * Multi-layered real-time 44.1 kHz PCM audio synthesizer for WorldPulse's Version Evolution
+ * Easter Egg and Developer Options live preview.
+ *
+ * All 13 active presets deliver realistic 34-second airport & airfield soundscapes:
+ * international terminal ambience, gate boarding PA announcements with vaulted terminal echo,
+ * widebody takeoff & climb, runway landing touchdown & reverse thrust, baggage claim carousel,
+ * security X-ray scanners, ATC tower VHF radio & squelch, jetbridge & cabin door chimes,
+ * tarmac engine start & pushback, departure lounge, customs e-gates, parallel runway spotting,
+ * and midnight concourse final call.
  */
 class CinematicEvolutionAudioPlayer(
-    initialSoundOption: EasterEggSoundOption = EasterEggSoundOption.TIMELINE_ZOOM
+    initialSoundOption: EasterEggSoundOption = EasterEggSoundOption.AIRPORT_CONCOURSE
 ) {
 
     companion object {
         private const val SAMPLE_RATE = 44_100
+        const val TRACK_DURATION_SEC = 34.0
     }
-
-    private data class BrassNote(
-        val timeSec: Double,
-        val freq: Double,
-        val durSec: Double,
-        val vel: Double
-    )
 
     private data class ActiveSfxVoice(
         val option: EasterEggSoundOption,
@@ -47,7 +48,7 @@ class CinematicEvolutionAudioPlayer(
     private val isReleased = AtomicBoolean(false)
 
     @Volatile
-    private var volume: Float = 0.80f
+    private var volume: Float = 0.85f
 
     @Volatile
     private var visualSpeed: Double = 2.0
@@ -61,6 +62,13 @@ class CinematicEvolutionAudioPlayer(
     @Volatile
     private var soundOption: EasterEggSoundOption = initialSoundOption
 
+    @Volatile
+    private var resetTrackClockRequested: Boolean = false
+
+    @Volatile
+    var currentElapsedSec: Double = 0.0
+        private set
+
     private val pendingSfxQueue = ConcurrentLinkedQueue<ActiveSfxVoice>()
     private var audioThread: Thread? = null
 
@@ -69,14 +77,17 @@ class CinematicEvolutionAudioPlayer(
         audioThread = Thread {
             runAudioLoop()
         }.apply {
-            name = "WorldPulse-EvolutionAudio"
+            name = "WorldPulse-AirportAudio"
             isDaemon = true
             start()
         }
     }
 
     fun setSoundOption(option: EasterEggSoundOption) {
-        soundOption = option
+        if (soundOption != option) {
+            soundOption = option
+            resetTrackClockRequested = true
+        }
     }
 
     fun setMuted(muted: Boolean) {
@@ -100,25 +111,15 @@ class CinematicEvolutionAudioPlayer(
         isFinale = inFinale
     }
 
+    /**
+     * Plays a subtle airport terminal gate chime / scanner pip on milestone transitions
+     * layered gently into the active soundscape.
+     */
     fun playMilestoneTransition(stepIndex: Int, inFinale: Boolean) {
+        if (isReleased.get() || isMuted.get() || isPaused.get()) return
         val currentOption = soundOption
         if (currentOption == EasterEggSoundOption.SILENT) return
-        if (currentOption.isContinuousTrack) return
-
-        val dur = when (currentOption) {
-            EasterEggSoundOption.TIMELINE_ZOOM -> if (inFinale) 0.58 else 0.34
-            EasterEggSoundOption.SONIC_WARP -> 0.42
-            EasterEggSoundOption.SONAR_PING -> 0.52
-            EasterEggSoundOption.DOPPLER_JET -> 0.46
-            EasterEggSoundOption.GLASS_CHIME -> 0.55
-            EasterEggSoundOption.TELEMETRY_BLIP -> 0.24
-            EasterEggSoundOption.FILM_SHUTTER -> 0.20
-            EasterEggSoundOption.TYPEWRITER_BELL -> 0.36
-            EasterEggSoundOption.SYNTH_PLUCK -> 0.38
-            EasterEggSoundOption.TAIKO_IMPACT -> 0.62
-            EasterEggSoundOption.LIQUID_DROP -> 0.28
-            else -> 0.32
-        }
+        val dur = if (inFinale) 0.58 else 0.34
         pendingSfxQueue.add(
             ActiveSfxVoice(
                 option = currentOption,
@@ -130,166 +131,46 @@ class CinematicEvolutionAudioPlayer(
     }
 
     fun previewSoundOption(option: EasterEggSoundOption) {
+        if (isReleased.get() || isMuted.get()) return
         soundOption = option
-        if (!option.isContinuousTrack && option != EasterEggSoundOption.SILENT) {
-            pendingSfxQueue.clear()
-            playMilestoneTransition(stepIndex = 3, inFinale = false)
+        resetTrackClockRequested = true
+        if (option != EasterEggSoundOption.SILENT) {
+            pendingSfxQueue.add(
+                ActiveSfxVoice(
+                    option = option,
+                    stepIndex = 2,
+                    isFinale = false,
+                    durationSec = 0.45
+                )
+            )
         }
     }
 
-    private fun renderSfxSample(voice: ActiveSfxVoice, white: Double): Double {
+    private fun renderTransitionCue(voice: ActiveSfxVoice): Double {
         val t = voice.elapsedSec
-        val dur = voice.durationSec
-        if (t < 0.0 || t > dur) return 0.0
-        val norm = (t / dur).coerceIn(0.0, 1.0)
-        val pitchScale = 1.0 + (voice.stepIndex % 6) * 0.055
-
+        val p = (t / voice.durationSec).coerceIn(0.0, 1.0)
+        val env = sin(PI * p).pow(1.2)
         return when (voice.option) {
-            EasterEggSoundOption.TIMELINE_ZOOM -> {
-                // Sleek velocity zoom whoosh + tonal shimmer lock-in
-                val attack = (t / 0.045).coerceIn(0.0, 1.0)
-                val decay = exp(-norm * 3.8)
-                val sweepFreq = (if (voice.isFinale) 240.0 else 190.0) +
-                    (if (voice.isFinale) 980.0 else 640.0) * (norm * norm) * pitchScale
-                val airEnv = sin(PI * norm).coerceAtLeast(0.0)
-                val tone = sin(2.0 * PI * sweepFreq * t) * 0.42 +
-                    sin(2.0 * PI * (sweepFreq * 1.5) * t) * 0.16
-                val lockPing = if (norm > 0.48) {
-                    val lt = t - dur * 0.48
-                    sin(2.0 * PI * 880.0 * pitchScale * lt) * exp(-lt * 16.0) * 0.25
-                } else 0.0
-                (tone * attack * decay + white * airEnv * 0.16 + lockPing) * 0.92
+            EasterEggSoundOption.ATC_TOWER_RADIO -> {
+                // Crisp subtle VHF telemetry lock tone
+                val f = if (voice.isFinale) 1046.5 else 880.0
+                sin(2.0 * PI * f * t) * exp(-t * 14.0) * 0.14 * env
             }
-
-            EasterEggSoundOption.SONIC_WARP -> {
-                val env = (t / 0.02).coerceIn(0.0, 1.0) * exp(-norm * 3.6)
-                val f = 140.0 * exp(norm * 2.1) * pitchScale
-                (sin(2.0 * PI * f * t) * 0.52 + sin(2.0 * PI * (f * 2.0) * t) * 0.22 + white * 0.12 * (1.0 - norm)) * env
+            EasterEggSoundOption.SECURITY_CHECKPOINT,
+            EasterEggSoundOption.CUSTOMS_PASSPORT_HALL -> {
+                // Boarding pass / e-gate optical confirmation beep
+                val f = if (p < 0.45) 1318.5 else 1760.0
+                sin(2.0 * PI * f * t) * exp(-t * 10.0) * 0.11 * env
             }
-
-            EasterEggSoundOption.SONAR_PING -> {
-                val env = (t / 0.006).coerceIn(0.0, 1.0) * exp(-t * 8.5)
-                val echoEnv = if (t > 0.16) exp(-(t - 0.16) * 10.5) * 0.42 else 0.0
-                val baseF = 1180.0 * (1.0 + (voice.stepIndex % 4) * 0.04)
-                sin(2.0 * PI * baseF * t) * (env + echoEnv) * 0.55
-            }
-
-            EasterEggSoundOption.DOPPLER_JET -> {
-                val env = sin(PI * norm).coerceAtLeast(0.0)
-                val doppler = 680.0 * (1.35 - 0.65 * norm) * pitchScale
-                val whine = sin(2.0 * PI * doppler * t) * 0.24
-                val jetWash = white * env * (0.28 + 0.20 * sin(PI * norm))
-                (whine + jetWash) * env
-            }
-
-            EasterEggSoundOption.GLASS_CHIME -> {
-                val scale = doubleArrayOf(523.25, 587.33, 659.25, 783.99, 880.00, 1046.50)
-                val f = scale[voice.stepIndex % scale.size]
-                val env = (t / 0.005).coerceIn(0.0, 1.0) * exp(-t * 7.2)
-                (sin(2.0 * PI * f * t) * 0.52 + sin(2.0 * PI * (f * 2.0) * t) * 0.28 + sin(2.0 * PI * (f * 3.0) * t) * 0.14) * env
-            }
-
-            EasterEggSoundOption.TELEMETRY_BLIP -> {
-                val f1 = 920.0 * pitchScale
-                val f2 = 1380.0 * pitchScale
-                val tone = if (t < 0.065) {
-                    sin(2.0 * PI * f1 * t) * exp(-t * 14.0)
-                } else if (t in 0.085..0.21) {
-                    val lt = t - 0.085
-                    sin(2.0 * PI * f2 * lt) * exp(-lt * 16.0)
-                } else 0.0
-                tone * 0.45
-            }
-
-            EasterEggSoundOption.FILM_SHUTTER -> {
-                val click1 = if (t < 0.04) white * exp(-t * 140.0) * 0.55 else 0.0
-                val click2 = if (t in 0.075..0.12) white * exp(-(t - 0.075) * 160.0) * 0.45 else 0.0
-                val thump = sin(2.0 * PI * 95.0 * t) * exp(-t * 28.0) * 0.45
-                click1 + click2 + thump
-            }
-
-            EasterEggSoundOption.TYPEWRITER_BELL -> {
-                val env = (t / 0.004).coerceIn(0.0, 1.0) * exp(-t * 10.5)
-                val strike = if (t < 0.015) white * exp(-t * 180.0) * 0.3 else 0.0
-                val bell = sin(2.0 * PI * 1567.98 * t) * 0.48 + sin(2.0 * PI * 3135.96 * t) * 0.20
-                bell * env + strike
-            }
-
-            EasterEggSoundOption.SYNTH_PLUCK -> {
-                val notes = doubleArrayOf(261.63, 329.63, 392.00, 440.00, 523.25, 659.25)
-                val f = notes[voice.stepIndex % notes.size]
-                val env = (t / 0.008).coerceIn(0.0, 1.0) * exp(-t * 8.5)
-                val brightness = exp(-t * 14.0)
-                (sin(2.0 * PI * f * t) * 0.55 +
-                    sin(2.0 * PI * f * 2.0 * t) * 0.35 * brightness +
-                    sin(2.0 * PI * f * 3.0 * t) * 0.18 * brightness) * env
-            }
-
-            EasterEggSoundOption.TAIKO_IMPACT -> {
-                val f = 105.0 * exp(-t * 11.0) + 46.0
-                val boom = sin(2.0 * PI * f * t) * exp(-t * 5.2) * 0.72
-                val slap = if (t < 0.05) white * exp(-t * 65.0) * 0.35 else 0.0
-                boom + slap
-            }
-
-            EasterEggSoundOption.LIQUID_DROP -> {
-                val f = (380.0 + norm * 780.0) * pitchScale
-                val env = (t / 0.005).coerceIn(0.0, 1.0) * exp(-t * 18.0)
-                sin(2.0 * PI * f * t) * env * 0.58
-            }
-
-            else -> 0.0
-        }
-    }
-
-    private fun renderTrumpetTone(
-        dt: Double,
-        freq: Double,
-        durSec: Double,
-        vel: Double,
-        breathNoise: Double = 0.0
-    ): Double {
-        if (dt < 0.0 || dt > durSec + 0.35) return 0.0
-
-        val attackSec = 0.042
-        val releaseSec = 0.16
-        val env = when {
-            dt < attackSec -> (dt / attackSec) * (dt / attackSec)
-            dt <= durSec -> 0.88 + 0.12 * exp(-(dt - attackSec) * 4.5)
+            EasterEggSoundOption.SILENT -> 0.0
             else -> {
-                val rDt = dt - durSec
-                (0.88 * exp(-rDt / (releaseSec * 0.45))).coerceAtLeast(0.0)
+                // Warm glass terminal chime cue (subtle ding-dong)
+                val f1 = if (p < 0.48) 783.99 else 659.25
+                val localT = if (p < 0.48) t else (t - voice.durationSec * 0.48).coerceAtLeast(0.0)
+                (sin(2.0 * PI * f1 * t) * 0.7 + sin(2.0 * PI * f1 * 2.0 * t) * 0.25) *
+                    exp(-localT * 9.5) * 0.12 * env
             }
         }
-        if (env < 0.001) return 0.0
-
-        val scoop = 1.0 - 0.022 * exp(-dt * 42.0)
-        val vibDepth = if (dt > 0.18) 0.0065 * ((dt - 0.18) / 0.25).coerceAtMost(1.0) else 0.0
-        val vib = 1.0 + vibDepth * sin(2.0 * PI * 5.6 * dt)
-        val f = freq * scoop * vib
-
-        val flare = (0.35 + 0.65 * env) * (0.72 + 0.28 * exp(-dt * 3.0))
-        val p = 2.0 * PI * f * dt
-        val tone = sin(p) * 0.56 +
-            sin(p * 2.0) * 0.42 * flare +
-            sin(p * 3.0) * 0.32 * flare +
-            sin(p * 4.0) * 0.22 * flare * flare +
-            sin(p * 5.0) * 0.13 * flare * flare +
-            sin(p * 6.0) * 0.07 * flare * flare
-
-        val breath = if (dt < 0.07) breathNoise * exp(-dt * 55.0) * 0.10 else 0.0
-        return (tone * 0.52 + breath) * env * vel
-    }
-
-    private fun renderMiSynthKey(dt: Double, freq: Double, durSec: Double, vel: Double): Double {
-        if (dt < 0.0 || dt > durSec + 0.12) return 0.0
-        val env = when {
-            dt < 0.008 -> dt / 0.008
-            dt <= durSec -> exp(-(dt - 0.008) * 3.8)
-            else -> exp(-(dt - durSec) * 14.0) * exp(-durSec * 3.8)
-        }.coerceAtLeast(0.0)
-        val p = 2.0 * PI * freq * dt
-        return (sin(p) * 0.55 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.14) * env * vel
     }
 
     private fun runAudioLoop() {
@@ -299,12 +180,12 @@ class CinematicEvolutionAudioPlayer(
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(2048)
 
-        val track = runCatching {
+        val audioTrack = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
                 .setAudioFormat(
@@ -317,223 +198,462 @@ class CinematicEvolutionAudioPlayer(
                 .setBufferSizeInBytes(minBuf * 2)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
-        }.getOrNull() ?: return
-
-        val loopSec = 8.4
-        val trumpetLead = listOf(
-            BrassNote(0.20, 466.16, 0.17, 0.90),
-            BrassNote(0.40, 466.16, 0.17, 0.94),
-            BrassNote(0.60, 466.16, 0.17, 0.98),
-            BrassNote(0.82, 587.33, 0.95, 1.00),
-            BrassNote(1.95, 698.46, 0.22, 0.92),
-            BrassNote(2.22, 698.46, 0.22, 0.95),
-            BrassNote(2.49, 783.99, 0.36, 0.96),
-            BrassNote(2.90, 932.33, 1.10, 1.00),
-            BrassNote(4.25, 783.99, 0.28, 0.88),
-            BrassNote(4.58, 698.46, 0.36, 0.90),
-            BrassNote(5.00, 622.25, 0.32, 0.88),
-            BrassNote(5.38, 587.33, 0.55, 0.94),
-            BrassNote(6.10, 698.46, 0.24, 0.92),
-            BrassNote(6.38, 783.99, 0.24, 0.94),
-            BrassNote(6.66, 880.00, 0.28, 0.98),
-            BrassNote(7.00, 932.33, 1.15, 1.00)
-        )
-        val hornHarmony = listOf(
-            BrassNote(0.82, 233.08, 1.05, 0.55),
-            BrassNote(0.82, 349.23, 1.05, 0.45),
-            BrassNote(2.90, 293.66, 1.15, 0.58),
-            BrassNote(2.90, 466.16, 1.15, 0.48),
-            BrassNote(5.38, 233.08, 0.65, 0.52),
-            BrassNote(7.00, 233.08, 1.25, 0.62),
-            BrassNote(7.00, 349.23, 1.25, 0.50),
-            BrassNote(7.00, 466.16, 1.25, 0.48)
-        )
-        val timpaniHits = doubleArrayOf(0.05, 0.82, 2.90, 4.25, 6.10, 7.00)
-        val finaleChord = doubleArrayOf(233.08, 293.66, 349.23, 466.16, 587.33, 698.46, 932.33)
-        val fireworkBoops = doubleArrayOf(0.18, 0.62, 1.05, 1.48, 2.10, 2.65, 3.25, 3.85, 4.50, 5.12)
-
-        // 5/4 Mission-style pulse riff in G minor
-        val miBarSec = 1.68
-        val miNotes = listOf(
-            BrassNote(0.00, 98.00, 0.34, 0.72),
-            BrassNote(0.50, 98.00, 0.34, 0.72),
-            BrassNote(1.00, 116.54, 0.24, 0.68),
-            BrassNote(1.34, 130.81, 0.24, 0.68),
-            BrassNote(0.00, 783.99, 0.14, 0.36),
-            BrassNote(0.34, 880.00, 0.14, 0.32),
-            BrassNote(0.68, 932.33, 0.28, 0.42),
-            BrassNote(1.18, 783.99, 0.18, 0.34)
-        )
-
-        val rng = Random(2026L)
-        val activeVoices = ArrayList<ActiveSfxVoice>(8)
-
-        var clapEnv = 0.0
-        var crackleEnv = 0.0
-        var prevNoise = 0.0
-        var lpState = 0.0
-
-        val chunkSamples = 512
-        val buffer = ShortArray(chunkSamples)
-        var tGlobal = 0.0
-        var finaleElapsed = 0.0
-        var smoothedPitch = 1.0
-        val wallDt = 1.0 / SAMPLE_RATE
+        } catch (_: Throwable) {
+            null
+        } ?: return
 
         try {
-            track.play()
-            while (!isReleased.get()) {
-                while (true) {
-                    val next = pendingSfxQueue.poll() ?: break
-                    activeVoices.add(next)
-                }
-
-                val paused = isPaused.get()
-                val muted = isMuted.get()
-                val vol = if (muted) 0f else volume
-                val vSpeed = visualSpeed
-                val inFinale = isFinale
-                val curOption = soundOption
-
-                val targetPitch = if (vSpeed <= 1.0) 1.0 else (1.0 + ((vSpeed - 1.0) / 7.0) * 0.22)
-                val audioTempo = if (vSpeed <= 1.0) 1.0 else vSpeed
-                val dtSample = audioTempo / SAMPLE_RATE
-
-                for (i in 0 until chunkSamples) {
-                    smoothedPitch += (targetPitch - smoothedPitch) * 0.0005
-                    var mix = 0.0
-                    val white = rng.nextDouble() * 2.0 - 1.0
-
-                    if (vol > 0.001f) {
-                        // 1. Render active milestone SFX voices (always crisp even when continuous track is off)
-                        if (activeVoices.isNotEmpty()) {
-                            var idx = activeVoices.size - 1
-                            while (idx >= 0) {
-                                val v = activeVoices[idx]
-                                mix += renderSfxSample(v, white)
-                                v.elapsedSec += wallDt
-                                if (v.elapsedSec >= v.durationSec) {
-                                    activeVoices.removeAt(idx)
-                                }
-                                idx--
-                            }
-                        }
-
-                        // 2. Render continuous background track ONLY when explicitly chosen in Developer Options
-                        if (!paused && curOption == EasterEggSoundOption.TRUMPET_FANFARE) {
-                            if (inFinale) {
-                                var chordSum = 0.0
-                                for (fi in finaleChord.indices) {
-                                    val delay = fi * 0.032
-                                    val localDt = finaleElapsed - delay
-                                    if (localDt in 0.0..2.8) {
-                                        chordSum += renderTrumpetTone(
-                                            dt = localDt,
-                                            freq = finaleChord[fi] * smoothedPitch,
-                                            durSec = 2.0,
-                                            vel = 0.20,
-                                            breathNoise = white
-                                        )
-                                    }
-                                }
-                                mix += chordSum
-
-                                val applauseFadeIn = (finaleElapsed / 0.35).coerceIn(0.0, 1.0)
-                                if (rng.nextDouble() < 0.0115 * applauseFadeIn) {
-                                    clapEnv = (clapEnv + 0.38 + rng.nextDouble() * 0.52).coerceAtMost(1.35)
-                                }
-                                clapEnv *= 0.9962
-                                val hp = white - prevNoise * 0.65
-                                prevNoise = white
-                                lpState += (hp - lpState) * 0.38
-                                mix += lpState * clapEnv * 0.28 * applauseFadeIn
-
-                                val fLoop = finaleElapsed % 5.6
-                                for (ft in fireworkBoops) {
-                                    val bDt = fLoop - ft
-                                    if (bDt in 0.0..0.65) {
-                                        val boomFreq = 92.0 * exp(-bDt * 6.5) + 38.0
-                                        mix += sin(2.0 * PI * boomFreq * bDt) * exp(-bDt * 7.2) * 0.28
-                                        mix += white * exp(-bDt * 18.0) * 0.32
-                                    }
-                                }
-                                if (finaleElapsed > 0.25 && rng.nextDouble() < 0.0028) {
-                                    crackleEnv = 0.85 + rng.nextDouble() * 0.45
-                                }
-                                crackleEnv *= 0.985
-                                if (crackleEnv > 0.01) {
-                                    mix += (white - prevNoise * 0.85) * crackleEnv * 0.38
-                                }
-                                finaleElapsed += dtSample
-                            } else {
-                                finaleElapsed = 0.0
-                                clapEnv = 0.0
-                                crackleEnv = 0.0
-                                val tLoop = tGlobal % loopSec
-                                for (n in trumpetLead) {
-                                    val dt = tLoop - n.timeSec
-                                    val wDt = if (dt < -0.5) dt + loopSec else dt
-                                    if (wDt in 0.0..(n.durSec + 0.36)) {
-                                        mix += renderTrumpetTone(
-                                            dt = wDt,
-                                            freq = n.freq * smoothedPitch,
-                                            durSec = n.durSec,
-                                            vel = n.vel * 0.46,
-                                            breathNoise = white
-                                        )
-                                    }
-                                }
-                                for (n in hornHarmony) {
-                                    val dt = tLoop - n.timeSec
-                                    val wDt = if (dt < -0.5) dt + loopSec else dt
-                                    if (wDt in 0.0..(n.durSec + 0.36)) {
-                                        mix += renderTrumpetTone(
-                                            dt = wDt,
-                                            freq = n.freq * smoothedPitch,
-                                            durSec = n.durSec,
-                                            vel = n.vel * 0.32,
-                                            breathNoise = white
-                                        )
-                                    }
-                                }
-                                if (tLoop in 0.0..0.24 || tLoop in 1.72..1.98 || tLoop in 5.86..6.12) {
-                                    val rollPulse = 0.45 + 0.55 * sin(2.0 * PI * 24.0 * tLoop).let { if (it > 0) it else -it }
-                                    mix += white * rollPulse * 0.085
-                                }
-                                for (th in timpaniHits) {
-                                    val dt = tLoop - th
-                                    if (dt in 0.0..0.75) {
-                                        val timpFreq = 86.0 * exp(-dt * 4.2) + 58.3
-                                        mix += sin(2.0 * PI * timpFreq * dt) * exp(-dt * 4.8) * 0.26
-                                    }
-                                }
-                            }
-                        } else if (!paused && curOption == EasterEggSoundOption.MI_KEYBOARD) {
-                            val barT = tGlobal % miBarSec
-                            for (n in miNotes) {
-                                val dt = barT - n.timeSec
-                                val wDt = if (dt < -0.3) dt + miBarSec else dt
-                                if (wDt in 0.0..(n.durSec + 0.14)) {
-                                    mix += renderMiSynthKey(wDt, n.freq * smoothedPitch, n.durSec, n.vel * 0.55)
-                                }
-                            }
-                        }
-                    }
-
-                    val out = tanh(mix * 1.15) * vol * 0.92
-                    buffer[i] = (out.coerceIn(-1.0, 1.0) * Short.MAX_VALUE).toInt().toShort()
-                    if (!paused) {
-                        tGlobal += dtSample
-                    }
-                }
-                track.write(buffer, 0, chunkSamples)
-            }
+            audioTrack.play()
         } catch (_: Throwable) {
-        } finally {
-            runCatching {
-                track.stop()
-                track.release()
+            runCatching { audioTrack.release() }
+            return
+        }
+
+        val chunkFrames = 512
+        val pcmBuffer = ShortArray(chunkFrames)
+        val dt = 1.0 / SAMPLE_RATE.toDouble()
+        val activeVoices = ArrayList<ActiveSfxVoice>(8)
+        val rng = Random(480861L)
+
+        // Vaulted international terminal acoustic reverb comb taps
+        val hallBuf1 = DoubleArray((SAMPLE_RATE * 0.165).toInt())
+        val hallBuf2 = DoubleArray((SAMPLE_RATE * 0.295).toInt())
+        var hallIdx1 = 0
+        var hallIdx2 = 0
+
+        // Stateful acoustic noise filters
+        var brownNoise = 0.0
+        var pinkB0 = 0.0
+        var pinkB1 = 0.0
+        var pinkB2 = 0.0
+        var prevNoise = 0.0
+        var formantLp1 = 0.0
+        var formantLp2 = 0.0
+        var turbinePhase = 0.0
+        var glottalPhase = 0.0
+
+        var trackElapsedSec = 0.0
+
+        // Periodic airport concourse acoustic helpers
+        fun sampleHallChime(localT: Double, baseFreq: Double, notes: Int = 3): Double {
+            if (localT < 0.0 || localT > 2.6) return 0.0
+            val step = 0.28
+            val intervals = doubleArrayOf(1.0, 1.25, 1.5, 2.0)
+            var out = 0.0
+            for (n in 0 until notes.coerceAtMost(4)) {
+                val nt = localT - n * step
+                if (nt >= 0.0 && nt < 1.8) {
+                    val f = baseFreq * intervals[n]
+                    val decay = exp(-nt * 2.8)
+                    val strike = (1.0 - exp(-nt * 280.0))
+                    out += (sin(2.0 * PI * f * nt) * 0.72 +
+                        sin(2.0 * PI * f * 2.0 * nt) * 0.22 +
+                        sin(2.0 * PI * f * 3.0 * nt) * 0.06) * decay * strike
+                }
             }
+            return out * 0.28
+        }
+
+        // Articulated PA / radio human voice cadence using multi-formant filtered glottal pulses
+        fun samplePaVoice(t: Double, windowStart: Double, windowDur: Double, pitchHz: Double, vhfRadio: Boolean): Double {
+            val lt = t - windowStart
+            if (lt < 0.0 || lt > windowDur) return 0.0
+            val env = sin(PI * (lt / windowDur)).pow(0.35)
+            // Syllabic cadence (2.8 - 4.4 syllables/sec with natural pauses)
+            val syllablePhase = (lt * 3.6 + sin(lt * 1.4) * 0.6) % 1.0
+            val wordPause = if (sin(lt * 1.15) < -0.58) 0.12 else 1.0
+            val syllEnv = (sin(PI * syllablePhase).coerceAtLeast(0.0)).pow(1.4) * wordPause
+            // Natural falling vocal pitch inflection
+            val f0 = pitchHz * (1.0 + 0.08 * sin(lt * 2.3) - 0.10 * (lt / windowDur))
+            glottalPhase = (glottalPhase + f0 * dt) % 1.0
+            // Soft glottal pulse (rich warm odd+even harmonics)
+            val glottal = sin(2.0 * PI * glottalPhase) +
+                0.55 * sin(4.0 * PI * glottalPhase) +
+                0.28 * sin(6.0 * PI * glottalPhase) +
+                0.15 * sin(8.0 * PI * glottalPhase)
+            // Dynamic vowel formants F1 (450-750Hz) and F2 (1100-1950Hz)
+            val f1 = 560.0 + 180.0 * sin(lt * 5.2)
+            val f2 = 1480.0 + 460.0 * cos(lt * 3.9)
+            val voiceRaw = glottal * 0.45 * sin(2.0 * PI * f1 * dt * 2.0 + glottalPhase) +
+                sin(2.0 * PI * f1 * lt) * 0.35 * glottal +
+                sin(2.0 * PI * f2 * lt) * 0.16 * glottal
+            // Subtle consonant breathiness
+            val consonant = (prevNoise - brownNoise) * (if (syllablePhase > 0.72) 0.14 else 0.03)
+            val dry = (voiceRaw * 0.28 + consonant) * syllEnv * env
+            return if (vhfRadio) {
+                tanh(dry * 2.8) * 0.36
+            } else {
+                dry * 0.42
+            }
+        }
+
+        fun sampleJetRoar(
+            n1Target: Double,
+            t: Double,
+            buzzGain: Double,
+            jetGain: Double,
+            brown: Double,
+            pink: Double
+        ): Double {
+            val rpmHz = 54.0 + n1Target * 155.0
+            turbinePhase = (turbinePhase + rpmHz * dt) % 1.0
+            val buzzSaw = tanh(sin(2.0 * PI * turbinePhase) * 2.2) * 0.45 +
+                sin(2.0 * PI * turbinePhase * 2.0) * 0.30 +
+                sin(2.0 * PI * rpmHz * 14.0 * dt + turbinePhase * 6.0) * 0.10
+            val spoolPitch = sin(2.0 * PI * (680.0 + n1Target * 1650.0) * t) * 0.055 * n1Target
+            val roar = (brown * 1.15 + pink * 0.65) * (0.20 + n1Target * 0.85)
+            return buzzSaw * buzzGain * n1Target + spoolPitch + roar * jetGain
+        }
+
+        while (!isReleased.get()) {
+            while (true) {
+                val next = pendingSfxQueue.poll() ?: break
+                activeVoices.add(next)
+            }
+
+            if (resetTrackClockRequested) {
+                trackElapsedSec = 0.0
+                resetTrackClockRequested = false
+            }
+
+            val paused = isPaused.get()
+            val muted = isMuted.get()
+            val curVolume = volume.toDouble()
+            val speed = visualSpeed
+            val curOption = soundOption
+
+            for (i in 0 until chunkFrames) {
+                val white = rng.nextDouble() * 2.0 - 1.0
+                brownNoise = (brownNoise * 0.991 + white * 0.072).coerceIn(-1.0, 1.0)
+                pinkB0 = 0.997 * pinkB0 + white * 0.029
+                pinkB1 = 0.985 * pinkB1 + white * 0.042
+                pinkB2 = 0.950 * pinkB2 + white * 0.058
+                val pinkNoise = (pinkB0 + pinkB1 + pinkB2) * 0.45
+                val highNoise = white - prevNoise
+                prevNoise = white
+
+                var mix = 0.0
+                if (!paused && curOption != EasterEggSoundOption.SILENT) {
+                    val t = trackElapsedSec % TRACK_DURATION_SEC
+                    val u = (t / TRACK_DURATION_SEC).coerceIn(0.0, 1.0)
+
+                    val rawDry = when (curOption) {
+                        EasterEggSoundOption.AIRPORT_CONCOURSE -> {
+                            // Crowded international concourse murmur + rolling suitcases + periodic PA chimes + apron rumble
+                            val murmur = brownNoise * 0.16 + pinkNoise * 0.14
+                            val murmurSwell = murmur * (0.85 + 0.18 * sin(t * 0.9))
+                            // Distant rolling hard-shell luggage across terminal floor tiles (2 passes)
+                            val roll1Env = exp(-((t % 11.0) - 4.2).pow(2.0) * 0.65)
+                            val tileClicks1 = if ((t * 7.8) % 1.0 < 0.09) 1.0 else 0.18
+                            val luggage1 = (pinkNoise * 0.14 + highNoise * 0.05) * tileClicks1 * roll1Env
+                            // Reverberant gate PA announcements at 2.5s and 18.0s
+                            val chime1 = sampleHallChime(t - 2.0, 523.25, notes = 3)
+                            val pa1 = samplePaVoice(t, 3.6, 5.2, 165.0, vhfRadio = false)
+                            val chime2 = sampleHallChime(t - 18.0, 587.33, notes = 3)
+                            val pa2 = samplePaVoice(t, 19.6, 5.4, 132.0, vhfRadio = false)
+                            // Soft outside jet takeoff hum through glass terminal facade (t 11..17s)
+                            val jetWindow = exp(-((t - 14.0) / 3.2).pow(2.0))
+                            val distantJet = brownNoise * 0.28 * jetWindow
+                            murmurSwell + luggage1 + chime1 + pa1 + chime2 + pa2 + distantJet
+                        }
+
+                        EasterEggSoundOption.TERMINAL_BOARDING_PA -> {
+                            // Dedicated PA hall announcements + boarding gate scanners + boarding crowd bed
+                            val concourse = brownNoise * 0.11 + pinkNoise * 0.08
+                            val paBlockA = sampleHallChime(t - 0.6, 587.33, notes = 4) +
+                                samplePaVoice(t, 2.3, 6.2, 178.0, vhfRadio = false)
+                            val paBlockB = sampleHallChime(t - 11.5, 523.25, notes = 4) +
+                                samplePaVoice(t, 13.2, 6.5, 128.0, vhfRadio = false)
+                            val paBlockC = sampleHallChime(t - 22.8, 659.25, notes = 3) +
+                                samplePaVoice(t, 24.3, 6.8, 172.0, vhfRadio = false)
+                            // Boarding gate pass scanner beeps every ~2.6s while queue moves
+                            val scanCycle = (t - 8.5) % 2.6
+                            val scanBeep = if (t > 8.0 && scanCycle in 0.0..0.14) {
+                                sin(2.0 * PI * 2150.0 * scanCycle) * exp(-scanCycle * 18.0) * 0.08
+                            } else 0.0
+                            concourse + paBlockA + paBlockB + paBlockC + scanBeep
+                        }
+
+                        EasterEggSoundOption.FLIGHT_TAKEOFF_RUNWAY -> {
+                            // Realistic widebody takeoff: APU idle -> spool up -> centerline bumps -> rotation -> gear up -> climb
+                            val n1 = when {
+                                u < 0.12 -> 0.24 + (u / 0.12) * 0.22
+                                u < 0.34 -> 0.46 + ((u - 0.12) / 0.22) * 0.50
+                                u < 0.85 -> 0.96 - ((u - 0.34) / 0.51) * 0.10
+                                else -> 0.86 - ((u - 0.85) / 0.15) * 0.14
+                            }
+                            val cockpitChime = if (t in 0.4..1.4) {
+                                sin(2.0 * PI * 880.0 * (t - 0.4)) * exp(-(t - 0.4) * 5.0) * 0.12
+                            } else 0.0
+                            // Accelerating runway centerline joint thuds from u = 0.14..0.52
+                            val centerline = if (u in 0.14..0.52) {
+                                val speedFactor = (u - 0.14) / 0.38
+                                val cadence = 3.5 + speedFactor * 14.0
+                                val beat = (t * cadence) % 1.0
+                                val bump = if (beat < 0.10) exp(-beat * 36.0) * sin(2.0 * PI * 72.0 * beat) else 0.0
+                                bump * 0.28 * (1.0 - (u - 0.45).coerceAtLeast(0.0) * 12.0).coerceIn(0.0, 1.0)
+                            } else 0.0
+                            // Hydraulic gear retraction whine & bay thud at u ~ 0.62..0.72
+                            val gearUp = if (u in 0.62..0.72) {
+                                val gt = (u - 0.62) / 0.10
+                                sin(2.0 * PI * (310.0 - gt * 90.0) * t) * sin(PI * gt) * 0.07 +
+                                    if (gt > 0.86) exp(-(gt - 0.86) * 40.0) * brownNoise * 0.22 else 0.0
+                            } else 0.0
+                            cockpitChime + sampleJetRoar(n1, t, 0.36, 0.56, brownNoise, pinkNoise) + centerline + gearUp
+                        }
+
+                        EasterEggSoundOption.FLIGHT_LANDING_TOUCHDOWN -> {
+                            // Final approach flaps & wind -> GPWS altitude cues -> main gear tire chirp -> reverse thrust -> idle taxi
+                            val n1 = when {
+                                u < 0.46 -> 0.54 - (u / 0.46) * 0.16 // Idle/descent trim
+                                u < 0.53 -> 0.36 - ((u - 0.46) / 0.07) * 0.12 // Flare idle
+                                u < 0.78 -> 0.26 + sin(PI * ((u - 0.53) / 0.25)) * 0.62 // Reverse thrust roar!
+                                else -> 0.30 - ((u - 0.78) / 0.22) * 0.08 // Taxi off runway
+                            }
+                            // Flap jackscrew electric buzz around u ~ 0.12..0.22
+                            val flapWhine = if (u in 0.12..0.22) {
+                                val ft = (u - 0.12) / 0.10
+                                sin(2.0 * PI * 420.0 * t) * sin(PI * ft) * 0.045
+                            } else 0.0
+                            // Main gear touchdown tire chirp + strut thump at u ~ 0.52..0.55
+                            val touchdown = if (u in 0.52..0.56) {
+                                val tt = (u - 0.52) / 0.04
+                                val chirp = sin(2.0 * PI * (1900.0 - tt * 650.0) * t) * exp(-tt * 7.5) * 0.22
+                                val thump = brownNoise * exp(-tt * 6.0) * 0.52
+                                chirp + thump
+                            } else 0.0
+                            // Spoilers & reverse thrust turbulent rumble
+                            val revAir = if (u in 0.55..0.80) {
+                                val rt = sin(PI * ((u - 0.55) / 0.25))
+                                (brownNoise * 0.44 + pinkNoise * 0.28) * rt
+                            } else 0.0
+                            // Post-landing welcome PA chime at u ~ 0.90
+                            val arrivalChime = sampleHallChime(t - TRACK_DURATION_SEC * 0.89, 587.33, notes = 2)
+                            sampleJetRoar(n1, t, 0.25, 0.44, brownNoise, pinkNoise) +
+                                flapWhine + touchdown + revAir + arrivalChime
+                        }
+
+                        EasterEggSoundOption.BAGGAGE_CLAIM_CAROUSEL -> {
+                            // Carousel motor drive + slat clack cycle + heavy suitcase thuds onto belt + claim hall echo
+                            val motor = sin(2.0 * PI * 64.0 * t) * 0.11 + brownNoise * 0.16
+                            val slatStep = (t * 2.4) % 1.0
+                            val slatClack = if (slatStep < 0.06) exp(-slatStep * 50.0) * (pinkNoise * 0.20) else 0.0
+                            // Heavy bags dropping onto carousel flaps every ~4.5 seconds
+                            val dropCycle = t % 4.5
+                            val bagDrop = if (dropCycle < 0.28) {
+                                exp(-dropCycle * 16.0) * (brownNoise * 0.55 + sin(2.0 * PI * 74.0 * dropCycle) * 0.18)
+                            } else 0.0
+                            val claimPa = sampleHallChime(t - 8.0, 493.88, notes = 3) +
+                                samplePaVoice(t, 9.7, 5.5, 168.0, vhfRadio = false)
+                            val cartWheel = exp(-((t - 23.0) / 3.0).pow(2.0)) * pinkNoise * 0.16 *
+                                (0.4 + 0.6 * sin(t * 14.0))
+                            motor + slatClack + bagDrop + claimPa + cartWheel
+                        }
+
+                        EasterEggSoundOption.SECURITY_CHECKPOINT -> {
+                            // X-ray roller conveyor + plastic tray slides + walk-through scanner beeps + terminal queue
+                            val beltHum = sin(2.0 * PI * 112.0 * t) * 0.07 + brownNoise * 0.12
+                            val queueMurmur = pinkNoise * 0.13
+                            // Plastic bin slide & clack every 3.4s
+                            val binCycle = t % 3.4
+                            val binSlide = if (binCycle < 0.7) {
+                                exp(-binCycle * 4.5) * (pinkNoise * 0.22 + highNoise * 0.06)
+                            } else 0.0
+                            // Clean arch scanner pass-through double beep at intervals
+                            val archCycle = (t - 1.2) % 4.2
+                            val archBeep = if (archCycle in 0.0..0.16) {
+                                sin(2.0 * PI * 1865.0 * archCycle) * exp(-archCycle * 22.0) * 0.09
+                            } else 0.0
+                            val checkpointPa = sampleHallChime(t - 15.0, 587.33, notes = 2) +
+                                samplePaVoice(t, 16.2, 4.8, 134.0, vhfRadio = false)
+                            beltHum + queueMurmur + binSlide + archBeep + checkpointPa
+                        }
+
+                        EasterEggSoundOption.ATC_TOWER_RADIO -> {
+                            // Tower observation glass hum + realistic VHF controller/pilot clearances with PTT & squelch
+                            val towerAmbience = brownNoise * 0.09 + sin(2.0 * PI * 58.0 * t) * 0.04
+                            val tx1 = samplePaVoice(t, 1.4, 3.8, 128.0, vhfRadio = true)
+                            val tx2 = samplePaVoice(t, 7.2, 3.4, 174.0, vhfRadio = true)
+                            val tx3 = samplePaVoice(t, 13.8, 4.2, 130.0, vhfRadio = true)
+                            val tx4 = samplePaVoice(t, 20.6, 3.6, 166.0, vhfRadio = true)
+                            val tx5 = samplePaVoice(t, 26.8, 3.8, 126.0, vhfRadio = true)
+                            // Crisp FM squelch tail at end of each transmission
+                            val squelchEnd = doubleArrayOf(5.2, 10.6, 18.0, 24.2, 30.6).sumOf { endT ->
+                                val dtSq = t - endT
+                                if (dtSq in 0.0..0.10) white * exp(-dtSq * 26.0) * 0.19 else 0.0
+                            }
+                            // Faint exterior jet takeoff rumble under tower windows
+                            val distantClimb = brownNoise * 0.18 * exp(-((t - 19.0) / 4.5).pow(2.0))
+                            towerAmbience + tx1 + tx2 + tx3 + tx4 + tx5 + squelchEnd + distantClimb
+                        }
+
+                        EasterEggSoundOption.SKYBRIDGE_BOARDING -> {
+                            // Jetbridge ribbed corridor footsteps -> Boeing welcome hi-lo cabin chime -> cabin air packs
+                            val bridgeAmbience = brownNoise * 0.12
+                            // Walking footsteps across metal jetbridge panels (0..12s)
+                            val steps = if (t < 12.5) {
+                                val stepPhase = (t * 1.95) % 1.0
+                                if (stepPhase < 0.09) exp(-stepPhase * 34.0) * (brownNoise * 0.34 + sin(2.0 * PI * 96.0 * stepPhase) * 0.12) else 0.0
+                            } else 0.0
+                            // Cabin door greeting chimes at 13.5s, 20.5s, 27.5s
+                            val cabinChime1 = sampleHallChime(t - 13.5, 659.25, notes = 2)
+                            val cabinChime2 = sampleHallChime(t - 20.5, 587.33, notes = 2)
+                            // Cabin air-conditioning pack steady soft airflow from 12s onward
+                            val cabinPacks = if (t > 12.0) {
+                                val fade = ((t - 12.0) / 2.5).coerceIn(0.0, 1.0)
+                                (pinkNoise * 0.17 + brownNoise * 0.12) * fade
+                            } else 0.0
+                            // Purser cabin announcement around 22s
+                            val cabinPa = samplePaVoice(t, 22.0, 6.2, 174.0, vhfRadio = false)
+                            bridgeAmbience + steps + cabinChime1 + cabinChime2 + cabinPacks + cabinPa
+                        }
+
+                        EasterEggSoundOption.TAXIWAY_APRON_GROUND -> {
+                            // Deep diesel pushback tug + hydraulic park brake hiss + right & left turbofan engine start!
+                            val tugIdle = (sin(2.0 * PI * 36.0 * t) * 0.15 + sin(2.0 * PI * 72.0 * t) * 0.08 + brownNoise * 0.16) *
+                                (1.0 - (u - 0.72).coerceAtLeast(0.0) * 3.0).coerceIn(0.2, 1.0)
+                            // Right engine (#2) spooling up from silence (4..16s) + Left engine (#1) (16..28s)
+                            val eng2N1 = ((t - 4.0) / 14.0).coerceIn(0.0, 0.25)
+                            val eng1N1 = ((t - 16.0) / 14.0).coerceIn(0.0, 0.25)
+                            val startWhistle = sampleJetRoar(eng2N1 + eng1N1, t, 0.24, 0.28, brownNoise, pinkNoise)
+                            // Pneumatic brake release hiss at t = 3.2s and 29.0s
+                            val brakeHiss = listOf(3.2, 29.0).sumOf { bt ->
+                                val dtB = t - bt
+                                if (dtB in 0.0..0.7) pinkNoise * exp(-dtB * 4.5) * 0.26 else 0.0
+                            }
+                            tugIdle + startWhistle + brakeHiss
+                        }
+
+                        EasterEggSoundOption.LOUNGE_PA_CAFE -> {
+                            // Relaxed departure lounge: gentle espresso steam wand, soft cups, hushed PA gate bells
+                            val loungeBed = brownNoise * 0.08 + pinkNoise * 0.07
+                            // Espresso milk steam hiss (t 4.5..9.0s and 21..25s)
+                            val steam1 = exp(-((t - 6.8) / 1.6).pow(2.0))
+                            val steam2 = exp(-((t - 23.0) / 1.4).pow(2.0))
+                            val espressoSteam = (pinkNoise * 0.16 + highNoise * 0.04) * (steam1 + steam2)
+                            // Ceramic saucer/cup clink
+                            val cupClink = listOf(11.4, 26.5).sumOf { ct ->
+                                val dtC = t - ct
+                                if (dtC in 0.0..0.35) {
+                                    (sin(2.0 * PI * 2420.0 * dtC) + sin(2.0 * PI * 3680.0 * dtC) * 0.5) *
+                                        exp(-dtC * 24.0) * 0.07
+                                } else 0.0
+                            }
+                            val gentlePa = sampleHallChime(t - 13.0, 523.25, notes = 3) +
+                                samplePaVoice(t, 14.5, 4.8, 170.0, vhfRadio = false) * 0.65
+                            loungeBed + espressoSteam + cupClink + gentlePa
+                        }
+
+                        EasterEggSoundOption.CUSTOMS_PASSPORT_HALL -> {
+                            // Marble arrivals hall echo, automated e-gate glass slides + optical passport beep + suitcases
+                            val marbleBed = brownNoise * 0.11 + pinkNoise * 0.09
+                            // E-gate pneumatic sliding paddles & beep every 4.8s
+                            val gateCycle = t % 4.8
+                            val opticalBeep = if (gateCycle in 0.6..0.76) {
+                                sin(2.0 * PI * 1960.0 * (gateCycle - 0.6)) * exp(-(gateCycle - 0.6) * 20.0) * 0.10
+                            } else 0.0
+                            val glassSwish = if (gateCycle in 0.85..1.65) {
+                                pinkNoise * sin(PI * ((gateCycle - 0.85) / 0.80)) * 0.16
+                            } else 0.0
+                            val arrivalsPa = sampleHallChime(t - 10.5, 587.33, notes = 4) +
+                                samplePaVoice(t, 12.2, 5.5, 130.0, vhfRadio = false)
+                            marbleBed + opticalBeep + glassSwish + arrivalsPa
+                        }
+
+                        EasterEggSoundOption.RUNWAY_ALL_TRAFFIC -> {
+                            // Spotter deck outside terminal: first 16s = heavy jet landing + reverse thrust;
+                            // next 18s = heavy widebody takeoff & full climb roar!
+                            if (t < 16.5) {
+                                val lu = (t / 16.5).coerceIn(0.0, 1.0)
+                                val n1 = when {
+                                    lu < 0.35 -> 0.50 - lu * 0.4
+                                    lu < 0.78 -> 0.32 + sin(PI * ((lu - 0.35) / 0.43)) * 0.60
+                                    else -> 0.25
+                                }
+                                val chirp = if (lu in 0.34..0.38) {
+                                    val tt = (lu - 0.34) / 0.04
+                                    sin(2.0 * PI * (1820.0 - tt * 600.0) * t) * exp(-tt * 8.0) * 0.22 +
+                                        brownNoise * exp(-tt * 6.0) * 0.45
+                                } else 0.0
+                                sampleJetRoar(n1, t, 0.28, 0.48, brownNoise, pinkNoise) + chirp
+                            } else {
+                                val tu = ((t - 16.5) / 17.5).coerceIn(0.0, 1.0)
+                                val n1 = (0.30 + tu * 0.72).coerceIn(0.0, 0.98)
+                                sampleJetRoar(n1, t, 0.38, 0.58, brownNoise, pinkNoise)
+                            }
+                        }
+
+                        EasterEggSoundOption.NIGHT_RED_EYE_TERMINAL -> {
+                            // Serene midnight empty terminal HVAC drone, solo unhurried echoing footsteps, final call gong & distant jet
+                            val nightHvac = brownNoise * 0.11 + sin(2.0 * PI * 54.0 * t) * 0.05
+                            val soloStepCycle = (t - 1.0) % 0.74
+                            val soloSteps = if (t < 18.0 && soloStepCycle in 0.0..0.07) {
+                                exp(-soloStepCycle * 42.0) * (brownNoise * 0.26 + sin(2.0 * PI * 120.0 * soloStepCycle) * 0.09)
+                            } else 0.0
+                            val finalCall = sampleHallChime(t - 9.0, 440.0, notes = 4) +
+                                samplePaVoice(t, 11.0, 6.2, 162.0, vhfRadio = false)
+                            val midnightJet = brownNoise * 0.24 * exp(-((t - 25.0) / 4.2).pow(2.0))
+                            nightHvac + soloSteps + finalCall + midnightJet
+                        }
+
+                        EasterEggSoundOption.SILENT -> 0.0
+                    }
+
+                    // Vaulted international terminal acoustic hall reverb blend (warm & natural)
+                    val reverbMix = when (curOption) {
+                        EasterEggSoundOption.TERMINAL_BOARDING_PA,
+                        EasterEggSoundOption.AIRPORT_CONCOURSE,
+                        EasterEggSoundOption.BAGGAGE_CLAIM_CAROUSEL,
+                        EasterEggSoundOption.CUSTOMS_PASSPORT_HALL,
+                        EasterEggSoundOption.NIGHT_RED_EYE_TERMINAL -> 0.34
+                        EasterEggSoundOption.SKYBRIDGE_BOARDING,
+                        EasterEggSoundOption.SECURITY_CHECKPOINT,
+                        EasterEggSoundOption.LOUNGE_PA_CAFE -> 0.24
+                        else -> 0.10
+                    }
+                    val tap1 = hallBuf1[hallIdx1]
+                    val tap2 = hallBuf2[hallIdx2]
+                    val reverbSum = tap1 * 0.56 + tap2 * 0.44
+                    hallBuf1[hallIdx1] = (rawDry * 0.7 + tap2 * 0.24).coerceIn(-1.5, 1.5)
+                    hallBuf2[hallIdx2] = (rawDry * 0.5 + tap1 * 0.22).coerceIn(-1.5, 1.5)
+                    hallIdx1 = (hallIdx1 + 1) % hallBuf1.size
+                    hallIdx2 = (hallIdx2 + 1) % hallBuf2.size
+
+                    // Two-pole gentle lowpass warmth for anti-aliasing
+                    formantLp1 = formantLp1 * 0.58 + (rawDry + reverbSum * reverbMix) * 0.42
+                    formantLp2 = formantLp2 * 0.52 + formantLp1 * 0.48
+                    mix += formantLp2
+
+                    trackElapsedSec += dt * speed.coerceIn(0.5, 3.0)
+                    currentElapsedSec = trackElapsedSec % TRACK_DURATION_SEC
+                }
+
+                // Mix active milestone transition cues
+                val iterator = activeVoices.iterator()
+                while (iterator.hasNext()) {
+                    val v = iterator.next()
+                    mix += renderTransitionCue(v)
+                    v.elapsedSec += dt
+                    if (v.elapsedSec >= v.durationSec) {
+                        iterator.remove()
+                    }
+                }
+
+                val finalGain = if (muted) 0.0 else (curVolume * 0.85)
+                val shaped = tanh(mix * finalGain * 1.15)
+                pcmBuffer[i] = (shaped.coerceIn(-0.98, 0.98) * Short.MAX_VALUE).toInt().toShort()
+            }
+
+            try {
+                audioTrack.write(pcmBuffer, 0, chunkFrames)
+            } catch (_: Throwable) {
+                break
+            }
+        }
+
+        runCatching {
+            audioTrack.stop()
+            audioTrack.release()
         }
     }
 

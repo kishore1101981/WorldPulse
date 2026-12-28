@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -376,6 +377,7 @@ fun AlternatingEvolutionTimeline(
                             modifier = Modifier
                                 .width(slotWidth)
                                 .fillMaxHeight()
+                                .zIndex(10f - abs(idx - activeIndex).coerceAtMost(8).toFloat())
                                 .padding(horizontal = 6.dp)
                                 .clickable { onSelectVersion(idx) }
                                 .testTag("timeline_node_${entry.version}"),
@@ -585,97 +587,136 @@ private fun TimelineEditorialCard(
         Color.White.copy(alpha = 0.22f)
     }
 
+    val specularBias = when (animStyle) {
+        EasterEggAnimOption.ALTERNATING_HORIZON -> -delta * 0.14f + sin(fxClockSec * 1.6f) * 0.12f
+        EasterEggAnimOption.CAROUSEL_3D -> -delta * 0.28f
+        EasterEggAnimOption.WARP_TUNNEL -> sin(fxClockSec * 3.0f + slotIndex) * 0.35f
+        EasterEggAnimOption.PRISM_SHIMMER -> cos(fxClockSec * 3.2f + slotIndex) * 0.45f
+        else -> -delta * 0.18f + sin(fxClockSec * 2.1f + slotIndex * 0.4f) * 0.18f
+    }.coerceIn(-0.9f, 0.9f)
+
     Surface(
         shape = RoundedCornerShape(if (compactHeight) 12.dp else 16.dp),
         color = Color(0xFF0F172A),
         border = BorderStroke(
-            width = if (isActive) 1.9.dp else 1.dp,
+            width = if (isActive) 2.0.dp else 1.dp,
             color = borderColor
         ),
-        shadowElevation = if (isActive) 14.dp else 4.dp,
+        shadowElevation = if (isActive) 18.dp else 6.dp,
         modifier = modifier
             .height(if (compactHeight) 82.dp else 152.dp)
             .graphicsLayer {
-                cameraDistance = 14f * density
-                var sX = if (isActive) 1.03f else 0.94f
-                var sY = if (isActive) 1.03f else 0.94f
+                cameraDistance = 18f * density
+                var sX = if (isActive) 1.05f else 0.92f
+                var sY = if (isActive) 1.05f else 0.92f
                 var tX = 0f
                 var tY = 0f
-                var rotX = 0f
-                var rotY = 0f
+                var rotX = if (isActive) 4f * sin(fxClockSec * 2.2f) else 0f
+                var rotY = delta * -8f
                 var rotZ = 0f
-                var a = if (isActive) 1f else 0.84f
+                var a = if (isActive) 1f else (0.86f - absDelta * 0.06f).coerceAtLeast(0.55f)
 
                 when (animStyle) {
-                    EasterEggAnimOption.ALTERNATING_HORIZON -> Unit
+                    EasterEggAnimOption.ALTERNATING_HORIZON -> {
+                        rotY = (delta * -14f).coerceIn(-36f, 36f)
+                        rotX = if (isActive) 5f * sin(fxClockSec * 2.1f) else (if (slotIndex % 2 == 0) 8f else -8f)
+                        tY = if (isActive) -4f * sin(fxClockSec * 2.4f) else 0f
+                    }
                     EasterEggAnimOption.ZOOM_BURST -> {
-                        val pop = if (isActive) 1.13f + 0.03f * sin(fxClockSec * 6f) else (0.88f - absDelta * 0.04f).coerceAtLeast(0.76f)
+                        val pop = if (isActive) 1.15f + 0.035f * sin(fxClockSec * 5.5f) else (0.84f - absDelta * 0.06f).coerceAtLeast(0.68f)
                         sX = pop
                         sY = pop
-                        a = if (isActive) 1f else 0.72f
+                        rotY = (delta * -22f).coerceIn(-44f, 44f)
+                        rotX = if (isActive) 6f * cos(fxClockSec * 3.0f) else -10f
+                        a = if (isActive) 1f else 0.70f
                     }
                     EasterEggAnimOption.CAROUSEL_3D -> {
-                        rotY = (delta * -18f).coerceIn(-38f, 38f)
-                        val s = if (isActive) 1.07f else (0.92f - absDelta * 0.04f)
+                        val angleRad = (delta * 0.44f).coerceIn(-1.2f, 1.2f)
+                        rotY = (delta * -26f).coerceIn(-56f, 56f)
+                        rotX = 5f * sin(fxClockSec * 1.8f + slotIndex)
+                        tX = -sin(angleRad) * (absDelta * 14f)
+                        val s = if (isActive) 1.10f else (0.90f - absDelta * 0.06f).coerceAtLeast(0.70f)
                         sX = s
                         sY = s
                     }
                     EasterEggAnimOption.SINUSOIDAL_WAVE -> {
-                        tY = sin(phase) * (if (isActive) 9f else 6f)
-                        rotZ = cos(phase) * 2.5f
+                        tY = sin(phase) * (if (isActive) 12f else 8f)
+                        rotZ = cos(phase) * 5.5f
+                        rotX = sin(phase) * 16f
+                        rotY = cos(phase) * 18f
                     }
                     EasterEggAnimOption.ELASTIC_BOUNCE -> {
-                        val bounce = abs(sin(fxClockSec * 4.5f + slotIndex * 0.6f))
-                        tY = if (isActive) -12f * bounce else -4f * bounce
-                        val s = if (isActive) 1.05f + 0.04f * bounce else 0.93f
+                        val bounce = abs(sin(fxClockSec * 4.2f + slotIndex * 0.6f))
+                        tY = if (isActive) -15f * bounce else -6f * bounce
+                        val s = if (isActive) 1.07f + 0.05f * bounce else 0.91f
                         sX = s
                         sY = s
+                        rotX = (1f - bounce) * 14f
+                        rotY = (delta * -12f).coerceIn(-30f, 30f)
                     }
                     EasterEggAnimOption.WARP_TUNNEL -> {
-                        val zoomScale = if (isActive) 1.12f else (0.84f - absDelta * 0.05f).coerceAtLeast(0.68f)
+                        // 3D supersonic flight banking with wing roll & pitch
+                        val zoomScale = if (isActive) 1.14f else (0.82f - absDelta * 0.06f).coerceAtLeast(0.64f)
                         sX = zoomScale
                         sY = zoomScale
-                        tX = delta * -10f
-                        a = if (isActive) 1f else (0.76f - absDelta * 0.1f).coerceAtLeast(0.35f)
+                        tX = delta * -14f
+                        rotZ = if (isActive) sin(fxClockSec * 2.6f) * 7f else (delta * -6f).coerceIn(-18f, 18f)
+                        rotY = (delta * -24f).coerceIn(-48f, 48f)
+                        rotX = if (isActive) 8f * cos(fxClockSec * 2.2f) else 12f
+                        a = if (isActive) 1f else (0.78f - absDelta * 0.1f).coerceAtLeast(0.35f)
                     }
                     EasterEggAnimOption.FLIP_DECK -> {
-                        rotX = if (isActive) sin(fxClockSec * 3.0f) * 8f else -14f
-                        rotY = delta * 12f
+                        rotX = if (isActive) sin(fxClockSec * 3.0f) * 14f else -22f
+                        rotY = (delta * 22f).coerceIn(-52f, 52f)
+                        tY = absDelta * 5f
                     }
                     EasterEggAnimOption.PARALLAX_GLIDE -> {
-                        tX = delta * 12f
-                        tY = absDelta * 6f
-                        val s = if (isActive) 1.06f else 0.91f
+                        tX = delta * 14f
+                        tY = absDelta * 8f
+                        rotY = (delta * -18f).coerceIn(-38f, 38f)
+                        rotX = if (isActive) 6f else -10f
+                        val s = if (isActive) 1.08f else 0.89f
                         sX = s
                         sY = s
                     }
                     EasterEggAnimOption.HOLOGRAM_PULSE -> {
-                        a = if (isActive) 0.90f + 0.10f * sin(fxClockSec * 9f) else 0.62f + 0.12f * sin(phase)
-                        tY = sin(fxClockSec * 5f + slotIndex) * 3.5f
+                        a = if (isActive) 0.92f + 0.08f * sin(fxClockSec * 9f) else 0.64f + 0.12f * sin(phase)
+                        tY = sin(fxClockSec * 4.5f + slotIndex) * 5.5f
+                        rotY = sin(fxClockSec * 2.2f + slotIndex) * 18f
+                        rotX = cos(fxClockSec * 1.9f + slotIndex) * 12f
                     }
                     EasterEggAnimOption.HELIX_TWIST -> {
                         val dir = if (slotIndex % 2 == 0) 1f else -1f
-                        rotZ = if (isActive) sin(fxClockSec * 3f) * 3.5f else dir * 5.5f
-                        rotY = dir * (if (isActive) 8f else 20f)
+                        val twist = fxClockSec * 2.2f + slotIndex * 0.75f
+                        rotZ = if (isActive) sin(twist) * 6f else dir * 9f
+                        rotY = (sin(twist) * 26f) + delta * -12f
+                        rotX = cos(twist) * 14f
+                        tY = sin(twist) * 7f
                     }
                     EasterEggAnimOption.ACCORDION_FAN -> {
-                        sX = if (isActive) 1.05f else 0.84f
-                        rotY = if (isActive) 0f else (if (delta < 0) 24f else -24f)
+                        sX = if (isActive) 1.06f else 0.82f
+                        rotY = if (isActive) 4f * sin(fxClockSec * 2f) else (if (delta < 0) 38f else -38f)
+                        rotX = if (isActive) 0f else 10f
                     }
                     EasterEggAnimOption.DOMINO_CASCADE -> {
-                        tY = (delta * 5f).coerceIn(-16f, 16f)
-                        rotZ = (delta * 3.5f).coerceIn(-10f, 10f)
+                        tY = (delta * 7f).coerceIn(-20f, 20f)
+                        rotZ = (delta * 4.8f).coerceIn(-14f, 14f)
+                        rotY = (delta * -20f).coerceIn(-44f, 44f)
+                        rotX = (delta * 7f).coerceIn(-18f, 18f)
                     }
                     EasterEggAnimOption.RADAR_LOCK -> {
-                        val lockScale = if (isActive) 1.08f + 0.025f * cos(fxClockSec * 7f) else 0.92f
+                        val lockScale = if (isActive) 1.10f + 0.03f * cos(fxClockSec * 6.5f) else 0.90f
                         sX = lockScale
                         sY = lockScale
+                        rotY = (delta * -16f).coerceIn(-36f, 36f)
+                        rotX = if (isActive) 5f * sin(fxClockSec * 3.5f) else 0f
                     }
                     EasterEggAnimOption.PRISM_SHIMMER -> {
-                        val s = if (isActive) 1.07f else 0.95f
+                        val s = if (isActive) 1.09f else 0.92f
                         sX = s
                         sY = s
-                        rotY = sin(fxClockSec * 2.4f + slotIndex) * 9f
+                        rotY = sin(fxClockSec * 2.4f + slotIndex) * 22f
+                        rotX = cos(fxClockSec * 2.0f + slotIndex) * 12f
                     }
                 }
 
@@ -690,6 +731,7 @@ private fun TimelineEditorialCard(
             }
             .clickable { onToggleFlip() }
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         if (!isFlipped) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Dark highlighted title band (matches reference image card header!)
@@ -727,8 +769,10 @@ private fun TimelineEditorialCard(
                         modifier = Modifier
                             .width(102.dp)
                             .graphicsLayer {
-                                scaleX = 0.72f
-                                scaleY = 0.72f
+                                val pX = (delta * -6f).coerceIn(-14f, 14f)
+                                translationX = pX
+                                scaleX = if (isActive) 0.78f else 0.70f
+                                scaleY = if (isActive) 0.78f else 0.70f
                             }
                     )
                     Surface(
@@ -819,6 +863,26 @@ private fun TimelineEditorialCard(
                     )
                 }
             }
+        }
+            // Realistic 3D glass/metallic specular sheen glinting across tilted card face
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Transparent,
+                                (0.45f + specularBias * 0.35f).coerceIn(0.08f, 0.85f) to Color.White.copy(
+                                    alpha = if (isActive) 0.14f else 0.07f
+                                ),
+                                (0.58f + specularBias * 0.35f).coerceIn(0.18f, 0.94f) to accent.copy(
+                                    alpha = if (isActive) 0.12f else 0.04f
+                                ),
+                                1.0f to Color.Transparent
+                            )
+                        )
+                    )
+            )
         }
     }
 }

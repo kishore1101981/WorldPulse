@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,31 +27,41 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.OpenInBrowser
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -60,13 +74,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.ui.components.BoeingUpgradeAudioPlayer
 import com.example.ui.components.ThemeAmbientParticleBackdrop
+import com.example.ui.components.UpgradeFlightCinemaStage
+import com.example.ui.components.UpgradeFlightPhase
 import com.example.ui.components.WavyCircularUpdateRing
 import com.example.ui.components.resolveThemeUpdateVisuals
+import com.example.ui.components.resolveUpgradeFlightPhase
 import com.example.ui.theme.AppThemeOption
 import com.example.update.AppUpdateNotifier
 import kotlinx.coroutines.delay
 import java.io.File
+import kotlin.math.roundToInt
 
 sealed interface AppUpdateStage {
     data object ReleasePreview : AppUpdateStage
@@ -83,10 +102,16 @@ sealed interface AppUpdateStage {
     data class Error(val message: String) : AppUpdateStage
 }
 
+private const val FLIGHT_DEMO_DURATION_SEC = 22.0f
+
 /**
- * Full-screen in-app update screen featuring a theme-adaptive wavy sinusoidal progress ring
- * and ambient falling/floating particles (snowflakes, starlight, petals, ocean orbs, diamonds,
- * or aurora streaks depending on the user's selected theme).
+ * Full-screen in-app update screen featuring:
+ * - 4K-upscaled Boeing 787 ("780") Takeoff (0–50%) & Landing (50–100%) cinema video stage
+ *   with smooth touchdown & arrival completion animation
+ * - Progress-synced real-time 44.1 kHz Boeing 787 engine, gear, touchdown & reverse-thrust audio
+ * - Interactive 0% -> 100% Upgrade Flight Preview toggle so users can test the full takeoff &
+ *   landing upgrade cinema anytime even when already on the latest build
+ * - Theme-adaptive WavyCircularUpdateRing and ambient particle backdrop
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,17 +149,84 @@ fun AppUpdateScreen(
         )
     }
 
+    // Audio & 0->100% Interactive Flight Preview controller
+    val upgradeAudioPlayer = remember { BoeingUpgradeAudioPlayer() }
+    var isAudioMuted by remember { mutableStateOf(false) }
+    var isFlightDemoActive by remember { mutableStateOf(false) }
+    var isFlightDemoPaused by remember { mutableStateOf(false) }
+    var flightDemoProgress by remember { mutableFloatStateOf(0f) }
+
+    // Automatically stop preview if a live download starts so real download takes over
+    LaunchedEffect(stage) {
+        if (stage is AppUpdateStage.Downloading) {
+            isFlightDemoActive = false
+            isFlightDemoPaused = false
+        }
+    }
+
+    // 60/120 FPS simulated 0% -> 100% upgrade flight demo loop when user taps Flight Preview
+    LaunchedEffect(isFlightDemoActive, isFlightDemoPaused) {
+        if (!isFlightDemoActive) return@LaunchedEffect
+        var lastNanos = 0L
+        while (isFlightDemoActive) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos == 0L) {
+                    lastNanos = frameNanos
+                    return@withFrameNanos
+                }
+                val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastNanos = frameNanos
+                if (!isFlightDemoPaused && flightDemoProgress < 1f) {
+                    flightDemoProgress = (flightDemoProgress + dt / FLIGHT_DEMO_DURATION_SEC).coerceAtMost(1f)
+                }
+            }
+            if (flightDemoProgress >= 1f) {
+                delay(2_200L)
+                isFlightDemoActive = false
+                isFlightDemoPaused = false
+            }
+        }
+    }
+
+    val isDownloading = stage is AppUpdateStage.Downloading
+    val activeFlightProgress = when {
+        isDownloading -> (stage as AppUpdateStage.Downloading).progress
+        isFlightDemoActive -> flightDemoProgress
+        stage is AppUpdateStage.ReadyToInstall -> 1f
+        stage is AppUpdateStage.PermissionRequired -> 0.96f
+        stage is AppUpdateStage.ReleasePreview -> 0.14f
+        stage is AppUpdateStage.Ready -> 0.22f
+        else -> 0.10f
+    }
+
+    val isAudioPlaying = (isDownloading || (isFlightDemoActive && !isFlightDemoPaused && flightDemoProgress < 1f))
+    LaunchedEffect(activeFlightProgress, isAudioPlaying, isAudioMuted) {
+        upgradeAudioPlayer.updateState(
+            progress = activeFlightProgress,
+            activePlayback = isAudioPlaying,
+            muted = isAudioMuted
+        )
+    }
+
+    DisposableEffect(Unit) {
+        upgradeAudioPlayer.start()
+        onDispose {
+            upgradeAudioPlayer.release()
+        }
+    }
+
+    val activePhase = resolveUpgradeFlightPhase(activeFlightProgress)
     val friendlyMessages = remember {
         listOf(
-            "Encouraging WorldPulse to accept its new, better self… 🌱",
-            "Packing fresh radar routes & time zone magic… ✈️",
-            "Polishing your wings for a smoother landing… ✨",
-            "Applying fresh optimizations & lighter build… 🚀"
+            "Cleared for takeoff · Boeing 787 spooling N1 thrust… 🛫",
+            "Climbing above storm clouds with your fresh WorldPulse build… ☁️",
+            "On final approach · deploying flaps & landing gear… 🛬",
+            "Touchdown & reverse thrust · locking in new optimizations… ✨"
         )
     }
     var quoteIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(stage is AppUpdateStage.Downloading) {
-        if (stage is AppUpdateStage.Downloading) {
+    LaunchedEffect(isDownloading || isFlightDemoActive) {
+        if (isDownloading || isFlightDemoActive) {
             while (true) {
                 delay(3_200L)
                 quoteIndex = (quoteIndex + 1) % friendlyMessages.size
@@ -142,63 +234,78 @@ fun AppUpdateScreen(
         }
     }
 
-    val topSubHeader = when (stage) {
-        is AppUpdateStage.Downloading -> "Updating 1 of 1"
-        is AppUpdateStage.ReleasePreview -> "Installed Release"
-        is AppUpdateStage.Ready -> "Update Available"
-        is AppUpdateStage.PermissionRequired -> "Install Permission"
-        is AppUpdateStage.ReadyToInstall -> "Download Complete"
-        is AppUpdateStage.Error -> "Update Paused"
+    val topSubHeader = when {
+        isFlightDemoActive -> "4K Upgrade Cinema Preview"
+        stage is AppUpdateStage.Downloading -> "Updating 1 of 1"
+        stage is AppUpdateStage.ReleasePreview -> "Installed Release"
+        stage is AppUpdateStage.Ready -> "Update Available"
+        stage is AppUpdateStage.PermissionRequired -> "Install Permission"
+        stage is AppUpdateStage.ReadyToInstall -> "Download Complete"
+        else -> "Update Paused"
     }
 
-    val headline = when (stage) {
-        is AppUpdateStage.Downloading -> friendlyMessages[quoteIndex]
-        is AppUpdateStage.ReleasePreview -> "WorldPulse is up to date & ready for takeoff."
-        is AppUpdateStage.Ready -> "A fresh WorldPulse upgrade is ready to install."
-        is AppUpdateStage.PermissionRequired -> "Allow app installs so Android can finish updating."
-        is AppUpdateStage.ReadyToInstall -> "All set! Launch the installer to apply the update."
-        is AppUpdateStage.Error -> stage.message
+    val headline = when {
+        isFlightDemoActive -> when (activePhase) {
+            UpgradeFlightPhase.TAKEOFF -> "First 50%: Boeing 787 takeoff & twilight climb…"
+            UpgradeFlightPhase.LANDING -> "Next 50%: Final approach flare, touchdown & reverse thrust…"
+            UpgradeFlightPhase.LANDED -> "Touchdown complete! Smooth arrival at gate 100%."
+        }
+        stage is AppUpdateStage.Downloading -> friendlyMessages[quoteIndex]
+        stage is AppUpdateStage.ReleasePreview -> "WorldPulse is up to date & cleared for takeoff."
+        stage is AppUpdateStage.Ready -> "A fresh WorldPulse upgrade is cleared for departure."
+        stage is AppUpdateStage.PermissionRequired -> "Allow app installs so Android can finish landing the update."
+        stage is AppUpdateStage.ReadyToInstall -> "Flight landed! Launch the installer to apply the update."
+        stage is AppUpdateStage.Error -> stage.message
+        else -> "WorldPulse Upgrade"
     }
 
-    val ringProgress = when (stage) {
-        is AppUpdateStage.Downloading -> stage.progress
-        is AppUpdateStage.ReadyToInstall, is AppUpdateStage.ReleasePreview -> 1f
-        is AppUpdateStage.PermissionRequired -> 0.96f
-        is AppUpdateStage.Ready -> 0.28f
-        is AppUpdateStage.Error -> 0.12f
+    val ringProgress = when {
+        isFlightDemoActive -> flightDemoProgress
+        stage is AppUpdateStage.Downloading -> stage.progress
+        stage is AppUpdateStage.ReadyToInstall || stage is AppUpdateStage.ReleasePreview -> 1f
+        stage is AppUpdateStage.PermissionRequired -> 0.96f
+        stage is AppUpdateStage.Ready -> 0.28f
+        else -> 0.12f
     }
 
     val isIndeterminate = stage is AppUpdateStage.Downloading && stage.totalBytes <= 0L
 
-    val ringPrimaryText = when (stage) {
-        is AppUpdateStage.Downloading -> if (stage.totalBytes > 0L) "${(stage.progress * 100).toInt()}%" else "…"
-        is AppUpdateStage.ReadyToInstall, is AppUpdateStage.ReleasePreview -> "100%"
-        is AppUpdateStage.PermissionRequired -> "96%"
-        is AppUpdateStage.Ready -> "v${release.tagName.removePrefix("v").substringBeforeLast('.')}"
-        is AppUpdateStage.Error -> "!"
+    val ringPrimaryText = when {
+        isFlightDemoActive -> "${(flightDemoProgress * 100).roundToInt()}%"
+        stage is AppUpdateStage.Downloading -> if (stage.totalBytes > 0L) "${(stage.progress * 100).toInt()}%" else "…"
+        stage is AppUpdateStage.ReadyToInstall || stage is AppUpdateStage.ReleasePreview -> "100%"
+        stage is AppUpdateStage.PermissionRequired -> "96%"
+        stage is AppUpdateStage.Ready -> "v${release.tagName.removePrefix("v").substringBeforeLast('.')}"
+        else -> "!"
     }
 
-    val ringSubText = when (stage) {
-        is AppUpdateStage.Downloading -> {
+    val ringSubText = when {
+        isFlightDemoActive -> when (activePhase) {
+            UpgradeFlightPhase.TAKEOFF -> "Takeoff 0–50%"
+            UpgradeFlightPhase.LANDING -> "Landing 50–100%"
+            UpgradeFlightPhase.LANDED -> "Arrived 100%"
+        }
+        stage is AppUpdateStage.Downloading -> {
             val dl = AppUpdateNotifier.formatMegabytes(stage.downloadedBytes).ifBlank { "0.0 MB" }
             val tot = AppUpdateNotifier.formatMegabytes(stage.totalBytes)
             if (tot.isNotEmpty()) "$dl / $tot" else "$dl downloaded"
         }
-        is AppUpdateStage.ReleasePreview -> "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
-        is AppUpdateStage.Ready -> AppUpdateNotifier.formatMegabytes(release.assetSizeBytes).ifBlank { release.tagName }
-        is AppUpdateStage.PermissionRequired -> "Enable unknown sources"
-        is AppUpdateStage.ReadyToInstall -> "Ready to install"
-        is AppUpdateStage.Error -> "Tap Retry below"
+        stage is AppUpdateStage.ReleasePreview -> "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
+        stage is AppUpdateStage.Ready -> AppUpdateNotifier.formatMegabytes(release.assetSizeBytes).ifBlank { release.tagName }
+        stage is AppUpdateStage.PermissionRequired -> "Enable unknown sources"
+        stage is AppUpdateStage.ReadyToInstall -> "Ready to install"
+        else -> "Tap Retry below"
     }
 
     val stageStatusCaption = when {
+        isFlightDemoActive -> activePhase.detailCaption
         isCheckingUpdates -> "Checking latest release…"
         !statusHint.isNullOrBlank() -> statusHint
-        stage is AppUpdateStage.Downloading -> "Applying update package"
+        stage is AppUpdateStage.Downloading -> activePhase.detailCaption
         stage is AppUpdateStage.ReleasePreview -> "Up to date"
         stage is AppUpdateStage.Ready -> "Ready to download"
         stage is AppUpdateStage.PermissionRequired -> "Waiting for permission"
-        stage is AppUpdateStage.ReadyToInstall -> "Verified & ready"
+        stage is AppUpdateStage.ReadyToInstall -> "Flight landed · verified & ready"
         stage is AppUpdateStage.Error -> "Connection interrupted"
         else -> "Up to date"
     }
@@ -265,20 +372,14 @@ fun AppUpdateScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Scrollable centered patching-style hero & optional release notes
-                Column(
+                // Top bar: Status pill + Boeing 787 sound toggle + flight demo action
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .widthIn(max = 520.dp)
                         .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 26.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = if (stage is AppUpdateStage.Downloading) {
-                        Arrangement.Center
-                    } else {
-                        Arrangement.Top
-                    }
+                        .widthIn(max = 560.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -287,7 +388,7 @@ fun AppUpdateScreen(
                             .clip(RoundedCornerShape(percent = 50))
                             .background(cardColor)
                             .border(1.dp, borderColor, RoundedCornerShape(percent = 50))
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -300,158 +401,269 @@ fun AppUpdateScreen(
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
-                                letterSpacing = 1.2.sp
+                                letterSpacing = 1.1.sp
                             ),
                             color = primaryText,
-                            textAlign = TextAlign.Center
+                            maxLines = 1
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (!isDownloading) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (isFlightDemoActive) {
+                                        isFlightDemoActive = false
+                                        isFlightDemoPaused = false
+                                    } else {
+                                        flightDemoProgress = 0f
+                                        isFlightDemoPaused = false
+                                        isFlightDemoActive = true
+                                    }
+                                },
+                                shape = RoundedCornerShape(percent = 50),
+                                border = BorderStroke(1.dp, accentWave.copy(alpha = 0.55f)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = cardColor,
+                                    contentColor = accentWave
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("update_flight_demo_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isFlightDemoActive) Icons.Rounded.Stop else Icons.Rounded.FlightTakeoff,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isFlightDemoActive) "Stop" else "787 Flight Demo",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { isAudioMuted = !isAudioMuted },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(cardColor)
+                                .border(1.dp, borderColor, CircleShape)
+                                .testTag("update_sound_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isAudioMuted) {
+                                    Icons.AutoMirrored.Rounded.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Rounded.VolumeUp
+                                },
+                                contentDescription = if (isAudioMuted) {
+                                    "Unmute Boeing 787 upgrade audio"
+                                } else {
+                                    "Mute Boeing 787 upgrade audio"
+                                },
+                                tint = if (isAudioMuted) secondaryText else accentWave,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Scrollable centered 4K Cinema Stage + Wavy Progress Ring + Release Notes
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(max = 560.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Top
+                ) {
                     Text(
                         text = "WorldPulse",
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 22.sp
+                            fontSize = 21.sp
                         ),
                         color = primaryText,
                         textAlign = TextAlign.Center
                     )
-
-                    Spacer(modifier = Modifier.height(26.dp))
-
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = headline,
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                        style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 22.sp,
-                            lineHeight = 29.sp
+                            fontSize = 17.sp,
+                            lineHeight = 23.sp
                         ),
                         color = primaryText,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(34.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // 4K-Upscaled Boeing 787 Takeoff (0–50%) -> Landing (50–100%) Video Cinema Stage
+                    UpgradeFlightCinemaStage(
+                        progress = activeFlightProgress,
+                        isActivePlayback = isDownloading || isFlightDemoActive,
+                        isPreviewMode = !isDownloading,
+                        isPreviewPaused = isFlightDemoPaused,
+                        accentColor = accentWave,
+                        onTogglePreview = {
+                            if (!isFlightDemoActive) {
+                                flightDemoProgress = 0f
+                                isFlightDemoPaused = false
+                                isFlightDemoActive = true
+                            } else {
+                                isFlightDemoPaused = !isFlightDemoPaused
+                            }
+                        },
+                        onRestartPreview = {
+                            flightDemoProgress = 0f
+                            isFlightDemoPaused = false
+                            isFlightDemoActive = true
+                        }
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     // Signature Theme-Adaptive Wavy Circular Progress Ring
                     WavyCircularUpdateRing(
                         progress = ringProgress,
-                        isIndeterminate = isIndeterminate,
+                        isIndeterminate = isIndeterminate && !isFlightDemoActive,
                         visuals = themedVisuals,
                         centerPrimaryText = ringPrimaryText,
                         centerSubText = ringSubText,
                         primaryTextColor = primaryText,
                         secondaryTextColor = secondaryText,
-                        ringSize = 248.dp
+                        ringSize = if (isDownloading || isFlightDemoActive) 186.dp else 172.dp
                     )
 
-                    Spacer(modifier = Modifier.height(22.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
                         text = stageStatusCaption,
                         style = MaterialTheme.typography.titleSmall.copy(
                             fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            fontSize = 14.sp
                         ),
                         color = accentWave,
                         textAlign = TextAlign.Center
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "${themeOption.displayName} · ${visuals.particleStyle.label}",
+                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · 4K Boeing 787 Audio",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = secondaryText,
                         textAlign = TextAlign.Center
                     )
 
-                    if (stage !is AppUpdateStage.Downloading) {
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
+                    AnimatedVisibility(
+                        visible = !isDownloading && !isFlightDemoActive,
+                        enter = fadeIn(tween(240)),
+                        exit = fadeOut(tween(180))
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            UpdateMetaChip(
-                                text = "Current: v${BuildConfig.VERSION_NAME}",
-                                containerColor = cardColor,
-                                borderColor = borderColor,
-                                contentColor = primaryText
-                            )
-                            if (stage !is AppUpdateStage.ReleasePreview) {
+                            Spacer(modifier = Modifier.height(16.dp))
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 UpdateMetaChip(
-                                    text = "New: ${release.tagName}",
-                                    containerColor = accentWave.copy(alpha = if (isLightBg) 0.14f else 0.22f),
-                                    borderColor = accentWave.copy(alpha = 0.70f),
-                                    contentColor = primaryText
-                                )
-                            }
-                            if (release.publishedDate.isNotBlank()) {
-                                UpdateMetaChip(
-                                    text = release.publishedDate,
+                                    text = "Current: v${BuildConfig.VERSION_NAME}",
                                     containerColor = cardColor,
                                     borderColor = borderColor,
-                                    contentColor = secondaryText
+                                    contentColor = primaryText
                                 )
+                                if (stage !is AppUpdateStage.ReleasePreview) {
+                                    UpdateMetaChip(
+                                        text = "New: ${release.tagName}",
+                                        containerColor = accentWave.copy(alpha = if (isLightBg) 0.14f else 0.22f),
+                                        borderColor = accentWave.copy(alpha = 0.70f),
+                                        contentColor = primaryText
+                                    )
+                                }
+                                if (release.publishedDate.isNotBlank()) {
+                                    UpdateMetaChip(
+                                        text = release.publishedDate,
+                                        containerColor = cardColor,
+                                        borderColor = borderColor,
+                                        contentColor = secondaryText
+                                    )
+                                }
                             }
-                        }
 
-                        Spacer(modifier = Modifier.height(20.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
-                        // Compact What's New card
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardColor)
-                                .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                .padding(16.dp)
-                        ) {
-                            Text(
-                                text = "What's new",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                ),
-                                color = primaryText
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(color = borderColor)
-                            Spacer(modifier = Modifier.height(10.dp))
-                            changelogLines.take(6).forEachIndexed { idx, line ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = if (idx == changelogLines.lastIndex) 0.dp else 8.dp),
-                                    verticalAlignment = Alignment.Top
-                                ) {
-                                    Text(
-                                        text = "•",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = accentWave,
-                                        modifier = Modifier.padding(end = 8.dp)
-                                    )
-                                    Text(
-                                        text = line,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            fontSize = 13.sp,
-                                            lineHeight = 18.sp
-                                        ),
-                                        color = primaryText.copy(alpha = 0.90f),
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            // Compact What's New card
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(cardColor)
+                                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
+                                    .padding(16.dp)
+                            ) {
+                                Text(
+                                    text = "What's new",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp
+                                    ),
+                                    color = primaryText
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                HorizontalDivider(color = borderColor)
+                                Spacer(modifier = Modifier.height(10.dp))
+                                changelogLines.take(6).forEachIndexed { idx, line ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = if (idx == changelogLines.lastIndex) 0.dp else 8.dp),
+                                        verticalAlignment = Alignment.Top
+                                    ) {
+                                        Text(
+                                            text = "•",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = accentWave,
+                                            modifier = Modifier.padding(end = 8.dp)
+                                        )
+                                        Text(
+                                            text = line,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontSize = 13.sp,
+                                                lineHeight = 18.sp
+                                            ),
+                                            color = primaryText.copy(alpha = 0.90f),
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Bottom action pills styled after the reference screen
+                // Bottom action pills
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .widthIn(max = 520.dp)
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                        .widthIn(max = 560.dp)
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (stage !is AppUpdateStage.Downloading) {

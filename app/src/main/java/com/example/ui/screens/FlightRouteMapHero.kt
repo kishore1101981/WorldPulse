@@ -123,6 +123,18 @@ internal object SlippyTileCache {
 
         if (layer == FlightMapLayer.DARK_RADAR) {
             return withContext(Dispatchers.IO) {
+                // 1. High-DPI Retina CartoDB Dark Matter (@2x 512x512) with sharp, readable city & street labels
+                val cartoRetina = downloadBitmap(
+                    "https://basemaps.cartocdn.com/dark_all/$z/$x/$y@2x.png",
+                    preferredConfig = Bitmap.Config.ARGB_8888
+                )
+                if (cartoRetina != null) {
+                    val img = cartoRetina.asImageBitmap()
+                    cache.put(key, img)
+                    return@withContext img
+                }
+
+                // 2. Fallback: ArcGIS World Dark Gray Base + high-contrast brightened Reference labels
                 val baseBmp = downloadBitmap(
                     "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x",
                     preferredConfig = Bitmap.Config.ARGB_8888
@@ -137,7 +149,20 @@ internal object SlippyTileCache {
                         preferredConfig = Bitmap.Config.ARGB_8888
                     )
                     if (refBmp != null && out.isMutable) {
-                        android.graphics.Canvas(out).drawBitmap(refBmp, 0f, 0f, null)
+                        val boostPaint = android.graphics.Paint().apply {
+                            isFilterBitmap = true
+                            colorFilter = android.graphics.ColorMatrixColorFilter(
+                                android.graphics.ColorMatrix(
+                                    floatArrayOf(
+                                        1.65f, 0f, 0f, 0f, 44f,
+                                        0f, 1.65f, 0f, 0f, 48f,
+                                        0f, 0f, 1.75f, 0f, 56f,
+                                        0f, 0f, 0f, 1.15f, 0f
+                                    )
+                                )
+                            )
+                        }
+                        android.graphics.Canvas(out).drawBitmap(refBmp, 0f, 0f, boostPaint)
                         refBmp.recycle()
                     } else {
                         refBmp?.recycle()
@@ -147,7 +172,7 @@ internal object SlippyTileCache {
                     return@withContext img
                 }
 
-                // Zero-key OpenStreetMap fallback rendered into high-contrast Nothing OS dark radar tone
+                // 3. Zero-key OpenStreetMap fallback rendered into high-contrast Nothing OS dark radar tone
                 val osmBmp = downloadBitmap(
                     "https://tile.openstreetmap.org/$z/$x/$y.png",
                     preferredConfig = Bitmap.Config.ARGB_8888
@@ -503,9 +528,11 @@ private fun SlippyFlightTerrainMap(
         val latestNowMillis by rememberUpdatedState(nowMillis)
         val latestFetchedMillis by rememberUpdatedState(lastFetchedAtMillis)
 
-        val tileZoom = zoomFloat.roundToInt().coerceIn(2, 13)
+        val tileZoomShift = remember(density.density) { computeDensityTileZoomShift(density.density) }
+        val tileZoom = (zoomFloat - tileZoomShift).roundToInt().coerceIn(2, 14)
         val tileDisplayPx = (256.0 * 2.0.pow((zoomFloat - tileZoom).toDouble())).toFloat()
         val nTiles = 1 shl tileZoom
+        val cityLabels = remember(airport.city) { WorldCityLabelDirectory.allCities(airport) }
 
         val centerWorldX = lonToWorldX(centerLon, zoomFloat.toDouble())
         val centerWorldY = latToWorldY(centerLat, zoomFloat.toDouble())
@@ -561,7 +588,7 @@ private fun SlippyFlightTerrainMap(
                 }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoomChange, _ ->
-                        val nextZoom = (zoomFloat + ln(zoomChange.toDouble()).toFloat() / ln(2f)).coerceIn(2.0f, 13.0f)
+                        val nextZoom = (zoomFloat + ln(zoomChange.toDouble()).toFloat() / ln(2f)).coerceIn(2.0f, 15.0f)
                         val curCenterX = lonToWorldX(centerLon, nextZoom.toDouble()) - pan.x
                         val curCenterY = latToWorldY(centerLat, nextZoom.toDouble()) - pan.y
                         val totalWorldPx = 256.0 * 2.0.pow(nextZoom.toDouble())
@@ -614,7 +641,15 @@ private fun SlippyFlightTerrainMap(
             }
 
             // Light obsidian contrast veil so monochrome overlays pop cleanly
-            drawRect(color = Color.Black.copy(alpha = 0.08f))
+            drawRect(color = Color.Black.copy(alpha = 0.06f))
+
+            // 1b. Crisp zoom-adaptive city labels (ultra-clear even at 1–25 km scale)
+            drawCrispCityLabels(
+                textMeasurer = textMeasurer,
+                cities = cityLabels,
+                zoomFloat = zoomFloat,
+                project = ::project
+            )
 
             // 2. Nearby live aircraft moving across airspace (Nothing stark white + dark outline)
             val jetPath = Path()
@@ -792,16 +827,9 @@ private fun SlippyFlightTerrainMap(
 
         // Bottom-left minimalist Nothing OS scale pill
         val metersPerPixel = (156543.03392 * cos(Math.toRadians(centerLat))) / 2.0.pow(zoomFloat.toDouble())
-        val rawKm = (metersPerPixel * 120.0) / 1000.0
-        val scaleKm = when {
-            rawKm >= 1200 -> 1000
-            rawKm >= 600 -> 500
-            rawKm >= 300 -> 250
-            rawKm >= 150 -> 100
-            rawKm >= 70 -> 50
-            rawKm >= 30 -> 25
-            else -> 10
-        }
+        val barWidthPx = with(density) { 64.dp.toPx() }.toDouble()
+        val rawKm = (metersPerPixel * barWidthPx) / 1000.0
+        val scaleKm = computeReadableScaleBarKm(rawKm)
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = Color(0xFF0B0C10).copy(alpha = 0.88f),
@@ -853,7 +881,7 @@ private fun SlippyFlightTerrainMap(
             MapOverlayControlButton(
                 icon = Icons.Outlined.Add,
                 contentDescription = "Zoom in",
-                onClick = { zoomFloat = (zoomFloat + 0.8f).coerceAtMost(13.0f) }
+                onClick = { zoomFloat = (zoomFloat + 0.8f).coerceAtMost(15.0f) }
             )
             if (!isFullscreen && onMaximize != null) {
                 MapOverlayControlButton(

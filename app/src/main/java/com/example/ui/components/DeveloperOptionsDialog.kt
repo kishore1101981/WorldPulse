@@ -44,6 +44,8 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shuffle
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Pause
@@ -292,18 +294,19 @@ fun DeveloperOptionsDialog(
                     contentPadding = PaddingValues(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // 0. Live Easter Egg Preview Stage
+                    // 0. Live Easter Egg Preview Stage (with 3D Stage FX + live 34s audio timer)
                     item {
                         EasterEggLivePreviewCard(
                             selectedAnim = selectedAnim,
                             selectedSound = selectedSound,
+                            audioPlayer = previewAudio,
                             onRandomizeBoth = {
                                 val nextAnim = EasterEggAnimOption.entries
                                     .filter { it != selectedAnim }
                                     .randomOrNull() ?: EasterEggAnimOption.entries.random()
                                 val nextSound = EasterEggSoundOption.entries
-                                    .filter { it != selectedSound }
-                                    .randomOrNull() ?: EasterEggSoundOption.entries.random()
+                                    .filter { it != selectedSound && it != EasterEggSoundOption.SILENT }
+                                    .randomOrNull() ?: EasterEggSoundOption.TERMINAL_BOARDING_PA
                                 onSelectAnim(nextAnim)
                                 onSelectSound(nextSound)
                                 previewAudio.previewSoundOption(nextSound)
@@ -674,6 +677,7 @@ fun DeveloperOptionsDialog(
 private fun EasterEggLivePreviewCard(
     selectedAnim: EasterEggAnimOption,
     selectedSound: EasterEggSoundOption,
+    audioPlayer: CinematicEvolutionAudioPlayer,
     onRandomizeBoth: () -> Unit,
     onLaunchFull: () -> Unit
 ) {
@@ -687,11 +691,13 @@ private fun EasterEggLivePreviewCard(
         }
     }
     var isPreviewPaused by remember { mutableStateOf(false) }
+    var isPreviewMuted by remember { mutableStateOf(false) }
     var clockSec by remember { mutableFloatStateOf(0f) }
     var sweepProgress by remember { mutableFloatStateOf(0f) }
     var flipped by remember { mutableStateOf(setOf<Int>()) }
 
     LaunchedEffect(isPreviewPaused) {
+        audioPlayer.setPaused(isPreviewPaused)
         var lastNanos = 0L
         while (true) {
             withFrameNanos { nanos ->
@@ -709,8 +715,19 @@ private fun EasterEggLivePreviewCard(
         }
     }
 
+    LaunchedEffect(isPreviewMuted) {
+        audioPlayer.setMuted(isPreviewMuted)
+    }
+
     val activeIdx = if (previewEntries.isEmpty()) 0 else {
         (sweepProgress * previewEntries.lastIndex).roundToInt().coerceIn(0, previewEntries.lastIndex)
+    }
+    val activeAccent = previewEntries.getOrNull(activeIdx)?.accentColor ?: Color(0xFF38BDF8)
+    val trackPosSec = audioPlayer.currentElapsedSec.roundToInt().coerceIn(0, selectedSound.durationSec.coerceAtLeast(1))
+    val soundTimeBadge = if (selectedSound == EasterEggSoundOption.SILENT || isPreviewMuted) {
+        "Muted"
+    } else {
+        String.format(java.util.Locale.US, "0:%02d / 0:%02d", trackPosSec, selectedSound.durationSec)
     }
 
     Surface(
@@ -734,7 +751,7 @@ private fun EasterEggLivePreviewCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "EASTER EGG LIVE PREVIEW · 2×",
+                        text = "3D EASTER EGG PREVIEW · $soundTimeBadge",
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Black,
@@ -749,32 +766,49 @@ private fun EasterEggLivePreviewCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                IconButton(
-                    onClick = { isPreviewPaused = !isPreviewPaused },
-                    modifier = Modifier.testTag("dev_preview_pause_button")
-                ) {
-                    Icon(
-                        imageVector = if (isPreviewPaused) Icons.Outlined.PlayArrow else Icons.Rounded.Pause,
-                        contentDescription = if (isPreviewPaused) "Play preview" else "Pause preview",
-                        tint = Color.White
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { isPreviewMuted = !isPreviewMuted },
+                        modifier = Modifier.testTag("dev_preview_mute_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isPreviewMuted || selectedSound == EasterEggSoundOption.SILENT) {
+                                Icons.AutoMirrored.Rounded.VolumeOff
+                            } else {
+                                Icons.AutoMirrored.Rounded.VolumeUp
+                            },
+                            contentDescription = if (isPreviewMuted) "Unmute preview sound" else "Mute preview sound",
+                            tint = Color.White
+                        )
+                    }
+                    IconButton(
+                        onClick = { isPreviewPaused = !isPreviewPaused },
+                        modifier = Modifier.testTag("dev_preview_pause_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isPreviewPaused) Icons.Outlined.PlayArrow else Icons.Rounded.Pause,
+                            contentDescription = if (isPreviewPaused) "Play preview" else "Pause preview",
+                            tint = Color.White
+                        )
+                    }
                 }
             }
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(210.dp)
+                    .height(216.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF0F2342).copy(alpha = 0.65f + 0.12f * sin(clockSec * 2.5f)),
-                                Color(0xFF040711)
-                            )
-                        )
-                    )
+                    .background(Color(0xFF040711))
             ) {
+                EvolutionStageBackdropCanvas(
+                    fxClockSec = clockSec,
+                    accentColor = activeAccent,
+                    sweepProgress = sweepProgress,
+                    isFinale = false,
+                    animOption = selectedAnim,
+                    modifier = Modifier.fillMaxSize()
+                )
                 AlternatingEvolutionTimeline(
                     entries = previewEntries,
                     scrollProgress = sweepProgress,

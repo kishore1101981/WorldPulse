@@ -639,6 +639,26 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "4K Boeing 787 Upgrade Cinema & Airport Terminal Sounds",
+                    highlights = listOf(
+                        "Upgraded the App Update page with a 4K-upscaled Boeing 787 Takeoff (0–50%) to Landing (50–100%) cinema video stage, live HUD flight telemetry, PAPI runway approach lighting, touchdown vapor, and a smooth 100% arrival seal.",
+                        "Synchronized real-time Boeing 787 GEnx turbofan spool-up, runway centerline thumps, hydraulic gear retraction/extension, main-gear tire touchdown chirp, reverse thrust roar, and completion chime directly to upgrade progress (plus an interactive 787 Flight Demo button).",
+                        "Removed all old Easter Egg audio presets and replaced them with 13 authentic 34-second Airport Soundscapes inside the terminal and airfield: Gate Boarding PA Announcements, Widebody Takeoffs, Landing Touchdowns, Baggage Claim Carousel, Security X-Ray Scanners, ATC Tower Radio, Jetbridge Boarding, Customs E-Gates, and more."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.26",
+                    date = "Readable Map Cities, 34s Flight Audio & 3D Easter Egg",
+                    highlights = listOf(
+                        "Upgraded Live Radar & Route Maps with Retina @2x dark tiles, density-aware tile zoom scaling, 1–10 km scale steps, and crisp high-contrast city labels that remain clear and easy to read even when zoomed into 10 km.",
+                        "Added realistic 34-second aviation and travel soundscapes to the Easter Egg engine and Developer Preview.",
+                        "Re-engineered all 14 Easter Egg animations and the Developer Preview stage with realistic 3D perspective runway depth, orbital wireframe rings, banking afterburner jet contrails, Z-sorted cards, and metallic specular light glints."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.25",
                     date = "3-Tap Dev Preview, Randomizer Cards & Realistic Splash",
                     highlights = listOf(
                         "Reduced the Developer Options unlock gesture from 7 taps to 3 taps on \"WorldPulse\" and added a randomized entrance animation every time the menu opens.",

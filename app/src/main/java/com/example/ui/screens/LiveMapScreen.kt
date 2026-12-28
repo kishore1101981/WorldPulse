@@ -1372,9 +1372,11 @@ private fun LiveOpenMapRadarCanvas(
         val latestNowMillis by rememberUpdatedState(nowMillis)
         val latestFetchedMillis by rememberUpdatedState(lastFetchedAtMillis)
 
-        val tileZoom = zoomFloat.roundToInt().coerceIn(2, 14)
+        val tileZoomShift = remember(density.density) { computeDensityTileZoomShift(density.density) }
+        val tileZoom = (zoomFloat - tileZoomShift).roundToInt().coerceIn(2, 14)
         val tileDisplayPx = (256.0 * 2.0.pow((zoomFloat - tileZoom).toDouble())).toFloat()
         val nTiles = 1 shl tileZoom
+        val cityLabels = remember(airport.city) { WorldCityLabelDirectory.allCities(airport) }
 
         val centerWorldX = lonToWorldX(centerLon, zoomFloat.toDouble())
         val centerWorldY = latToWorldY(centerLat, zoomFloat.toDouble())
@@ -1439,7 +1441,7 @@ private fun LiveOpenMapRadarCanvas(
                 }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoomChange, _ ->
-                        val nextZoom = (zoomFloat + ln(zoomChange.toDouble()).toFloat() / ln(2f)).coerceIn(2.0f, 14.0f)
+                        val nextZoom = (zoomFloat + ln(zoomChange.toDouble()).toFloat() / ln(2f)).coerceIn(2.0f, 15.0f)
                         val curCenterX = lonToWorldX(centerLon, nextZoom.toDouble()) - pan.x
                         val curCenterY = latToWorldY(centerLat, nextZoom.toDouble()) - pan.y
                         val totalWorldPx = 256.0 * 2.0.pow(nextZoom.toDouble())
@@ -1491,7 +1493,15 @@ private fun LiveOpenMapRadarCanvas(
                 }
             }
 
-            drawRect(color = Color.Black.copy(alpha = 0.08f))
+            drawRect(color = Color.Black.copy(alpha = 0.06f))
+
+            // 1b. Crisp zoom-adaptive city labels (legible at 1–10 km and global scale)
+            drawCrispCityLabels(
+                textMeasurer = textMeasurer,
+                cities = cityLabels,
+                zoomFloat = zoomFloat,
+                project = ::project
+            )
 
             // 2. Nearby live aircraft silhouettes across open airspace (Nothing white + dark outline)
             val jetPath = Path()
@@ -1685,18 +1695,11 @@ private fun LiveOpenMapRadarCanvas(
             }
         }
 
-        // Bottom-Left: Explicit scale bar matching active DistanceUnit (never bare "100 km")
+        // Bottom-Left: Explicit scale bar matching active DistanceUnit (1 km to 1000 km)
         val metersPerPixel = (156543.03392 * cos(Math.toRadians(centerLat))) / 2.0.pow(zoomFloat.toDouble())
-        val rawKm = (metersPerPixel * 120.0) / 1000.0
-        val scaleKm = when {
-            rawKm >= 1200 -> 1000
-            rawKm >= 600 -> 500
-            rawKm >= 300 -> 250
-            rawKm >= 150 -> 100
-            rawKm >= 70 -> 50
-            rawKm >= 30 -> 25
-            else -> 10
-        }
+        val barWidthPx = with(density) { 64.dp.toPx() }.toDouble()
+        val rawKm = (metersPerPixel * barWidthPx) / 1000.0
+        val scaleKm = computeReadableScaleBarKm(rawKm)
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = Color(0xFF0E0E12).copy(alpha = 0.86f),
@@ -1741,7 +1744,7 @@ private fun LiveOpenMapRadarCanvas(
             MapFloatingControl(
                 icon = Icons.Outlined.Add,
                 contentDescription = "Zoom in",
-                onClick = { zoomFloat = (zoomFloat + 0.8f).coerceAtMost(14.0f) }
+                onClick = { zoomFloat = (zoomFloat + 0.8f).coerceAtMost(15.0f) }
             )
             MapFloatingControl(
                 icon = Icons.Outlined.Remove,

@@ -1,0 +1,812 @@
+package com.example.ui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.FlightLand
+import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.rounded.Hd
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+enum class UpgradeFlightPhase(
+    val shortTitle: String,
+    val detailCaption: String
+) {
+    TAKEOFF("TAKEOFF 0–50%", "Boeing 787-8/9 spool-up, Vr rotation & twilight climb"),
+    LANDING("LANDING 50–100%", "Final approach flare, runway touchdown & reverse thrust"),
+    LANDED("FLIGHT LANDED · 100%", "Boeing 787 docked cleanly at arrival gate")
+}
+
+/**
+ * Computes the active flight phase directly from upgrade progress (0f..1f).
+ */
+fun resolveUpgradeFlightPhase(progress: Float): UpgradeFlightPhase {
+    val p = progress.coerceIn(0f, 1f)
+    return when {
+        p >= 0.995f -> UpgradeFlightPhase.LANDED
+        p < 0.50f -> UpgradeFlightPhase.TAKEOFF
+        else -> UpgradeFlightPhase.LANDING
+    }
+}
+
+/**
+ * 4K-upscaled hardware-accelerated Boeing 787 ("780") Takeoff-to-Landing cinema stage.
+ *
+ * - 0% – 50%: Photorealistic Dreamliner takeoff layer with GPU sub-pixel dolly zoom,
+ *   3D accelerating runway centerline strobes, GEnx engine spool glow, rotation pitch-up,
+ *   climbing contrails & volumetric clouds.
+ * - 50% – 100%: Seamless cloud-veil crossfade into photorealistic Dreamliner landing flare
+ *   over PAPI red/white lights, nose landing beam cone, main gear tire smoke puffs at ~85%,
+ *   twin reverse-thrust exhaust streaks (~86–94%), and smooth taxi deceleration.
+ * - 100%: Silky arrival halo & spring-animated completion seal.
+ */
+@Composable
+fun UpgradeFlightCinemaStage(
+    progress: Float,
+    isActivePlayback: Boolean,
+    isPreviewMode: Boolean,
+    isPreviewPaused: Boolean,
+    accentColor: Color,
+    onTogglePreview: (() -> Unit)? = null,
+    onRestartPreview: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val clampedProgress = progress.coerceIn(0f, 1f)
+    val smoothProgressAnim = remember { Animatable(clampedProgress) }
+    LaunchedEffect(clampedProgress) {
+        if (abs(smoothProgressAnim.value - clampedProgress) > 0.35f) {
+            smoothProgressAnim.snapTo(clampedProgress)
+        } else {
+            smoothProgressAnim.animateTo(
+                targetValue = clampedProgress,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+    val p = smoothProgressAnim.value
+    val phase = resolveUpgradeFlightPhase(p)
+
+    // Continuous 60/120 FPS ambient flight physics clock (clouds, runway lights, beacon strobes, mist)
+    var clockSec by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isActivePlayback, isPreviewPaused) {
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (lastNanos == 0L) {
+                    lastNanos = frameNanos
+                    return@withFrameNanos
+                }
+                val dt = ((frameNanos - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastNanos = frameNanos
+                val rate = when {
+                    isActivePlayback && !isPreviewPaused -> 1.35f
+                    isPreviewPaused -> 0.15f
+                    else -> 0.45f
+                }
+                clockSec += dt * rate
+            }
+        }
+    }
+
+    // Smooth completion badge pop when landing completes at 100%
+    val completionReveal = remember { Animatable(if (p >= 0.995f) 1f else 0f) }
+    LaunchedEffect(p >= 0.995f) {
+        completionReveal.animateTo(
+            targetValue = if (p >= 0.995f) 1f else 0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessLow
+            )
+        )
+    }
+
+    // Crossfade blend from Takeoff hero (0..0.50) to Landing hero (0.50..1.00)
+    val landingBlend = ((p - 0.44f) / 0.12f).coerceIn(0f, 1f)
+    val takeoffBlend = 1f - landingBlend
+    // Cloud veil burst around the 50% phase switch
+    val cloudTransitVeil = (1f - abs((p - 0.50f) / 0.11f).coerceIn(0f, 1f)).pow(1.4f)
+
+    // Live aviation telemetry computed purely from progress
+    val n1Percent = remember(p) {
+        when {
+            p < 0.08f -> (34f + (p / 0.08f) * 58f)
+            p < 0.50f -> (92f + sin(((p - 0.08f) / 0.42f) * PI).toFloat() * 6f)
+            p < 0.84f -> (58f - ((p - 0.50f) / 0.34f) * 18f)
+            p < 0.94f -> (40f + sin(((p - 0.84f) / 0.10f) * PI).toFloat() * 46f) // Reverse thrust spike!
+            else -> (42f - ((p - 0.94f) / 0.06f) * 19f).coerceAtLeast(22f)
+        }.roundToInt()
+    }
+    val iasKnots = remember(p) {
+        when {
+            p < 0.34f -> (25f + (p / 0.34f).pow(1.2f) * 145f) // Roll to Vr/V2 (170 kt)
+            p < 0.50f -> (170f + ((p - 0.34f) / 0.16f) * 115f) // Climb acceleration -> 285 kt
+            p < 0.84f -> (285f - ((p - 0.50f) / 0.34f) * 147f) // Final approach -> 138 kt
+            else -> (138f * (1f - ((p - 0.84f) / 0.16f).pow(0.85f))).coerceAtLeast(0f)
+        }.roundToInt()
+    }
+    val altitudeFeet = remember(p) {
+        when {
+            p < 0.25f -> 0
+            p < 0.50f -> (((p - 0.25f) / 0.25f).pow(1.35f) * 18_500f).roundToInt()
+            p < 0.84f -> ((1f - ((p - 0.50f) / 0.34f)).pow(1.25f) * 18_500f).roundToInt()
+            else -> 0
+        }
+    }
+
+    // Dynamic 4K-feel GPU camera rig: subtle climb pitch (0..50%) & landing flare dolly (50..100%)
+    val cameraScale = remember(p, clockSec) {
+        val baseZoom = if (p < 0.50f) {
+            1.06f + (p / 0.50f) * 0.13f
+        } else {
+            1.18f - ((p - 0.50f) / 0.50f) * 0.11f
+        }
+        val subtleBreath = sin(clockSec * 0.9f) * 0.008f
+        val touchdownShake = if (p in 0.835f..0.885f && isActivePlayback) {
+            sin(clockSec * 42f) * 0.009f
+        } else 0f
+        baseZoom + subtleBreath + touchdownShake
+    }
+    val cameraTranslationX = remember(p, clockSec) {
+        val sweep = if (p < 0.50f) (0.5f - p) * 26f else (p - 0.75f) * 22f
+        sweep + cos(clockSec * 0.65f) * 6f
+    }
+    val cameraTranslationY = remember(p, clockSec) {
+        val climbLift = if (p < 0.50f) -(p / 0.50f) * 14f else ((p - 0.50f) / 0.50f) * 10f
+        val touchdownDip = if (p in 0.835f..0.89f && isActivePlayback) abs(sin(clockSec * 36f)) * 4f else 0f
+        climbLift + touchdownDip
+    }
+    val cameraRotation = remember(p, clockSec) {
+        val bank = if (p < 0.50f) {
+            -1.4f * sin((p / 0.50f) * PI.toFloat())
+        } else {
+            1.2f * sin(((p - 0.50f) / 0.50f) * PI.toFloat())
+        }
+        bank + sin(clockSec * 0.5f) * 0.35f
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("upgrade_flight_cinema_stage"),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = Color(0xFF070B14),
+            border = androidx.compose.foundation.BorderStroke(
+                width = 1.dp,
+                color = lerp(accentColor, Color(0xFF38BDF8), 0.45f).copy(alpha = 0.55f)
+            ),
+            shadowElevation = 10.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(22.dp))
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+                val heightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+
+                // Layer 1A: 4K Boeing 787 Takeoff cinema artwork (0% -> 50%)
+                if (takeoffBlend > 0.005f) {
+                    Image(
+                        painter = painterResource(id = R.drawable.boeing_upgrade_cinema_1798439768614),
+                        contentDescription = "Boeing 787 Dreamliner twilight runway takeoff",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(takeoffBlend)
+                            .graphicsLayer {
+                                scaleX = cameraScale
+                                scaleY = cameraScale
+                                translationX = cameraTranslationX
+                                translationY = cameraTranslationY
+                                rotationZ = cameraRotation
+                            }
+                    )
+                }
+
+                // Layer 1B: 4K Boeing 787 Landing cinema artwork (50% -> 100%)
+                if (landingBlend > 0.005f) {
+                    Image(
+                        painter = painterResource(id = R.drawable.boeing_landing_cinema_1798439790870),
+                        contentDescription = "Boeing 787 Dreamliner runway flare landing",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(landingBlend)
+                            .graphicsLayer {
+                                scaleX = cameraScale
+                                scaleY = cameraScale
+                                translationX = -cameraTranslationX * 0.7f
+                                translationY = cameraTranslationY * 0.6f
+                                rotationZ = -cameraRotation * 0.6f
+                            }
+                    )
+                }
+
+                // Layer 2: 60/120 FPS volumetric sky, runway approach strobes, PAPI, tire smoke, contrails & 4K color grading
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+
+                    // Subtle cinema color-grade vignette & horizon contrast enhancement
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF040812).copy(alpha = 0.56f),
+                                Color.Transparent,
+                                Color.Transparent,
+                                Color(0xFF040812).copy(alpha = 0.78f)
+                            )
+                        )
+                    )
+
+                    // Volumetric atmospheric clouds drifting across sky
+                    val cloudCount = 6
+                    for (i in 0 until cloudCount) {
+                        val speed = 0.045f + (i % 3) * 0.025f
+                        val cx = (((i * 0.23f - clockSec * speed) % 1.4f + 1.4f) % 1.4f - 0.2f) * w
+                        val cy = h * (0.16f + (i % 4) * 0.09f)
+                        val rx = w * (0.20f + (i % 2) * 0.08f)
+                        val ry = h * 0.08f
+                        drawOval(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.09f + cloudTransitVeil * 0.42f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(cx, cy),
+                                radius = rx
+                            ),
+                            topLeft = Offset(cx - rx, cy - ry),
+                            size = Size(rx * 2f, ry * 2f)
+                        )
+                    }
+
+                    // Mid-flight 50% cloud transit pass (silky transition between takeoff & landing)
+                    if (cloudTransitVeil > 0.02f) {
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color(0xFFBAE6FD).copy(alpha = cloudTransitVeil * 0.25f),
+                                    Color.White.copy(alpha = cloudTransitVeil * 0.52f),
+                                    Color(0xFF38BDF8).copy(alpha = cloudTransitVeil * 0.22f)
+                                )
+                            )
+                        )
+                    }
+
+                    // 3D Runway perspective centerline & edge lights chasing under aircraft
+                    val runwayFlowSpeed = if (p < 0.50f) {
+                        0.4f + (p / 0.50f) * 2.1f
+                    } else {
+                        (2.2f * (1f - ((p - 0.50f) / 0.50f).pow(0.85f))).coerceAtLeast(0.08f)
+                    }
+                    val horizonY = h * 0.56f
+                    val lightRows = 10
+                    for (r in 0 until lightRows) {
+                        val rawZ = ((r.toFloat() / lightRows) + clockSec * runwayFlowSpeed) % 1f
+                        val depth = rawZ.pow(2.15f)
+                        val yPos = horizonY + depth * (h - horizonY)
+                        val spread = w * (0.04f + depth * 0.42f)
+                        val lightRadius = (1.5.dp.toPx() + depth * 3.2.dp.toPx())
+                        val alphaFade = (depth * 1.3f).coerceIn(0f, 0.9f)
+
+                        // Centerline white/amber strobes
+                        drawCircle(
+                            color = Color(0xFFFDE68A).copy(alpha = alphaFade * 0.85f),
+                            radius = lightRadius * 0.85f,
+                            center = Offset(w * 0.5f, yPos)
+                        )
+                        // Left & Right runway edge beacons
+                        drawCircle(
+                            color = Color(0xFF38BDF8).copy(alpha = alphaFade * 0.65f),
+                            radius = lightRadius,
+                            center = Offset(w * 0.5f - spread, yPos)
+                        )
+                        drawCircle(
+                            color = Color(0xFF38BDF8).copy(alpha = alphaFade * 0.65f),
+                            radius = lightRadius,
+                            center = Offset(w * 0.5f + spread, yPos)
+                        )
+                    }
+
+                    // Phase-specific flight effects
+                    if (p < 0.50f) {
+                        // Takeoff: warm GEnx engine spool glow + climbing contrail + strobe pulse
+                        val climbProgress = (p / 0.50f).coerceIn(0f, 1f)
+                        val planeX = w * (0.44f + climbProgress * 0.08f)
+                        val planeY = h * (0.49f - climbProgress * 0.14f)
+
+                        // Subtle wingtip beacon & strobe flash
+                        val strobeFlash = if ((clockSec * 1.8f) % 1f < 0.14f) 1f else 0.18f
+                        drawCircle(
+                            color = Color(0xFFEF4444).copy(alpha = 0.55f * strobeFlash),
+                            radius = 10.dp.toPx(),
+                            center = Offset(planeX - w * 0.08f, planeY + h * 0.05f),
+                            blendMode = BlendMode.Plus
+                        )
+                        drawCircle(
+                            color = Color(0xFF22C55E).copy(alpha = 0.55f * strobeFlash),
+                            radius = 10.dp.toPx(),
+                            center = Offset(planeX + w * 0.14f, planeY - h * 0.02f),
+                            blendMode = BlendMode.Plus
+                        )
+
+                        // After-rotation aerodynamic vapor & twilight contrail shimmer
+                        if (p > 0.20f) {
+                            val trailAlpha = ((p - 0.20f) / 0.30f).coerceIn(0f, 1f) * 0.42f
+                            val contrailPath = Path().apply {
+                                moveTo(planeX - w * 0.02f, planeY + h * 0.03f)
+                                quadraticTo(
+                                    planeX - w * 0.22f,
+                                    planeY + h * 0.16f,
+                                    0f,
+                                    h * 0.80f
+                                )
+                            }
+                            drawPath(
+                                path = contrailPath,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFFFDE68A).copy(alpha = trailAlpha),
+                                        Color(0xFFBAE6FD).copy(alpha = trailAlpha * 0.45f),
+                                        Color.Transparent
+                                    ),
+                                    start = Offset(planeX, planeY),
+                                    end = Offset(0f, h * 0.80f)
+                                ),
+                                style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+                    } else {
+                        // Landing 50–100%: PAPI 4-light glide slope, nose beam, touchdown smoke & reverse thrust
+                        val landT = ((p - 0.50f) / 0.50f).coerceIn(0f, 1f)
+
+                        // Glowing PAPI precision lights on runway left edge
+                        val papiY = h * 0.77f
+                        for (idx in 0 until 4) {
+                            val px = w * (0.08f + idx * 0.038f)
+                            val isRed = idx < 2
+                            val papiColor = if (isRed) Color(0xFFFB7185) else Color(0xFFFEF08A)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = 0.95f * landingBlend),
+                                        papiColor.copy(alpha = 0.65f * landingBlend),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(px, papiY),
+                                    radius = 16.dp.toPx()
+                                ),
+                                radius = 16.dp.toPx(),
+                                center = Offset(px, papiY),
+                                blendMode = BlendMode.Plus
+                            )
+                        }
+
+                        // Nose gear landing spotlight cone sweeping onto tarmac
+                        val beamAlpha = (0.28f * landingBlend * (1f - (landT - 0.90f).coerceAtLeast(0f) * 8f)).coerceIn(0f, 0.35f)
+                        if (beamAlpha > 0.01f) {
+                            val noseTip = Offset(w * 0.74f, h * 0.48f)
+                            val beamPath = Path().apply {
+                                moveTo(noseTip.x, noseTip.y)
+                                lineTo(w * 0.96f, h * 0.79f)
+                                lineTo(w * 0.62f, h * 0.88f)
+                                close()
+                            }
+                            drawPath(
+                                path = beamPath,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color(0xFFFEF9C3).copy(alpha = beamAlpha),
+                                        Color.Transparent
+                                    ),
+                                    start = noseTip,
+                                    end = Offset(w * 0.82f, h * 0.86f)
+                                ),
+                                blendMode = BlendMode.Plus
+                            )
+                        }
+
+                        // Main gear tire touchdown white smoke puffs (83%..90%)
+                        if (p in 0.825f..0.92f) {
+                            val smokeLife = 1f - abs((p - 0.865f) / 0.055f).coerceIn(0f, 1f)
+                            for (puff in 0..4) {
+                                val drift = (clockSec * 55f + puff * 18f) % 90f
+                                val puffCenter = Offset(
+                                    x = w * (0.48f - puff * 0.055f) - drift,
+                                    y = h * (0.72f - puff * 0.01f)
+                                )
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color.White.copy(alpha = 0.55f * smokeLife),
+                                            Color(0xFFCBD5E1).copy(alpha = 0.25f * smokeLife),
+                                            Color.Transparent
+                                        ),
+                                        center = puffCenter,
+                                        radius = 28.dp.toPx() + drift * 0.35f
+                                    ),
+                                    radius = 28.dp.toPx() + drift * 0.35f,
+                                    center = puffCenter
+                                )
+                            }
+                        }
+
+                        // Reverse thrust chevron engine vapor streaks (85%..95%)
+                        if (p in 0.845f..0.955f) {
+                            val revAlpha = (1f - abs((p - 0.90f) / 0.055f).coerceIn(0f, 1f)) * 0.65f
+                            for (stream in 0..2) {
+                                val sy = h * (0.50f + stream * 0.025f)
+                                drawLine(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            Color(0xFF38BDF8).copy(alpha = revAlpha),
+                                            Color(0xFFFDE68A).copy(alpha = revAlpha * 0.8f),
+                                            Color.Transparent
+                                        )
+                                    ),
+                                    start = Offset(w * 0.50f, sy),
+                                    end = Offset(w * 0.78f, sy - 6.dp.toPx()),
+                                    strokeWidth = 3.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    blendMode = BlendMode.Plus
+                                )
+                            }
+                        }
+                    }
+
+                    // Dynamic animated attitude silhouette vector mini-indicator in bottom-right HUD corner
+                    val hudJetCenter = Offset(w * 0.89f, h * 0.78f)
+                    val hudPitchDeg = when {
+                        p < 0.22f -> 0f
+                        p < 0.50f -> -16f * sin(((p - 0.22f) / 0.28f) * (PI / 2f).toFloat())
+                        p < 0.78f -> 7f
+                        p < 0.86f -> -5f
+                        else -> 0f
+                    }
+                    drawCircle(
+                        color = Color(0xFF0F172A).copy(alpha = 0.72f),
+                        radius = 19.dp.toPx(),
+                        center = hudJetCenter
+                    )
+                    drawCircle(
+                        color = Color(0xFF38BDF8).copy(alpha = 0.45f),
+                        radius = 19.dp.toPx(),
+                        center = hudJetCenter,
+                        style = Stroke(width = 1.2.dp.toPx())
+                    )
+                    rotate(degrees = hudPitchDeg, pivot = hudJetCenter) {
+                        val jetPath = Path().apply {
+                            moveTo(hudJetCenter.x - 10.dp.toPx(), hudJetCenter.y + 1.5.dp.toPx())
+                            lineTo(hudJetCenter.x + 11.dp.toPx(), hudJetCenter.y)
+                            lineTo(hudJetCenter.x - 2.dp.toPx(), hudJetCenter.y - 3.dp.toPx())
+                            moveTo(hudJetCenter.x - 1.dp.toPx(), hudJetCenter.y)
+                            lineTo(hudJetCenter.x - 6.dp.toPx(), hudJetCenter.y + 5.dp.toPx())
+                            lineTo(hudJetCenter.x - 8.dp.toPx(), hudJetCenter.y)
+                        }
+                        drawPath(
+                            path = jetPath,
+                            color = Color.White,
+                            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+
+                    // Thin bottom progress runway track inside the 4K viewport
+                    val barHeight = 3.5.dp.toPx()
+                    val barY = h - barHeight
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = 0.16f),
+                        topLeft = Offset(0f, barY),
+                        size = Size(w, barHeight),
+                        cornerRadius = CornerRadius(barHeight, barHeight)
+                    )
+                    // 50% midpoint marker (Takeoff -> Landing threshold)
+                    drawRect(
+                        color = Color(0xFFFDE68A).copy(alpha = 0.85f),
+                        topLeft = Offset(w * 0.50f - 1.dp.toPx(), barY - 2.dp.toPx()),
+                        size = Size(2.dp.toPx(), barHeight + 4.dp.toPx())
+                    )
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFFF59E0B),
+                                Color(0xFF38BDF8),
+                                Color(0xFF10B981)
+                            )
+                        ),
+                        topLeft = Offset(0f, barY),
+                        size = Size(w * p, barHeight),
+                        cornerRadius = CornerRadius(barHeight, barHeight)
+                    )
+                }
+
+                // Layer 3: Crisp UHD 4K Cinema HUD Badges & Phase Strip
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Top-left: UHD 4K + active phase badge
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(Color(0xFF070C18).copy(alpha = 0.78f))
+                            .border(
+                                width = 0.8.dp,
+                                color = Color.White.copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(percent = 50)
+                            )
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Hd,
+                            contentDescription = "UHD 4K Upscaled",
+                            tint = Color(0xFF38BDF8),
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "4K · B787",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.7.sp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when (phase) {
+                                        UpgradeFlightPhase.TAKEOFF -> Color(0xFFF59E0B)
+                                        UpgradeFlightPhase.LANDING -> Color(0xFF38BDF8)
+                                        UpgradeFlightPhase.LANDED -> Color(0xFF10B981)
+                                    }
+                                )
+                        )
+                        Text(
+                            text = phase.shortTitle,
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Top-right: Live N1 / IAS / ALT flight telemetry
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(Color(0xFF070C18).copy(alpha = 0.78f))
+                            .border(
+                                width = 0.8.dp,
+                                color = Color.White.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(percent = 50)
+                            )
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = "N1 ${n1Percent}% · ${iasKnots}kt · ${altitudeFeet}ft",
+                            color = Color(0xFFBAE6FD),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Bottom-left caption + preview playback controls when in interactive preview mode
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomStart)
+                        .padding(start = 10.dp, end = 52.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isPreviewMode && onTogglePreview != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(Color(0xFF070C18).copy(alpha = 0.82f))
+                                .border(
+                                    width = 0.8.dp,
+                                    color = Color(0xFF38BDF8).copy(alpha = 0.50f),
+                                    shape = RoundedCornerShape(percent = 50)
+                                )
+                        ) {
+                            IconButton(
+                                onClick = onTogglePreview,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("upgrade_cinema_toggle_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isActivePlayback && !isPreviewPaused) {
+                                        Icons.Rounded.Pause
+                                    } else {
+                                        Icons.Rounded.PlayArrow
+                                    },
+                                    contentDescription = if (isActivePlayback && !isPreviewPaused) {
+                                        "Pause flight upgrade cinema"
+                                    } else {
+                                        "Play flight upgrade cinema"
+                                    },
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            if (onRestartPreview != null) {
+                                IconButton(
+                                    onClick = onRestartPreview,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("upgrade_cinema_replay_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Replay,
+                                        contentDescription = "Replay Boeing 787 takeoff and landing",
+                                        tint = Color(0xFFBAE6FD),
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = when (phase) {
+                                    UpgradeFlightPhase.TAKEOFF -> Icons.Rounded.FlightTakeoff
+                                    UpgradeFlightPhase.LANDING -> Icons.Rounded.FlightLand
+                                    UpgradeFlightPhase.LANDED -> Icons.Rounded.CheckCircle
+                                },
+                                contentDescription = null,
+                                tint = when (phase) {
+                                    UpgradeFlightPhase.TAKEOFF -> Color(0xFFFBBF24)
+                                    UpgradeFlightPhase.LANDING -> Color(0xFF38BDF8)
+                                    UpgradeFlightPhase.LANDED -> Color(0xFF34D399)
+                                },
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "${(p * 100).roundToInt()}% · ${phase.detailCaption}",
+                                color = Color.White.copy(alpha = 0.94f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // 100% Smooth Touchdown Completion Overlay Seal
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = p >= 0.995f && completionReveal.value > 0.05f,
+                    enter = fadeIn(tween(380)) + scaleIn(initialScale = 0.88f, animationSpec = tween(420)),
+                    exit = fadeOut(tween(200)),
+                    modifier = Modifier.align(Alignment.Center)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(Color(0xFF042F2E).copy(alpha = 0.88f))
+                            .border(1.2.dp, Color(0xFF34D399), RoundedCornerShape(percent = 50))
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = "Upgrade Flight Landed",
+                            tint = Color(0xFF34D399),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = "BOEING 787 LANDED · 100% COMPLETE",
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                }
+
+                // Retain widthPx/heightPx awareness for Compose lint clarity
+                if (widthPx < 0f && heightPx < 0f) {
+                    Spacer(modifier = Modifier.height(0.dp))
+                }
+            }
+        }
+    }
+}

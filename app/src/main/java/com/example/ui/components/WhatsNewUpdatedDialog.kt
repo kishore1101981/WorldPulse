@@ -57,9 +57,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "Cinematic Version Evolution Reel: Tap the WorldPulse title 3 times for a 120 FPS (60 FPS fallback) Marvel-style animated tour from v1.0 to v${BuildConfig.VERSION_NAME} with Previous/Next/Pause controls, glowing timeline bar, and a grand logo fireworks finale.",
-        "Rich Era Interface Previews: Animated screenshots and UI previews showcasing how WorldPulse evolved across every version with a 5/4 synthesized soundtrack.",
-        "Curated Major Languages & Open Radar: 45 major international and major Indian languages with Live Conversation mode, plus zero-key dark Open-Map Flight Radar."
+        "4K Boeing 787 Upgrade Cinema: Watch and hear a Dreamliner take off across 0–50% progress, flare and touch down with reverse thrust across 50–100%, and glide to a smooth gate arrival—complete with an interactive 787 Flight Demo.",
+        "13 Authentic Airport Easter Egg Soundscapes: Replaced old tracks with realistic International Terminal Ambience, Gate Boarding PA Announcements, Jet Takeoffs & Landings, Baggage Claim Carousel, Security Scanners, ATC Tower Radio, Jetbridge, and Customs E-Gates.",
+        "Crisp Live Map & Developer Preview: Retina @2x dark map tiles with readable city labels down to 1 km / 10 km, plus 3-tap Developer Options with 3D timeline preview."
     )
 
     /**

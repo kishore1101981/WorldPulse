@@ -6,26 +6,27 @@ import java.io.File
 enum class EasterEggSoundOption(
     val id: String,
     val label: String,
-    val isContinuousTrack: Boolean = false
+    val isContinuousTrack: Boolean = false,
+    val durationSec: Int = 34
 ) {
-    TIMELINE_ZOOM("timeline_zoom", "Timeline Zoom (Default)"),
-    SONIC_WARP("sonic_warp", "Sonic Hyper-Warp"),
-    SONAR_PING("sonar_ping", "ATC Radar Ping"),
-    DOPPLER_JET("doppler_jet", "Doppler Jet Flyby"),
-    GLASS_CHIME("glass_chime", "Crystal Chime"),
-    TELEMETRY_BLIP("telemetry_blip", "Cockpit Telemetry"),
-    FILM_SHUTTER("film_shutter", "Editorial Shutter"),
-    TYPEWRITER_BELL("typewriter_bell", "Typewriter Bell"),
-    SYNTH_PLUCK("synth_pluck", "Synth Arp Pluck"),
-    TAIKO_IMPACT("taiko_impact", "Cinema Taiko Boom"),
-    LIQUID_DROP("liquid_drop", "Liquid Drop"),
-    TRUMPET_FANFARE("trumpet_fanfare", "Movie Trumpet Fanfare", isContinuousTrack = true),
-    MI_KEYBOARD("mi_keyboard", "Spy 5/4 Synth Track", isContinuousTrack = true),
-    SILENT("silent", "Muted / Silent");
+    AIRPORT_CONCOURSE("airport_concourse", "International Terminal Ambience (34s)", isContinuousTrack = true, durationSec = 34),
+    TERMINAL_BOARDING_PA("terminal_boarding_pa", "Gate Boarding PA Announcements (34s)", isContinuousTrack = true, durationSec = 34),
+    FLIGHT_TAKEOFF_RUNWAY("flight_takeoff_runway", "Widebody Jet Takeoff & Climb (34s)", isContinuousTrack = true, durationSec = 34),
+    FLIGHT_LANDING_TOUCHDOWN("flight_landing_touchdown", "Approach, Touchdown & Reverse Thrust (34s)", isContinuousTrack = true, durationSec = 34),
+    BAGGAGE_CLAIM_CAROUSEL("baggage_claim_carousel", "Baggage Claim Belt & Hall (34s)", isContinuousTrack = true, durationSec = 34),
+    SECURITY_CHECKPOINT("security_checkpoint", "Airport Security & X-Ray Scanners (34s)", isContinuousTrack = true, durationSec = 34),
+    ATC_TOWER_RADIO("atc_tower_radio", "Control Tower ATC & Radio Squelch (34s)", isContinuousTrack = true, durationSec = 34),
+    SKYBRIDGE_BOARDING("skybridge_boarding", "Jetbridge Walk & Cabin Door Chimes (34s)", isContinuousTrack = true, durationSec = 34),
+    TAXIWAY_APRON_GROUND("taxiway_apron_ground", "Tarmac Engine Start & Pushback (34s)", isContinuousTrack = true, durationSec = 34),
+    LOUNGE_PA_CAFE("lounge_pa_cafe", "Departure Lounge & Boarding Calls (34s)", isContinuousTrack = true, durationSec = 34),
+    CUSTOMS_PASSPORT_HALL("customs_passport_hall", "Arrivals Immigration & E-Gates (34s)", isContinuousTrack = true, durationSec = 34),
+    RUNWAY_ALL_TRAFFIC("runway_all_traffic", "Spotter Deck: Landing & Takeoff (34s)", isContinuousTrack = true, durationSec = 34),
+    NIGHT_RED_EYE_TERMINAL("night_red_eye_terminal", "Midnight Terminal & Final Call PA (34s)", isContinuousTrack = true, durationSec = 34),
+    SILENT("silent", "Muted / Silent", isContinuousTrack = false, durationSec = 0);
 
     companion object {
         fun fromId(id: String?): EasterEggSoundOption =
-            entries.firstOrNull { it.id == id } ?: TIMELINE_ZOOM
+            entries.firstOrNull { it.id == id } ?: AIRPORT_CONCOURSE
     }
 }
 
@@ -34,20 +35,20 @@ enum class EasterEggAnimOption(
     val label: String,
     val badge: String
 ) {
-    ALTERNATING_HORIZON("alternating_horizon", "Editorial Horizon (Default)", "Default"),
-    ZOOM_BURST("zoom_burst", "Zoom Burst Pop", "Scale"),
-    CAROUSEL_3D("carousel_3d", "3D Stage Coverflow", "3D"),
-    SINUSOIDAL_WAVE("sinusoidal_wave", "Oceanic Sine Wave", "Wave"),
-    ELASTIC_BOUNCE("elastic_bounce", "Elastic Spring Bounce", "Bounce"),
-    WARP_TUNNEL("warp_tunnel", "Starfield Warp Streaks", "Warp"),
-    FLIP_DECK("flip_deck", "3D Flip Card Tilt", "Tilt"),
-    PARALLAX_GLIDE("parallax_glide", "Parallax Depth Glide", "Depth"),
-    HOLOGRAM_PULSE("hologram_pulse", "Hologram Scan Glow", "Holo"),
-    HELIX_TWIST("helix_twist", "Helix Roll Twist", "Twist"),
-    ACCORDION_FAN("accordion_fan", "Accordion Fold Fan", "Fold"),
-    DOMINO_CASCADE("domino_cascade", "Domino Cascade Step", "Step"),
-    RADAR_LOCK("radar_lock", "ATC Radar Reticle Lock", "Radar"),
-    PRISM_SHIMMER("prism_shimmer", "Prism Spectrum Halo", "Prism");
+    ALTERNATING_HORIZON("alternating_horizon", "3D Runway Horizon (Default)", "3D"),
+    ZOOM_BURST("zoom_burst", "3D Dolly Camera Zoom", "3D Zoom"),
+    CAROUSEL_3D("carousel_3d", "3D Cylindrical Coverflow", "3D Arc"),
+    SINUSOIDAL_WAVE("sinusoidal_wave", "3D Oceanic Pitch Wave", "3D Wave"),
+    ELASTIC_BOUNCE("elastic_bounce", "3D Physics Spring Drop", "3D Drop"),
+    WARP_TUNNEL("warp_tunnel", "3D Mach Flight Banking", "3D Mach"),
+    FLIP_DECK("flip_deck", "3D Isometric Card Flip", "3D Flip"),
+    PARALLAX_GLIDE("parallax_glide", "3D Multi-Plane Parallax", "3D Depth"),
+    HOLOGRAM_PULSE("hologram_pulse", "3D Gyroscope Holo Deck", "3D Holo"),
+    HELIX_TWIST("helix_twist", "3D Orbital DNA Helix", "3D Helix"),
+    ACCORDION_FAN("accordion_fan", "3D Origami Wing Fold", "3D Fold"),
+    DOMINO_CASCADE("domino_cascade", "3D Waterfall Domino", "3D Stack"),
+    RADAR_LOCK("radar_lock", "3D Volumetric ATC Radar", "3D Radar"),
+    PRISM_SHIMMER("prism_shimmer", "3D Hologram Glass Prism", "3D Glass");
 
     companion object {
         fun fromId(id: String?): EasterEggAnimOption =
@@ -85,7 +86,7 @@ object DeveloperPreferences {
 
     fun getEasterEggSound(context: Context): EasterEggSoundOption {
         val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_EASTER_EGG_SOUND, EasterEggSoundOption.TIMELINE_ZOOM.id)
+            .getString(KEY_EASTER_EGG_SOUND, EasterEggSoundOption.AIRPORT_CONCOURSE.id)
         return EasterEggSoundOption.fromId(id)
     }
 
