@@ -482,7 +482,7 @@ object AppEvolutionTimeline {
                 accentColor = Color(0xFF38BDF8)
             ),
             VersionEvolutionEntry(
-                version = "v${BuildConfig.VERSION_NAME}",
+                version = "v3.13.22",
                 uniqueName = "Live Sky Sweep",
                 releaseDate = "Dec 2026",
                 flashHighlights = listOf(
@@ -495,6 +495,36 @@ object AppEvolutionTimeline {
                 improvements = listOf("0.5× default speed with crisp normal audio", "Golden overhead proximity halo"),
                 fixes = listOf("Animation pauses cleanly when alerts are off"),
                 accentColor = Color(0xFFFBBF24)
+            ),
+            VersionEvolutionEntry(
+                version = "v3.13.23",
+                uniqueName = "Fanfare & Radar",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "Full-bleed animated Overhead widget",
+                    "3D WorldPulse launch animation",
+                    "Movie trumpet, applause & fireworks"
+                ),
+                tagline = "Full-card radar widget, 3D launch & cinema trumpet fanfare",
+                newFeatures = listOf("Full-card animated Overhead widget", "3D animated splash wordmark", "Trumpet fanfare, applause & firecrackers"),
+                improvements = listOf("Overhead alerts moved under Live Radar", "Larger title, matched icons & right version pill"),
+                fixes = listOf("Removed Overhead controls from Widgets & Settings"),
+                accentColor = Color(0xFF38BDF8)
+            ),
+            VersionEvolutionEntry(
+                version = "v${BuildConfig.VERSION_NAME}",
+                uniqueName = "Developer Studio",
+                releaseDate = "Dec 2026",
+                flashHighlights = listOf(
+                    "7-tap hidden Developer Options menu",
+                    "14 Easter egg SFX & 14 animations",
+                    "Overhead details widget & Live Map card"
+                ),
+                tagline = "7-tap Developer Options, 2× Timeline Zoom SFX & Overhead details",
+                newFeatures = listOf("7-tap Developer Options (auto-hides on exit)", "11 bundled fonts, clear cache & diagnostics", "14 Easter egg sound FX & 14 animations"),
+                improvements = listOf("2× default Easter egg with Timeline Zoom SFX", "Overhead flight details + animated label widget"),
+                fixes = listOf("Added Overhead Flight Alerts under Live Radar tab"),
+                accentColor = Color(0xFF34D399)
             )
         )
     }

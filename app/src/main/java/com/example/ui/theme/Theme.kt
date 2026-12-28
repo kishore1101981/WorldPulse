@@ -48,6 +48,7 @@ fun TravelAppTheme(
     theme: AppTheme = AppTheme.MATERIAL_YOU,
     darkTheme: Boolean = isSystemInDarkTheme(),
     appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
+    fontOption: AppFontOption = AppFontOption.DEFAULT_THEME,
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
 ) {
@@ -72,11 +73,12 @@ fun TravelAppTheme(
         timeAccent = animateThemeColor(rawTokens.timeAccent, "timeAccent"),
         currencyAccent = animateThemeColor(rawTokens.currencyAccent, "currencyAccent")
     )
+    val resolvedTypography = applyFontOverride(typographyForTheme(theme), fontOption)
 
     CompositionLocalProvider(LocalTravelThemeTokens provides animatedTokens) {
         MaterialTheme(
             colorScheme = animatedScheme,
-            typography = typographyForTheme(theme),
+            typography = resolvedTypography,
             shapes = shapesForTheme(theme),
             content = content
         )
@@ -88,12 +90,14 @@ fun QuickPocketTheme(
     themeOption: AppTheme = AppTheme.MATERIAL_YOU,
     useLightMode: Boolean = themeOption.isLight,
     appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
+    fontOption: AppFontOption = AppFontOption.DEFAULT_THEME,
     content: @Composable () -> Unit
 ) {
     TravelAppTheme(
         theme = themeOption,
         darkTheme = !useLightMode,
         appearanceMode = appearanceMode,
+        fontOption = fontOption,
         dynamicColor = themeOption == AppTheme.MATERIAL_YOU,
         content = content
     )

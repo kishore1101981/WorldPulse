@@ -1,66 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="260dp"
-    android:height="40dp"
+    android:height="34dp"
     android:viewportWidth="260"
-    android:viewportHeight="40">
-    <!-- Backdrop pill -->
+    android:viewportHeight="34">
     <path
-        android:fillColor="#FF071326"
-        android:strokeColor="#3338BDF8"
-        android:strokeWidth="1"
-        android:pathData="M 10,1 L 250,1 Q 259,1 259,10 L 259,30 Q 259,39 250,39 L 10,39 Q 1,39 1,30 L 1,10 Q 1,1 10,1 Z" />
-    <!-- Subtle horizon baseline -->
+        android:fillColor="#060D1C"
+        android:pathData="M6,0 L254,0 A6,6 0 0,1 260,6 L260,28 A6,6 0 0,1 254,34 L6,34 A6,6 0 0,1 0,28 L0,6 A6,6 0 0,1 6,0 Z" />
     <path
-        android:strokeColor="#227DD3FC"
-        android:strokeWidth="0.9"
-        android:pathData="M 14,32 L 246,32" />
-    <!-- Dashed flight corridor arc -->
-    <path
-        android:strokeColor="#387DD3FC"
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeAlpha="0.30"
         android:strokeWidth="1.2"
+        android:pathData="M130,18 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7DD3FC"
+        android:strokeAlpha="0.45"
+        android:strokeWidth="1.0"
+        android:pathData="M130,18 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#64748B"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="1.2"
+        android:pathData="M16,24 L26,22 M38,19 L48,17 M60,15 L70,13 M82,12 L92,11 M104,10 L114,9 M126,9 L136,9 M148,10 L158,11 M170,12 L180,13 M192,15 L202,17 M214,19 L224,22 M236,23 L244,24" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M130,18 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M130,18 m-1.5,0 a1.5,1.5 0 1,0 3,0 a1.5,1.5 0 1,0 -3,0" />
+    <!-- Contrail + Jet at x=68, y=14 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.2"
         android:strokeLineCap="round"
-        android:pathData="M 18,25 L 26,23.5 M 38,21.5 L 46,20.1 M 58,18.4 L 66,17.4 M 78,16.1 L 86,15.3 M 98,14.5 L 106,14.1 M 118,13.9 L 126,13.8 M 134,13.8 L 142,13.9 M 154,14.1 L 162,14.5 M 174,15.3 L 182,16.1 M 194,17.4 L 202,18.4 M 214,20.1 L 222,21.5 M 234,23.5 L 242,25" />
-    <!-- Pulsing radar ring around user beacon (frame 1: expanding ripple) -->
+        android:pathData="M42,19 L62,15" />
     <path
-        android:strokeColor="#4838BDF8"
-        android:strokeWidth="1.1"
-        android:pathData="M 116,26 A 14,14 0 1,1 144,26 A 14,14 0 1,1 116,26" />
-    <path
-        android:strokeColor="#2238BDF8"
-        android:strokeWidth="0.9"
-        android:pathData="M 122,26 A 8,8 0 1,1 138,26 A 8,8 0 1,1 122,26" />
-    <!-- User beacon dot -->
-    <path
-        android:fillColor="#5538BDF8"
-        android:pathData="M 124,26 A 6,6 0 1,1 136,26 A 6,6 0 1,1 124,26" />
-    <path
-        android:fillColor="#FF38BDF8"
-        android:pathData="M 127,26 A 3,3 0 1,1 133,26 A 3,3 0 1,1 127,26" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M 128.6,26 A 1.4,1.4 0 1,1 131.4,26 A 1.4,1.4 0 1,1 128.6,26" />
-    <!-- Contrail behind jet -->
-    <path
-        android:strokeColor="#5538BDF8"
-        android:strokeWidth="3.2"
-        android:strokeLineCap="round"
-        android:pathData="M 24,24 Q 44,20.2 66,17.6" />
-    <path
-        android:strokeColor="#EE7DD3FC"
-        android:strokeWidth="1.4"
-        android:strokeLineCap="round"
-        android:pathData="M 24,24 Q 44,20.2 66,17.6" />
-    <!-- Aircraft silhouette -->
-    <group
-        android:translateX="72.0"
-        android:translateY="17.0"
-        android:rotation="-6">
-        <path
-            android:fillColor="#4438BDF8"
-            android:pathData="M 11,0 L 3,-2 L -2,-9 L -4.5,-9 L -1.8,-2 L -7,-1.5 L -9.5,-4.8 L -11,-4.8 L -9.5,0 L -11,4.8 L -9.5,4.8 L -7,1.5 L -1.8,2 L -4.5,9 L -2,9 L 3,2 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M 9,0 L 3,-1.2 L -1.5,-7.5 L -3.5,-7.5 L -1.2,-1.3 L -6,-1 L -8.2,-3.6 L -9.5,-3.6 L -8.3,0 L -9.5,3.6 L -8.2,3.6 L -6,1 L -1.2,1.3 L -3.5,7.5 L -1.5,7.5 L 3,1.2 Z" />
-    </group>
+        android:fillColor="#FFFFFF"
+        android:pathData="M78,12.5 L71,11.2 L67,6 L65,6 L67.5,11.2 L63,11.8 L61,9.5 L59.5,9.5 L61,13 L59.5,16.5 L61,16.5 L63,14.2 L67.5,14.8 L65,20 L67,20 L71,14.8 Z" />
 </vector>

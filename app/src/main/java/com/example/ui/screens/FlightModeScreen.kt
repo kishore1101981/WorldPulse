@@ -23,6 +23,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +61,7 @@ import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.LocalActivity
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Refresh
@@ -79,7 +81,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ripple
@@ -88,6 +92,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -137,6 +142,7 @@ import com.example.data.remote.LiveRadarSession
 import com.example.ui.components.CollapsibleSectionCard
 import com.example.ui.components.InternationalDeparturesCard
 import com.example.ui.components.IntlDomesticFlightBoard
+import com.example.ui.components.OverheadFlightRadarStrip
 import com.example.ui.components.TravelBookingPanel
 import com.example.ui.components.alivePressable
 import com.example.ui.components.livingFluidGlass
@@ -206,6 +212,21 @@ fun FlightModeScreen(
     ) { result ->
         hasLocationPermission = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+    }
+
+    var overheadAlertsEnabled by remember(context) {
+        mutableStateOf(OverheadFlightAlertManager.isEnabled(context))
+    }
+    var overheadRadiusKm by remember(context) {
+        mutableIntStateOf(OverheadFlightAlertManager.getRadiusKm(context))
+    }
+    var hasOverheadNotifPermission by remember(context) {
+        mutableStateOf(OverheadFlightAlertManager.hasNotificationPermission(context))
+    }
+    val overheadNotifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasOverheadNotifPermission = granted || OverheadFlightAlertManager.hasNotificationPermission(context)
     }
 
     var selectedTab by remember {
@@ -943,88 +964,241 @@ fun FlightModeScreen(
                     flowPhase = flowPhase,
                     testTag = "section_live_radar"
                 ) {
-                    LiveRadarHero(
-                        airport = nearestAirport,
-                        featured = featuredFlight,
-                        allFlights = liveFlights,
-                        onSelectFlight = { selected ->
-                            focusFlightOnRadar(selected, fetchRouteIfMissing = true)
-                        },
-                        totalLiveCount = liveFlights.size,
-                        lastUpdatedText = lastUpdatedText,
-                        nowMillis = nowMillis,
-                        lastFetchedAtMillis = session.lastFetchedAtMillis,
-                        distanceUnit = session.distanceUnit,
-                        isLight = isLight,
-                        gpsCoordinatesText = gpsCoordinatesText,
-                        hasCustomWallpaper = hasCustomWallpaper,
-                        flowPhase = flowPhase,
-                        isRefreshing = isLoadingRadar,
-                        isLiveAlertPinned = isLiveAlertPinned,
-                        hasLocationPermission = hasLocationPermission,
-                        refreshMessage = refreshStatusMessage,
-                        onToggleDistanceUnit = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            LiveRadarSession.toggleDistanceUnit()
-                        },
-                        onMaximizeMap = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            showHeroFullscreen = true
-                        },
-                        onPinLiveAlert = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            val flight = featuredFlight
-                            if (isLiveAlertPinned) {
-                                FlightLiveAlertNotifier.dismissFlightLiveAlert(context)
-                                isLiveAlertPinned = false
-                                refreshStatusMessage = "Unpinned from Live Alerts"
-                            } else if (flight != null) {
-                                val posted = postAlertForFlight(flight)
-                                isLiveAlertPinned = posted
-                                refreshStatusMessage = if (posted) {
-                                    "Pinned live flight ${flight.iataCode}"
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LiveRadarHero(
+                            airport = nearestAirport,
+                            featured = featuredFlight,
+                            allFlights = liveFlights,
+                            onSelectFlight = { selected ->
+                                focusFlightOnRadar(selected, fetchRouteIfMissing = true)
+                            },
+                            totalLiveCount = liveFlights.size,
+                            lastUpdatedText = lastUpdatedText,
+                            nowMillis = nowMillis,
+                            lastFetchedAtMillis = session.lastFetchedAtMillis,
+                            distanceUnit = session.distanceUnit,
+                            isLight = isLight,
+                            gpsCoordinatesText = gpsCoordinatesText,
+                            hasCustomWallpaper = hasCustomWallpaper,
+                            flowPhase = flowPhase,
+                            isRefreshing = isLoadingRadar,
+                            isLiveAlertPinned = isLiveAlertPinned,
+                            hasLocationPermission = hasLocationPermission,
+                            refreshMessage = refreshStatusMessage,
+                            onToggleDistanceUnit = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                LiveRadarSession.toggleDistanceUnit()
+                            },
+                            onMaximizeMap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showHeroFullscreen = true
+                            },
+                            onPinLiveAlert = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val flight = featuredFlight
+                                if (isLiveAlertPinned) {
+                                    FlightLiveAlertNotifier.dismissFlightLiveAlert(context)
+                                    isLiveAlertPinned = false
+                                    refreshStatusMessage = "Unpinned from Live Alerts"
+                                } else if (flight != null) {
+                                    val posted = postAlertForFlight(flight)
+                                    isLiveAlertPinned = posted
+                                    refreshStatusMessage = if (posted) {
+                                        "Pinned live flight ${flight.iataCode}"
+                                    } else {
+                                        "Enable Notifications permission to pin Live Alerts"
+                                    }
                                 } else {
-                                    "Enable Notifications permission to pin Live Alerts"
+                                    refreshStatusMessage = "Wait for live radar aircraft to lock in"
                                 }
-                            } else {
-                                refreshStatusMessage = "Wait for live radar aircraft to lock in"
-                            }
-                            scope.launch {
-                                delay(2600)
-                                refreshStatusMessage = null
-                            }
-                        },
-                        onDetectGps = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (!hasLocationPermission) {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION
-                                    )
-                                )
-                            } else {
-                                fetchRadarNow(currentLat, currentLon, nearestAirport)
-                            }
-                        },
-                        onRefresh = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            fetchRadarNow(currentLat, currentLon, nearestAirport)
-                        },
-                        onToggleSearch = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            showSearchBar = !showSearchBar
-                            if (showSearchBar) {
                                 scope.launch {
-                                    listState.animateScrollToItem(if (featuredFlight != null) 7 else 6)
+                                    delay(2600)
+                                    refreshStatusMessage = null
+                                }
+                            },
+                            onDetectGps = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (!hasLocationPermission) {
+                                    locationPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.ACCESS_FINE_LOCATION,
+                                            Manifest.permission.ACCESS_COARSE_LOCATION
+                                        )
+                                    )
+                                } else {
+                                    fetchRadarNow(currentLat, currentLon, nearestAirport)
+                                }
+                            },
+                            onRefresh = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                fetchRadarNow(currentLat, currentLon, nearestAirport)
+                            },
+                            onToggleSearch = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showSearchBar = !showSearchBar
+                                if (showSearchBar) {
+                                    scope.launch {
+                                        listState.animateScrollToItem(if (featuredFlight != null) 7 else 6)
+                                    }
+                                }
+                            },
+                            onOpenLiveMap = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenLiveMap()
+                            }
+                        )
+
+                        // Overhead Flight Alerts — bottom section of Live Flight Radar map card
+                        val latestOverhead = remember(overheadAlertsEnabled, liveFlights.size) {
+                            WidgetDataBridge.readOverheadSnapshot(context)
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.72f else 0.54f),
+                            border = BorderStroke(
+                                0.85.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (overheadAlertsEnabled) 0.40f else 0.20f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("radar_overhead_alerts_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OverheadFlightRadarStrip(
+                                    isActive = overheadAlertsEnabled,
+                                    modifier = Modifier.testTag("radar_overhead_live_animation")
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            val next = !overheadAlertsEnabled
+                                            overheadAlertsEnabled = next
+                                            OverheadFlightAlertManager.setEnabled(context, next)
+                                        }
+                                        .testTag("radar_overhead_alerts_row"),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.NotificationsActive,
+                                            contentDescription = "Overhead Flight Alerts",
+                                            tint = if (overheadAlertsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = "Overhead Flight Alerts",
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = when {
+                                                    !overheadAlertsEnabled -> "Paused — toggle on to alert & animate Overhead widget."
+                                                    !hasOverheadNotifPermission -> "Notification permission needed for overhead details."
+                                                    !hasLocationPermission -> "Allow location above to detect overhead flights."
+                                                    latestOverhead != null -> "Latest: ${latestOverhead.title}"
+                                                    else -> "Active within $overheadRadiusKm km overhead on radar."
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Switch(
+                                        checked = overheadAlertsEnabled,
+                                        onCheckedChange = { checked ->
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            overheadAlertsEnabled = checked
+                                            OverheadFlightAlertManager.setEnabled(context, checked)
+                                        },
+                                        modifier = Modifier.testTag("radar_overhead_alerts_switch")
+                                    )
+                                }
+
+                                if (overheadAlertsEnabled) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Radius:",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        OverheadFlightAlertManager.RADIUS_OPTIONS_KM.forEach { km ->
+                                            val selected = overheadRadiusKm == km
+                                            Surface(
+                                                shape = RoundedCornerShape(percent = 50),
+                                                color = if (selected) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.7f else 0.4f)
+                                                },
+                                                contentColor = if (selected) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                border = BorderStroke(
+                                                    0.75.dp,
+                                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                                                ),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(RoundedCornerShape(percent = 50))
+                                                    .clickable {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                        overheadRadiusKm = km
+                                                        OverheadFlightAlertManager.setRadiusKm(context, km)
+                                                    }
+                                                    .testTag("radar_overhead_radius_${km}km")
+                                            ) {
+                                                Text(
+                                                    text = "$km km",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                    ),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (overheadAlertsEnabled && !hasOverheadNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    TextButton(
+                                        onClick = {
+                                            overheadNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("radar_allow_notifications_btn")
+                                    ) {
+                                        Text("Allow Notifications")
+                                    }
                                 }
                             }
-                        },
-                        onOpenLiveMap = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenLiveMap()
                         }
-                    )
+                    }
                 }
             }
 

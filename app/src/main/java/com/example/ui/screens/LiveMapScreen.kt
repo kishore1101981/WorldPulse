@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.LinearEasing
@@ -17,6 +21,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,6 +57,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
@@ -68,7 +74,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -130,8 +138,11 @@ import com.example.data.remote.LiveFlightRadarService
 import com.example.data.remote.LiveFlightStatus
 import com.example.data.remote.LiveRadarResult
 import com.example.data.remote.LiveRadarSession
+import com.example.ui.components.OverheadFlightRadarStrip
 import com.example.ui.theme.tabular
 import com.example.update.FlightLiveAlertNotifier
+import com.example.update.OverheadFlightAlertManager
+import com.example.widget.WidgetDataBridge
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -175,6 +186,23 @@ fun LiveMapScreen(
     var showBranchTools by remember { mutableStateOf(false) }
     var isFullscreenZoom by remember { mutableStateOf(false) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var overheadAlertsEnabled by remember {
+        mutableStateOf(OverheadFlightAlertManager.isEnabled(context))
+    }
+    var overheadRadiusKm by remember {
+        mutableIntStateOf(OverheadFlightAlertManager.getRadiusKm(context))
+    }
+    var hasOverheadNotifPermission by remember {
+        mutableStateOf(OverheadFlightAlertManager.hasNotificationPermission(context))
+    }
+    val hasOverheadLocationPermission = remember(context) {
+        OverheadFlightAlertManager.hasLocationPermission(context)
+    }
+    val overheadNotifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasOverheadNotifPermission = granted || OverheadFlightAlertManager.hasNotificationPermission(context)
+    }
 
     val flights = session.flights
     val nearestAirport = session.nearestAirport
@@ -206,6 +234,12 @@ fun LiveMapScreen(
                     }
                     val enriched = LiveFlightRadarService.enrichRoutes(res.flights, maxLookups = 36)
                     LiveRadarSession.update { it.copy(flights = enriched) }
+                    OverheadFlightAlertManager.evaluateAndNotify(
+                        context = context,
+                        userLat = session.currentLat,
+                        userLon = session.currentLon,
+                        flights = enriched
+                    )
                 }
                 is LiveRadarResult.Error -> {
                     statusBanner = res.message
@@ -248,6 +282,12 @@ fun LiveMapScreen(
                     }
                     val enriched = LiveFlightRadarService.enrichRoutes(res.flights, maxLookups = 40)
                     LiveRadarSession.update { it.copy(flights = enriched) }
+                    OverheadFlightAlertManager.evaluateAndNotify(
+                        context = context,
+                        userLat = session.currentLat,
+                        userLon = session.currentLon,
+                        flights = enriched
+                    )
                 }
                 is LiveRadarResult.Error -> {
                     statusBanner = res.message
@@ -881,6 +921,148 @@ fun LiveMapScreen(
         }
     }
 
+    @Composable
+    fun OverheadAlertsBottomSection() {
+        val latestOverhead = remember(overheadAlertsEnabled, flights.size) {
+            WidgetDataBridge.readOverheadSnapshot(context)
+        }
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = if (isLight) Color(0xFFF6F6F8) else Color(0xFF141418),
+            border = BorderStroke(
+                1.dp,
+                if (overheadAlertsEnabled) primary.copy(alpha = 0.42f) else outline.copy(alpha = 0.55f)
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("live_map_overhead_alerts_card")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OverheadFlightRadarStrip(
+                    isActive = overheadAlertsEnabled,
+                    modifier = Modifier.testTag("live_map_overhead_live_animation")
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            val next = !overheadAlertsEnabled
+                            overheadAlertsEnabled = next
+                            OverheadFlightAlertManager.setEnabled(context, next)
+                        }
+                        .testTag("live_map_overhead_alerts_row"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.NotificationsActive,
+                            contentDescription = "Overhead Flight Alerts",
+                            tint = if (overheadAlertsEnabled) primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Overhead Flight Alerts",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = when {
+                                    !overheadAlertsEnabled -> "Paused — toggle on for live alerts & widget"
+                                    !hasOverheadNotifPermission -> "Notification permission needed for overhead details"
+                                    !hasOverheadLocationPermission -> "Allow location permission to detect overhead flights"
+                                    latestOverhead != null -> "Latest: ${latestOverhead.title}"
+                                    else -> "Monitoring skies within $overheadRadiusKm km of you"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = overheadAlertsEnabled,
+                        onCheckedChange = { checked ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            overheadAlertsEnabled = checked
+                            OverheadFlightAlertManager.setEnabled(context, checked)
+                        },
+                        modifier = Modifier.testTag("live_map_overhead_alerts_switch")
+                    )
+                }
+
+                if (overheadAlertsEnabled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Radius:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OverheadFlightAlertManager.RADIUS_OPTIONS_KM.forEach { km ->
+                            val selected = overheadRadiusKm == km
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = if (selected) primary else surface.copy(alpha = if (isLight) 0.7f else 0.4f),
+                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                border = BorderStroke(0.75.dp, if (selected) primary else outline),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        overheadRadiusKm = km
+                                        OverheadFlightAlertManager.setRadiusKm(context, km)
+                                    }
+                                    .testTag("live_map_overhead_radius_${km}km")
+                            ) {
+                                Text(
+                                    text = "$km km",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (overheadAlertsEnabled && !hasOverheadNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    TextButton(
+                        onClick = {
+                            overheadNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("live_map_allow_notifications_btn")
+                    ) {
+                        Text("Allow Notifications")
+                    }
+                }
+            }
+        }
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscapeCompact = maxWidth > maxHeight && maxHeight < 560.dp
 
@@ -990,14 +1172,17 @@ fun LiveMapScreen(
                     SearchField()
                     NearbyAircraftChips()
                     SelectedFlightSheet()
+                    OverheadAlertsBottomSection()
                 }
             }
         } else {
+            val mapViewportHeight = (maxHeight * 0.42f).coerceIn(250.dp, 360.dp)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 14.dp)
-                    .padding(top = 4.dp, bottom = 96.dp),
+                    .padding(top = 4.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 HeaderRow()
@@ -1067,7 +1252,7 @@ fun LiveMapScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .height(mapViewportHeight)
                         .clip(RoundedCornerShape(24.dp))
                         .border(1.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(24.dp))
                         .testTag("live_map_viewport")
@@ -1088,6 +1273,7 @@ fun LiveMapScreen(
                 }
 
                 SelectedFlightSheet()
+                OverheadAlertsBottomSection()
             }
         }
     }

@@ -99,7 +99,7 @@ import com.example.ui.components.AppUpgradeSummary
 import com.example.ui.components.AppUpgradeTracker
 import com.example.ui.components.AppEvolutionEasterEggDialog
 import com.example.ui.components.BrandHeaderBar
-import com.example.ui.components.OverheadFlightRadarStrip
+import com.example.ui.components.DeveloperOptionsDialog
 import com.example.ui.components.SettlementSheet
 import com.example.ui.components.SplitPickerDialog
 import com.example.ui.components.ThemeAnimatedBackdrop
@@ -122,8 +122,6 @@ import com.example.ui.theme.QuickPocketTheme
 import com.example.ui.theme.ThemeLauncherIconManager
 import com.example.ui.viewmodel.QuickPocketViewModel
 import com.example.ui.viewmodel.UiEvent
-import com.example.update.OverheadFlightAlertManager
-import com.example.widget.WidgetDataBridge
 
 class MainActivity : ComponentActivity() {
 
@@ -142,7 +140,8 @@ class MainActivity : ComponentActivity() {
             QuickPocketTheme(
                 themeOption = state.selectedTheme,
                 useLightMode = useLightMode,
-                appearanceMode = state.appearanceMode
+                appearanceMode = state.appearanceMode,
+                fontOption = state.selectedFont
             ) {
                 QuickPocketApp(viewModel = viewModel, useLightMode = useLightMode)
             }
@@ -163,6 +162,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (!isChangingConfigurations) {
+            viewModel.hideDeveloperOptionsOnExit()
             ThemeLauncherIconManager.applyIfNeeded(
                 context = this,
                 themeOption = viewModel.uiState.value.selectedTheme
@@ -369,6 +369,7 @@ private fun QuickPocketApp(
                             }
                         },
                         onAppNameTap = viewModel::onAppNameTap,
+                        onVersionBadgeTap = viewModel::triggerEvolutionEasterEgg,
                         modifier = Modifier.widthIn(max = maxContentWidth)
                     )
 
@@ -589,27 +590,28 @@ private fun QuickPocketApp(
 
     if (state.isEvolutionEasterEggVisible) {
         AppEvolutionEasterEggDialog(
+            soundOption = state.easterEggSound,
+            animOption = state.easterEggAnim,
             onDismiss = viewModel::dismissEvolutionEasterEgg
         )
     }
 
-    if (showWidgetsDialog) {
-        var overheadEnabled by remember(showWidgetsDialog) {
-            mutableStateOf(OverheadFlightAlertManager.isEnabled(context))
-        }
-        var overheadRadiusKm by remember(showWidgetsDialog) {
-            mutableStateOf(OverheadFlightAlertManager.getRadiusKm(context))
-        }
-        val latestOverhead = remember(showWidgetsDialog) {
-            WidgetDataBridge.readOverheadSnapshot(context)
-        }
-        val hasNotifPerm = remember(showWidgetsDialog) {
-            OverheadFlightAlertManager.hasNotificationPermission(context)
-        }
-        val hasLocPerm = remember(showWidgetsDialog) {
-            OverheadFlightAlertManager.hasLocationPermission(context)
-        }
+    if (state.isDeveloperOptionsVisible && state.isDeveloperOptionsUnlocked) {
+        DeveloperOptionsDialog(
+            selectedFont = state.selectedFont,
+            selectedSound = state.easterEggSound,
+            selectedAnim = state.easterEggAnim,
+            onSelectFont = viewModel::selectFont,
+            onSelectSound = viewModel::selectEasterEggSound,
+            onSelectAnim = viewModel::selectEasterEggAnim,
+            onClearCache = viewModel::clearAppCache,
+            onClearAppData = viewModel::clearAuxiliaryAppData,
+            onLaunchEasterEgg = viewModel::triggerEvolutionEasterEgg,
+            onDismiss = viewModel::dismissDeveloperOptions
+        )
+    }
 
+    if (showWidgetsDialog) {
         AlertDialog(
             onDismissRequest = { showWidgetsDialog = false },
             icon = {
@@ -621,7 +623,7 @@ private fun QuickPocketApp(
             },
             title = {
                 Text(
-                    text = "Widgets & Overhead Alerts",
+                    text = "Home Screen Widgets",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
@@ -712,137 +714,6 @@ private fun QuickPocketApp(
                             Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Time", maxLines = 1)
-                        }
-                    }
-
-                    // Overhead Flight Alerts Allow/Toggle Card inside Widgets section
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        border = BorderStroke(
-                            0.75.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OverheadFlightRadarStrip(
-                                isActive = overheadEnabled,
-                                modifier = Modifier.testTag("widgets_overhead_live_animation")
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val next = !overheadEnabled
-                                        overheadEnabled = next
-                                        OverheadFlightAlertManager.setEnabled(context, next)
-                                    }
-                                    .testTag("widgets_overhead_alerts_row"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        text = "Overhead Flight Alerts",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = when {
-                                            !overheadEnabled -> "Paused — toggle on to allow alerts & widget updates."
-                                            !hasNotifPerm -> "Notification permission needed."
-                                            !hasLocPerm -> "Allow location in Flight Radar to detect overhead flights."
-                                            latestOverhead != null -> "Latest: ${latestOverhead.title}"
-                                            else -> "Active within $overheadRadiusKm km overhead."
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Switch(
-                                    checked = overheadEnabled,
-                                    onCheckedChange = { checked ->
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        overheadEnabled = checked
-                                        OverheadFlightAlertManager.setEnabled(context, checked)
-                                    },
-                                    modifier = Modifier.testTag("widgets_overhead_alerts_switch")
-                                )
-                            }
-
-                            if (overheadEnabled) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    OverheadFlightAlertManager.RADIUS_OPTIONS_KM.forEach { km ->
-                                        val selected = overheadRadiusKm == km
-                                        Surface(
-                                            shape = RoundedCornerShape(percent = 50),
-                                            color = if (selected) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
-                                            },
-                                            contentColor = if (selected) {
-                                                MaterialTheme.colorScheme.onPrimary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurface
-                                            },
-                                            border = BorderStroke(
-                                                0.75.dp,
-                                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                            ),
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .clip(RoundedCornerShape(percent = 50))
-                                                .clickable {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    overheadRadiusKm = km
-                                                    OverheadFlightAlertManager.setRadiusKm(context, km)
-                                                }
-                                                .testTag("widgets_overhead_radius_${km}km")
-                                        ) {
-                                            Text(
-                                                text = "$km km",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                ),
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            if (overheadEnabled && !hasNotifPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                TextButton(
-                                    onClick = {
-                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("widgets_allow_notifications_btn")
-                                ) {
-                                    Text("Allow Notifications")
-                                }
-                            }
                         }
                     }
                 }

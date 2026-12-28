@@ -83,42 +83,56 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
 import com.example.R
 import com.example.update.AppUpdateNotifier
+import com.example.update.EasterEggAnimOption
+import com.example.update.EasterEggSoundOption
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// Default 1x speed = 40.0s timeline sweep + 6.0s ending motto finale = 46.0s total (inside 30–60s!)
-private const val TIMELINE_SWEEP_DURATION_SEC = 40.0f
-private const val ENDING_FINALE_DURATION_SEC = 6.0f
+// Default 2.0x brisk timeline sweep + celebratory finale
+private const val TIMELINE_SWEEP_DURATION_SEC = 28.0f
+private const val ENDING_FINALE_DURATION_SEC = 7.0f
 private const val TOTAL_DURATION_SEC = TIMELINE_SWEEP_DURATION_SEC + ENDING_FINALE_DURATION_SEC
 private const val FADE_OUT_DURATION_SEC = 1.0f
 
+private val KEY_EASTER_EGG_VERSIONS = setOf(
+    "v1.0", "v2.0", "v3.0", "v3.5", "v3.8",
+    "v3.12.0", "v3.12.4", "v3.13.0", "v3.13.13",
+    "v3.13.18", "v3.13.21", "v3.13.22", "v3.13.23"
+)
+
 /**
  * Interactive Version Evolution Easter Egg featuring:
- * - Alternating horizontal editorial timeline scrolling left → right across all versions (40s at default 1× speed)
- * - Keyboard-played Mission: Impossible-style 5/4 synthesized theme (normal 1.0× default sound)
- * - Real-time Volume Slider, Mute, Previous, Pause/Play, Next, and Speed (0.5×–8×, defaulting to 1×)
- * - Active milestone NEW / BETTER / FIXED details strip + tap-to-flip cards + clickable timeline pills
- * - Grand Ending Finale showcasing WorldPulse app name, logo, motto, and evolution message
+ * - Alternating horizontal editorial timeline scrolling left -> right across key versions (2.0x default speed)
+ * - No continuous background music by default; synthesizes crisp Timeline Zoom SFX on every milestone transition
+ * - Supports 14 Developer Options sound presets and 14 timeline choreography animations
+ * - Real-time Volume Slider, Mute, Previous, Pause/Play, Next, and Speed (0.5x–8x, defaulting to 2x)
  */
 @Composable
 fun AppEvolutionEasterEggDialog(
+    soundOption: EasterEggSoundOption = EasterEggSoundOption.TIMELINE_ZOOM,
+    animOption: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val view = LocalView.current
 
-    val entries = remember { EvolutionTimelineStore.mergedEntries(context) }
+    val entries = remember {
+        val all = EvolutionTimelineStore.mergedEntries(context)
+        val currentVersion = "v${BuildConfig.VERSION_NAME}"
+        val curated = all.filter { it.version in KEY_EASTER_EGG_VERSIONS || it.version == currentVersion }
+        if (curated.size >= 4) curated else all
+    }
     val targetFps = remember(view) {
         val hz = view.display?.refreshRate ?: 60f
         if (hz >= 90f) 120 else 60
     }
 
-    val audioPlayer = remember { CinematicEvolutionAudioPlayer() }
+    val audioPlayer = remember { CinematicEvolutionAudioPlayer(soundOption) }
     val speedOptions = remember { listOf(0.5f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f) }
-    var speedIndex by remember { mutableIntStateOf(0) } // Default screen animation speed = 0.5×
+    var speedIndex by remember { mutableIntStateOf(3) } // Default speed = 2.0x
     val playbackSpeed = speedOptions[speedIndex]
 
     var volume by remember { mutableFloatStateOf(0.80f) }
@@ -143,6 +157,9 @@ fun AppEvolutionEasterEggDialog(
         }
     }
 
+    LaunchedEffect(soundOption) {
+        audioPlayer.setSoundOption(soundOption)
+    }
     LaunchedEffect(volume) {
         audioPlayer.setVolume(volume)
     }
@@ -193,6 +210,10 @@ fun AppEvolutionEasterEggDialog(
 
     LaunchedEffect(sweepProgress, isFinale) {
         audioPlayer.updateTimelineState(progress = sweepProgress, inFinale = isFinale)
+    }
+
+    LaunchedEffect(activeVersionIndex, isFinale, soundOption) {
+        audioPlayer.playMilestoneTransition(activeVersionIndex, isFinale)
     }
 
     fun jumpToVersion(index: Int) {
@@ -258,6 +279,7 @@ fun AppEvolutionEasterEggDialog(
                 accentColor = accentColor,
                 sweepProgress = sweepProgress,
                 isFinale = isFinale,
+                animOption = animOption,
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -404,6 +426,7 @@ fun AppEvolutionEasterEggDialog(
                             fxClockSec = fxClockSec,
                             isPaused = isPaused,
                             flippedIndices = flippedIndices,
+                            animStyle = animOption,
                             onToggleFlip = { idx ->
                                 flippedIndices = if (idx in flippedIndices) {
                                     flippedIndices - idx
@@ -876,10 +899,10 @@ private fun VolumeAndPlaybackBar(
                     Surface(
                         onClick = onCycleSpeed,
                         shape = RoundedCornerShape(percent = 50),
-                        color = accentColor.copy(alpha = if (playbackSpeed != 0.5f) 0.28f else 0.14f),
+                        color = accentColor.copy(alpha = if (playbackSpeed != 2.0f) 0.28f else 0.14f),
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (playbackSpeed != 0.5f) accentColor else Color.White.copy(alpha = 0.28f)
+                            color = if (playbackSpeed != 2.0f) accentColor else Color.White.copy(alpha = 0.28f)
                         ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -893,7 +916,7 @@ private fun VolumeAndPlaybackBar(
                             Icon(
                                 imageVector = Icons.Rounded.Speed,
                                 contentDescription = "Playback speed $speedLabel",
-                                tint = if (playbackSpeed != 0.5f) lerp(accentColor, Color.White, 0.4f) else Color.White,
+                                tint = if (playbackSpeed != 2.0f) lerp(accentColor, Color.White, 0.4f) else Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
@@ -917,6 +940,7 @@ private fun EvolutionStageBackdropCanvas(
     accentColor: Color,
     sweepProgress: Float,
     isFinale: Boolean,
+    animOption: EasterEggAnimOption,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
@@ -955,6 +979,38 @@ private fun EvolutionStageBackdropCanvas(
             )
         }
 
+        if (!isFinale) {
+            when (animOption) {
+                EasterEggAnimOption.WARP_TUNNEL -> {
+                    val center = Offset(size.width * 0.5f, size.height * 0.46f)
+                    for (s in 0 until 18) {
+                        val ang = s * (2f * PI.toFloat() / 18f)
+                        val streak = (fxClockSec * 1.4f + s * 0.19f) % 1f
+                        val r0 = size.minDimension * 0.12f * (1f + streak * 2.8f)
+                        val r1 = r0 + size.minDimension * 0.10f
+                        drawLine(
+                            color = accentColor.copy(alpha = (1f - streak) * 0.38f),
+                            start = Offset(center.x + cos(ang) * r0, center.y + sin(ang) * r0),
+                            end = Offset(center.x + cos(ang) * r1, center.y + sin(ang) * r1),
+                            strokeWidth = 2.2f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+                }
+                EasterEggAnimOption.RADAR_LOCK -> {
+                    val center = Offset(size.width * 0.5f, size.height * 0.46f)
+                    val pulseR = size.minDimension * (0.15f + ((fxClockSec * 0.45f) % 0.45f))
+                    drawCircle(
+                        color = accentColor.copy(alpha = 0.22f),
+                        radius = pulseR,
+                        center = center,
+                        style = Stroke(width = 2f)
+                    )
+                }
+                else -> Unit
+            }
+        }
+
         if (isFinale) {
             val center = Offset(size.width * 0.5f, size.height * 0.44f)
             val rayCount = 16
@@ -969,6 +1025,55 @@ private fun EvolutionStageBackdropCanvas(
                     strokeWidth = 3.5f,
                     cap = StrokeCap.Round
                 )
+            }
+
+            // Animated multi-burst firecrackers & fireworks across the finale sky
+            val burstColors = listOf(
+                Color(0xFFFBBF24), // Gold
+                Color(0xFF38BDF8), // Sky cyan
+                Color(0xFFF43F5E), // Crimson sparkle
+                Color(0xFF34D399), // Emerald
+                Color(0xFFA855F7)  // Violet
+            )
+            val burstCenters = listOf(
+                Offset(0.18f, 0.22f),
+                Offset(0.82f, 0.20f),
+                Offset(0.24f, 0.62f),
+                Offset(0.78f, 0.58f),
+                Offset(0.50f, 0.16f)
+            )
+            for (b in burstCenters.indices) {
+                val cycle = (fxClockSec * 0.85f + b * 0.37f) % 1.0f
+                val bx = burstCenters[b].x * size.width
+                val by = burstCenters[b].y * size.height
+                val maxRadius = size.minDimension * (0.14f + (b % 2) * 0.05f)
+                val burstColor = burstColors[b % burstColors.size]
+                val alpha = (1f - cycle).pow(1.4f).coerceIn(0f, 1f)
+                val raySpokes = 14
+                for (s in 0 until raySpokes) {
+                    val ang = s * (2f * PI.toFloat() / raySpokes) + b * 0.4f
+                    val dist = cycle * maxRadius
+                    val tail = (dist - maxRadius * 0.24f).coerceAtLeast(0f)
+                    drawLine(
+                        color = burstColor.copy(alpha = alpha * 0.92f),
+                        start = Offset(bx + cos(ang) * tail, by + sin(ang) * tail),
+                        end = Offset(bx + cos(ang) * dist, by + sin(ang) * dist),
+                        strokeWidth = 3.2f * (1f - cycle * 0.45f),
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = alpha * 0.85f),
+                        radius = 2.6f * (1f - cycle * 0.5f),
+                        center = Offset(bx + cos(ang) * dist, by + sin(ang) * dist)
+                    )
+                }
+                if (cycle < 0.18f) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = (1f - cycle / 0.18f) * 0.72f),
+                        radius = maxRadius * 0.24f,
+                        center = Offset(bx, by)
+                    )
+                }
             }
         }
     }

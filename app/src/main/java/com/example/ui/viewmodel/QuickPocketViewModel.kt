@@ -27,9 +27,13 @@ import com.example.export.MonthEndReportScheduler
 import com.example.export.ReportExporter
 import com.example.ui.components.BrandLogoModel
 import com.example.ui.screens.AppUpdateStage
+import com.example.ui.theme.AppFontOption
 import com.example.ui.theme.AppThemeOption
 import com.example.ui.theme.AppearanceMode
 import com.example.update.AppUpdateNotifier
+import com.example.update.DeveloperPreferences
+import com.example.update.EasterEggAnimOption
+import com.example.update.EasterEggSoundOption
 import com.example.update.OverheadFlightAlertManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -94,11 +98,16 @@ data class QuickPocketUiState(
     val isCreateGroupDialogVisible: Boolean = false,
     val isJoinGroupDialogVisible: Boolean = false,
     val selectedTheme: AppThemeOption = AppThemeOption.MATERIAL_YOU,
+    val selectedFont: AppFontOption = AppFontOption.DEFAULT_THEME,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     val isSecretThemeUnlocked: Boolean = false,
     val logoTapCount: Int = 0,
-    val logoTapTarget: Int = 3,
+    val logoTapTarget: Int = 7,
+    val isDeveloperOptionsUnlocked: Boolean = false,
+    val isDeveloperOptionsVisible: Boolean = false,
+    val easterEggSound: EasterEggSoundOption = EasterEggSoundOption.TIMELINE_ZOOM,
+    val easterEggAnim: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
     val isEvolutionEasterEggVisible: Boolean = false,
     val monthEndAutoEnabled: Boolean = true,
     val nextMonthEndLabel: String = MonthEndReportScheduler.formatNextTriggerLabel(),
@@ -230,10 +239,16 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         val lastCheckMs = AppUpdateNotifier.getLastCheckMillis(getApplication())
         val initialTheme = AppThemeOption.fromId(repository.getSavedThemeIdSync())
         val initialMode = AppearanceMode.fromId(repository.getSavedAppearanceModeSync())
+        val initialFont = AppFontOption.fromId(DeveloperPreferences.getFontId(getApplication()))
+        val initialEeSound = DeveloperPreferences.getEasterEggSound(getApplication())
+        val initialEeAnim = DeveloperPreferences.getEasterEggAnim(getApplication())
         _uiState.update {
             it.copy(
                 selectedTheme = initialTheme,
+                selectedFont = initialFont,
                 appearanceMode = initialMode,
+                easterEggSound = initialEeSound,
+                easterEggAnim = initialEeAnim,
                 autoUpdateEnabled = autoEnabled,
                 lastUpdateCheckMillis = lastCheckMs
             )
@@ -393,7 +408,8 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
                 it.copy(
                     logoTapCount = 0,
                     isSecretThemeUnlocked = true,
-                    isEvolutionEasterEggVisible = true
+                    isDeveloperOptionsUnlocked = true,
+                    isDeveloperOptionsVisible = true
                 )
             }
             _events.tryEmit(UiEvent.HapticConfirm)
@@ -402,10 +418,74 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             }
         } else {
             _uiState.update { it.copy(logoTapCount = nextCount) }
-            if (nextCount == target - 1) {
-                _events.tryEmit(UiEvent.Toast("1 more tap on WorldPulse to launch Version Evolution"))
+            val remaining = target - nextCount
+            if (remaining in 1..3) {
+                _events.tryEmit(
+                    UiEvent.Toast("$remaining more tap${if (remaining == 1) "" else "s"} on WorldPulse to open Developer Options")
+                )
             }
         }
+    }
+
+    fun dismissDeveloperOptions() {
+        lastAppNameTapMs = 0L
+        _uiState.update {
+            it.copy(
+                logoTapCount = 0,
+                isDeveloperOptionsUnlocked = false,
+                isDeveloperOptionsVisible = false
+            )
+        }
+    }
+
+    fun hideDeveloperOptionsOnExit() {
+        lastAppNameTapMs = 0L
+        _uiState.update {
+            it.copy(
+                logoTapCount = 0,
+                isDeveloperOptionsUnlocked = false,
+                isDeveloperOptionsVisible = false
+            )
+        }
+    }
+
+    fun selectFont(option: AppFontOption) {
+        DeveloperPreferences.setFontId(getApplication(), option.id)
+        _uiState.update { it.copy(selectedFont = option) }
+        _events.tryEmit(UiEvent.HapticConfirm)
+    }
+
+    fun selectEasterEggSound(option: EasterEggSoundOption) {
+        DeveloperPreferences.setEasterEggSound(getApplication(), option)
+        _uiState.update { it.copy(easterEggSound = option) }
+        _events.tryEmit(UiEvent.HapticConfirm)
+    }
+
+    fun selectEasterEggAnim(option: EasterEggAnimOption) {
+        DeveloperPreferences.setEasterEggAnim(getApplication(), option)
+        _uiState.update { it.copy(easterEggAnim = option) }
+        _events.tryEmit(UiEvent.HapticConfirm)
+    }
+
+    fun clearAppCache() {
+        val freedBytes = DeveloperPreferences.clearAppCache(getApplication())
+        _events.tryEmit(UiEvent.HapticConfirm)
+        _events.tryEmit(
+            UiEvent.Toast("Cleared cache (${DeveloperPreferences.formatBytes(freedBytes)} freed)")
+        )
+    }
+
+    fun clearAuxiliaryAppData() {
+        DeveloperPreferences.clearAuxiliaryAppData(getApplication())
+        _uiState.update {
+            it.copy(
+                selectedFont = AppFontOption.DEFAULT_THEME,
+                easterEggSound = EasterEggSoundOption.TIMELINE_ZOOM,
+                easterEggAnim = EasterEggAnimOption.ALTERNATING_HORIZON
+            )
+        }
+        _events.tryEmit(UiEvent.HapticConfirm)
+        _events.tryEmit(UiEvent.Toast("Cleared cache & temporary app data"))
     }
 
     fun triggerEvolutionEasterEgg() {
@@ -413,6 +493,8 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             it.copy(
                 logoTapCount = 0,
                 isSecretThemeUnlocked = true,
+                isDeveloperOptionsUnlocked = false,
+                isDeveloperOptionsVisible = false,
                 isEvolutionEasterEggVisible = true
             )
         }

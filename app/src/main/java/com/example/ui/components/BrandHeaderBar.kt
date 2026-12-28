@@ -67,6 +67,7 @@ fun BrandHeaderBar(
     onOpenWidgets: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onAppNameTap: () -> Unit = {},
+    onVersionBadgeTap: () -> Unit = {},
     logoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     modifier: Modifier = Modifier
 ) {
@@ -121,7 +122,7 @@ fun BrandHeaderBar(
                 .fillMaxWidth()
                 .padding(
                     start = 18.dp,
-                    end = 6.dp,
+                    end = 10.dp,
                     top = if (compactLandscape) 4.dp else 8.dp,
                     bottom = if (compactLandscape) 4.dp else 6.dp
                 ),
@@ -151,9 +152,9 @@ fun BrandHeaderBar(
                             Text(
                                 text = "WorldPulse",
                                 style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.8).sp,
-                                    fontSize = if (compactLandscape) 19.sp else 22.sp
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.9).sp,
+                                    fontSize = if (compactLandscape) 22.sp else 27.sp
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -164,12 +165,12 @@ fun BrandHeaderBar(
                                 text = "WorldPulse",
                                 event = seasonalEvent,
                                 style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.8).sp,
-                                    fontSize = if (compactLandscape) 19.sp else 22.sp
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = (-0.9).sp,
+                                    fontSize = if (compactLandscape) 22.sp else 27.sp
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                ornamentSize = if (compactLandscape) 14.dp else 17.dp,
+                                ornamentSize = if (compactLandscape) 15.dp else 19.dp,
                                 offsetX = (-5).dp,
                                 offsetY = if (compactLandscape) (-5).dp else (-7).dp,
                                 textTestTag = "brand_title_worldpulse"
@@ -240,69 +241,80 @@ fun BrandHeaderBar(
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(0.dp)
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.Center
             ) {
-                // Compact icon-only Home Screen Widgets button
-                IconButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onOpenWidgets()
-                    },
-                    modifier = Modifier.testTag("header_widgets_button")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Widgets,
-                        contentDescription = "Home Screen Widgets",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenWidgets()
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("header_widgets_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Widgets,
+                            contentDescription = "Home Screen Widgets",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(end = 2.dp)
-                ) {
                     IconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onOpenSettings()
                         },
-                        modifier = Modifier.testTag("header_settings_button")
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("header_settings_button")
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
                             contentDescription = if (isSettingsOpen) "Close Settings" else "Open Settings",
                             tint = if (isSettingsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.10f else 0.14f),
-                        modifier = Modifier
-                            .offset(y = (-7).dp)
-                            .border(
-                                width = 0.65.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = if (isMono) 0.24f else 0.35f),
-                                shape = RoundedCornerShape(percent = 50)
-                            )
-                            .testTag("brand_version_badge")
-                    ) {
-                        Text(
-                            text = "v${BuildConfig.VERSION_NAME}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 8.5.sp,
-                                letterSpacing = 0.35.sp,
-                                lineHeight = 10.sp
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                }
+
+                // Version pill anchored at the very right of the bottom edge of the title bar
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.12f else 0.16f),
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .offset(y = (-4).dp)
+                        .minimumInteractiveComponentSize()
+                        .border(
+                            width = 0.7.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isMono) 0.26f else 0.38f),
+                            shape = RoundedCornerShape(percent = 50)
                         )
-                    }
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onVersionBadgeTap()
+                        }
+                        .testTag("brand_version_badge")
+                ) {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 8.5.sp,
+                            letterSpacing = 0.35.sp,
+                            lineHeight = 10.sp
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    )
                 }
             }
         }

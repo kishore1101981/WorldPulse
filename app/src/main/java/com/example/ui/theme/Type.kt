@@ -17,6 +17,52 @@ val InterFamily = FontFamily(Font(R.font.inter, FontWeight.Normal))
 val PlusJakartaSansFamily = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight.Normal))
 val PlayfairDisplayFamily = FontFamily(Font(R.font.playfair_display, FontWeight.Normal))
 val PoppinsFamily = FontFamily(Font(R.font.poppins, FontWeight.Normal))
+val OutfitFamily = FontFamily(Font(R.font.outfit, FontWeight.Normal))
+val MontserratFamily = FontFamily(Font(R.font.montserrat, FontWeight.Normal))
+
+enum class AppFontOption(
+    val id: String,
+    val label: String,
+    val family: FontFamily?
+) {
+    DEFAULT_THEME("default_theme", "Theme Default", null),
+    ROBOTO_FLEX("roboto_flex", "Roboto Flex", RobotoFlexFamily),
+    INTER("inter", "Inter", InterFamily),
+    SPACE_GROTESK("space_grotesk", "Space Grotesk", SpaceGroteskFamily),
+    OUTFIT("outfit", "Outfit", OutfitFamily),
+    MONTSERRAT("montserrat", "Montserrat", MontserratFamily),
+    POPPINS("poppins", "Poppins", PoppinsFamily),
+    PLUS_JAKARTA("plus_jakarta", "Plus Jakarta Sans", PlusJakartaSansFamily),
+    PLAYFAIR("playfair", "Playfair Display", PlayfairDisplayFamily),
+    JETBRAINS_MONO("jetbrains_mono", "JetBrains Mono", JetBrainsMonoFamily),
+    IBM_PLEX_MONO("ibm_plex_mono", "IBM Plex Mono", IbmPlexMonoFamily);
+
+    companion object {
+        fun fromId(id: String?): AppFontOption =
+            entries.firstOrNull { it.id == id } ?: DEFAULT_THEME
+    }
+}
+
+fun applyFontOverride(base: Typography, fontOption: AppFontOption): Typography {
+    val overrideFamily = fontOption.family ?: return base
+    return base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = overrideFamily),
+        displayMedium = base.displayMedium.copy(fontFamily = overrideFamily),
+        displaySmall = base.displaySmall.copy(fontFamily = overrideFamily),
+        headlineLarge = base.headlineLarge.copy(fontFamily = overrideFamily),
+        headlineMedium = base.headlineMedium.copy(fontFamily = overrideFamily),
+        headlineSmall = base.headlineSmall.copy(fontFamily = overrideFamily),
+        titleLarge = base.titleLarge.copy(fontFamily = overrideFamily),
+        titleMedium = base.titleMedium.copy(fontFamily = overrideFamily),
+        titleSmall = base.titleSmall.copy(fontFamily = overrideFamily),
+        bodyLarge = base.bodyLarge.copy(fontFamily = overrideFamily),
+        bodyMedium = base.bodyMedium.copy(fontFamily = overrideFamily),
+        bodySmall = base.bodySmall.copy(fontFamily = overrideFamily),
+        labelLarge = base.labelLarge.copy(fontFamily = overrideFamily),
+        labelMedium = base.labelMedium.copy(fontFamily = overrideFamily),
+        labelSmall = base.labelSmall.copy(fontFamily = overrideFamily)
+    )
+}
 
 /**
  * Applies tabular numerals (`tnum`) to any TextStyle so live clocks, countdowns,

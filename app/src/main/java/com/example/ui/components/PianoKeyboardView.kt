@@ -48,8 +48,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.update.EasterEggAnimOption
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -279,6 +281,7 @@ fun AlternatingEvolutionTimeline(
     fxClockSec: Float,
     isPaused: Boolean,
     flippedIndices: Set<Int>,
+    animStyle: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
     onToggleFlip: (Int) -> Unit,
     onSelectVersion: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -379,9 +382,12 @@ fun AlternatingEvolutionTimeline(
                                 if (isCardOnTop) {
                                     TimelineEditorialCard(
                                         entry = entry,
+                                        slotIndex = idx,
+                                        activeIndex = activeIndex,
                                         isActive = isActive,
                                         isFlipped = isFlipped,
                                         fxClockSec = fxClockSec,
+                                        animStyle = animStyle,
                                         onToggleFlip = { onToggleFlip(idx) },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -446,9 +452,12 @@ fun AlternatingEvolutionTimeline(
                                 if (!isCardOnTop) {
                                     TimelineEditorialCard(
                                         entry = entry,
+                                        slotIndex = idx,
+                                        activeIndex = activeIndex,
                                         isActive = isActive,
                                         isFlipped = isFlipped,
                                         fxClockSec = fxClockSec,
+                                        animStyle = animStyle,
                                         onToggleFlip = { onToggleFlip(idx) },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -542,28 +551,130 @@ private fun TimelineTextOpposite(
 @Composable
 private fun TimelineEditorialCard(
     entry: VersionEvolutionEntry,
+    slotIndex: Int,
+    activeIndex: Int,
     isActive: Boolean,
     isFlipped: Boolean,
     fxClockSec: Float,
+    animStyle: EasterEggAnimOption,
     onToggleFlip: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accent = entry.accentColor
+    val delta = slotIndex - activeIndex
+    val absDelta = abs(delta).coerceAtMost(4)
+    val phase = fxClockSec * 3.8f + slotIndex * 0.85f
+    val borderColor = if (animStyle == EasterEggAnimOption.PRISM_SHIMMER && isActive) {
+        val hueMix = 0.5f + 0.5f * sin(fxClockSec * 4.5f)
+        lerp(Color(0xFF38BDF8), Color(0xFFF43F5E), hueMix)
+    } else if (isActive) {
+        accent
+    } else {
+        Color.White.copy(alpha = 0.22f)
+    }
+
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFF0F172A),
         border = BorderStroke(
-            width = if (isActive) 1.8.dp else 1.dp,
-            color = if (isActive) accent else Color.White.copy(alpha = 0.22f)
+            width = if (isActive) 1.9.dp else 1.dp,
+            color = borderColor
         ),
         shadowElevation = if (isActive) 14.dp else 4.dp,
         modifier = modifier
             .height(152.dp)
             .graphicsLayer {
-                val scale = if (isActive) 1.03f else 0.94f
-                scaleX = scale
-                scaleY = scale
-                alpha = if (isActive) 1f else 0.84f
+                cameraDistance = 14f * density
+                var sX = if (isActive) 1.03f else 0.94f
+                var sY = if (isActive) 1.03f else 0.94f
+                var tX = 0f
+                var tY = 0f
+                var rotX = 0f
+                var rotY = 0f
+                var rotZ = 0f
+                var a = if (isActive) 1f else 0.84f
+
+                when (animStyle) {
+                    EasterEggAnimOption.ALTERNATING_HORIZON -> Unit
+                    EasterEggAnimOption.ZOOM_BURST -> {
+                        val pop = if (isActive) 1.13f + 0.03f * sin(fxClockSec * 6f) else (0.88f - absDelta * 0.04f).coerceAtLeast(0.76f)
+                        sX = pop
+                        sY = pop
+                        a = if (isActive) 1f else 0.72f
+                    }
+                    EasterEggAnimOption.CAROUSEL_3D -> {
+                        rotY = (delta * -18f).coerceIn(-38f, 38f)
+                        val s = if (isActive) 1.07f else (0.92f - absDelta * 0.04f)
+                        sX = s
+                        sY = s
+                    }
+                    EasterEggAnimOption.SINUSOIDAL_WAVE -> {
+                        tY = sin(phase) * (if (isActive) 9f else 6f)
+                        rotZ = cos(phase) * 2.5f
+                    }
+                    EasterEggAnimOption.ELASTIC_BOUNCE -> {
+                        val bounce = abs(sin(fxClockSec * 4.5f + slotIndex * 0.6f))
+                        tY = if (isActive) -12f * bounce else -4f * bounce
+                        val s = if (isActive) 1.05f + 0.04f * bounce else 0.93f
+                        sX = s
+                        sY = s
+                    }
+                    EasterEggAnimOption.WARP_TUNNEL -> {
+                        val zoomScale = if (isActive) 1.12f else (0.84f - absDelta * 0.05f).coerceAtLeast(0.68f)
+                        sX = zoomScale
+                        sY = zoomScale
+                        tX = delta * -10f
+                        a = if (isActive) 1f else (0.76f - absDelta * 0.1f).coerceAtLeast(0.35f)
+                    }
+                    EasterEggAnimOption.FLIP_DECK -> {
+                        rotX = if (isActive) sin(fxClockSec * 3.0f) * 8f else -14f
+                        rotY = delta * 12f
+                    }
+                    EasterEggAnimOption.PARALLAX_GLIDE -> {
+                        tX = delta * 12f
+                        tY = absDelta * 6f
+                        val s = if (isActive) 1.06f else 0.91f
+                        sX = s
+                        sY = s
+                    }
+                    EasterEggAnimOption.HOLOGRAM_PULSE -> {
+                        a = if (isActive) 0.90f + 0.10f * sin(fxClockSec * 9f) else 0.62f + 0.12f * sin(phase)
+                        tY = sin(fxClockSec * 5f + slotIndex) * 3.5f
+                    }
+                    EasterEggAnimOption.HELIX_TWIST -> {
+                        val dir = if (slotIndex % 2 == 0) 1f else -1f
+                        rotZ = if (isActive) sin(fxClockSec * 3f) * 3.5f else dir * 5.5f
+                        rotY = dir * (if (isActive) 8f else 20f)
+                    }
+                    EasterEggAnimOption.ACCORDION_FAN -> {
+                        sX = if (isActive) 1.05f else 0.84f
+                        rotY = if (isActive) 0f else (if (delta < 0) 24f else -24f)
+                    }
+                    EasterEggAnimOption.DOMINO_CASCADE -> {
+                        tY = (delta * 5f).coerceIn(-16f, 16f)
+                        rotZ = (delta * 3.5f).coerceIn(-10f, 10f)
+                    }
+                    EasterEggAnimOption.RADAR_LOCK -> {
+                        val lockScale = if (isActive) 1.08f + 0.025f * cos(fxClockSec * 7f) else 0.92f
+                        sX = lockScale
+                        sY = lockScale
+                    }
+                    EasterEggAnimOption.PRISM_SHIMMER -> {
+                        val s = if (isActive) 1.07f else 0.95f
+                        sX = s
+                        sY = s
+                        rotY = sin(fxClockSec * 2.4f + slotIndex) * 9f
+                    }
+                }
+
+                scaleX = sX
+                scaleY = sY
+                translationX = tX
+                translationY = tY
+                rotationX = rotX
+                rotationY = rotY
+                rotationZ = rotZ
+                alpha = a
             }
             .clickable { onToggleFlip() }
     ) {

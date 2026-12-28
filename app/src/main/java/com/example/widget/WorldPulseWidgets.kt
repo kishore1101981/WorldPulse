@@ -68,40 +68,47 @@ class OverheadFlightWidgetProvider : AppWidgetProvider() {
         fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
             val enabled = com.example.update.OverheadFlightAlertManager.isEnabled(context)
             val radiusKm = com.example.update.OverheadFlightAlertManager.getRadiusKm(context)
-            val latest = WidgetDataBridge.readOverheadSnapshot(context)
-            val hasLoc = com.example.update.OverheadFlightAlertManager.hasLocationPermission(context)
-            val hasNotif = com.example.update.OverheadFlightAlertManager.hasNotificationPermission(context)
-
-            val badge = if (enabled) "ON · $radiusKm KM" else "PAUSED"
-            val title = when {
-                latest != null -> latest.title
-                !enabled -> "Overhead alerts paused"
-                !hasLoc -> "Enable location access"
-                !hasNotif -> "Enable notifications"
-                else -> "Scanning overhead…"
+            val snap = WidgetDataBridge.readOverheadSnapshot(context)
+            val badgeText = if (enabled) "$radiusKm KM LIVE" else "PAUSED"
+            val titleText = when {
+                !enabled -> "Overhead Alerts Paused"
+                snap != null -> snap.title
+                else -> "Scanning overhead skies"
             }
-            val route = when {
-                latest != null && latest.route.isNotBlank() -> latest.route
-                !enabled -> "Tap to enable in WorldPulse Widgets"
-                else -> "Watching flights within $radiusKm km"
+            val routeText = when {
+                !enabled -> "Turn on alerts in Live Radar to monitor skies"
+                snap != null && snap.route.isNotBlank() -> snap.route
+                else -> "Live radar monitoring within $radiusKm km of you"
             }
-            val telemetry = when {
-                latest != null && latest.telemetry.isNotBlank() -> latest.telemetry
-                else -> "Tap to open live Flight Radar"
+            val telemetryText = when {
+                !enabled -> "Tap to open Live Radar"
+                snap != null && snap.telemetry.isNotBlank() -> snap.telemetry
+                else -> "Altitude · Speed · Heading appear when aircraft passes"
             }
-
             val views = RemoteViews(context.packageName, R.layout.widget_overhead).apply {
-                setTextViewText(R.id.widget_overhead_badge, badge)
-                setTextViewText(R.id.widget_overhead_title, title)
-                setTextViewText(R.id.widget_overhead_route, route)
-                setTextViewText(R.id.widget_overhead_telemetry, telemetry)
+                setTextViewText(R.id.widget_overhead_badge, badgeText)
+                setTextViewText(R.id.widget_overhead_title, titleText)
+                setTextViewText(R.id.widget_overhead_route, routeText)
+                setTextViewText(R.id.widget_overhead_telemetry, telemetryText)
+                setViewVisibility(
+                    R.id.widget_overhead_label_flipper,
+                    if (enabled) android.view.View.VISIBLE else android.view.View.GONE
+                )
+                setViewVisibility(
+                    R.id.widget_overhead_label_paused,
+                    if (enabled) android.view.View.GONE else android.view.View.VISIBLE
+                )
                 setViewVisibility(
                     R.id.widget_overhead_anim_flipper,
                     if (enabled) android.view.View.VISIBLE else android.view.View.GONE
                 )
+                setViewVisibility(
+                    R.id.widget_overhead_paused,
+                    if (enabled) android.view.View.GONE else android.view.View.VISIBLE
+                )
                 setOnClickPendingIntent(
                     R.id.widget_overhead_root,
-                    buildTabPendingIntent(context, "flights", 3104)
+                    buildTabPendingIntent(context, "live_map", 3104)
                 )
             }
             manager.updateAppWidget(widgetId, views)

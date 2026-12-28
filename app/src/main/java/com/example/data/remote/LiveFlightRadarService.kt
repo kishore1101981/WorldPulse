@@ -1536,7 +1536,7 @@ data class LiveRadarSessionSnapshot(
     val searchShowResultsDialog: Boolean = false,
     // Retained section expand/collapse states when switching to Translate/Convert/etc.
     val expandSearchSection: Boolean = false,
-    val expandRadarSection: Boolean = false,
+    val expandRadarSection: Boolean = true,
     val expandFlightDetailsSection: Boolean = false,
     val expandArrivalsSection: Boolean = false,
     val expandIntlDeparturesSection: Boolean = false,
