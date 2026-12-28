@@ -990,7 +990,7 @@ object LiveGoogleFlightsService {
                 passengers
             val calculatedPrice = (totalUsd * usdToLocalRate).roundToInt().coerceAtLeast(1)
             val priceLocal = if (currency.code == "INR" && spec.overridePriceLocalInr != null && tripType == ServiceTripType.ROUND_TRIP && passengers == 1 && cabin == ServiceCabinClass.ECONOMY) {
-                spec.overridePriceLocalInr
+                (spec.overridePriceLocalInr * (dateMultiplier / 1.05)).roundToInt().coerceAtLeast(1)
             } else {
                 calculatedPrice
             }
