@@ -17,15 +17,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -69,9 +70,10 @@ import kotlinx.coroutines.delay
 
 /**
  * Full-screen 4K opening video splash screen:
- * - Plays the bundled 4K-upscaled `res/raw/update_cinema_video.mp4` full-screen edge-to-edge.
- * - Shows App Name ("WorldPulse") at the bottom center, followed by Motto, then Version.
- * - Falls back gracefully to static hero artwork if video decoding fails on an emulator/device.
+ * - Plays the bundled 4K-upscaled `res/raw/opening_splash_video.mp4` (`3840×2160`) completely
+ *   visible edge-to-edge without cropping, filters, or overlays covering the video.
+ * - Places larger middle-bottom branding cleanly below the video:
+ *   WorldPulse -> Track Live. Fly Smarter. Travel Connected. -> Version.
  * - Tap anywhere to enter immediately, or wait for the opening video to finish automatically.
  */
 @Composable
@@ -85,6 +87,7 @@ fun WorldPulseSplashScreen(
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isVideoPrepared by remember { mutableStateOf(false) }
     var videoFailed by remember { mutableStateOf(false) }
+    var videoAspectRatio by remember { mutableFloatStateOf(16f / 9f) }
     var isMuted by remember { mutableStateOf(false) }
     var hasFinished by remember { mutableStateOf(false) }
 
@@ -108,16 +111,16 @@ fun WorldPulseSplashScreen(
     var brandTargetAlpha by remember { mutableFloatStateOf(0f) }
     val brandAlpha by animateFloatAsState(
         targetValue = brandTargetAlpha,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
         label = "splash_brand_alpha"
     )
 
     LaunchedEffect(Unit) {
-        delay(180L)
+        delay(120L)
         brandTargetAlpha = 1f
     }
 
-    // Fallback auto-exit if hardware video decoder fails or takes too long
+    // Fallback auto-exit if hardware video decoder fails
     LaunchedEffect(videoFailed) {
         if (videoFailed) {
             delay(4_200L)
@@ -125,9 +128,9 @@ fun WorldPulseSplashScreen(
         }
     }
 
-    // Safety cap so splash never hangs indefinitely
+    // Safety cap so splash never hangs indefinitely (opening clip is 10.0s)
     LaunchedEffect(Unit) {
-        delay(24_000L)
+        delay(14_000L)
         finishOnce()
     }
 
@@ -168,13 +171,13 @@ fun WorldPulseSplashScreen(
     }
 
     val videoUri = remember(context.packageName) {
-        Uri.parse("android.resource://${context.packageName}/${R.raw.update_cinema_video}")
+        Uri.parse("android.resource://${context.packageName}/${R.raw.opening_splash_video}")
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF030508))
+            .background(Color(0xFF02040A))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -182,254 +185,242 @@ fun WorldPulseSplashScreen(
             )
             .testTag("worldpulse_splash_screen")
     ) {
-        // Static hero fallback underneath while the first 4K video frame decodes
-        Image(
-            painter = painterResource(id = R.drawable.img_flight_search_hero_1798222577363),
-            contentDescription = "Commercial jetliner cruising above golden clouds at sunset",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = if (isVideoPrepared) 0f else 0.85f }
-                .testTag("splash_realistic_hero_image")
-        )
+        val isCompactHeight = maxHeight < 520.dp
 
-        // Full-screen 4K opening video layer
-        if (!videoFailed) {
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("splash_opening_video_view"),
-                factory = { viewCtx ->
-                    TextureView(viewCtx).apply {
-                        val textureViewRef = this
-                        isOpaque = false
-                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
-                            private var boundSurface: Surface? = null
-
-                            override fun onSurfaceTextureAvailable(
-                                surfaceTexture: SurfaceTexture,
-                                width: Int,
-                                height: Int
-                            ) {
-                                val surface = Surface(surfaceTexture)
-                                boundSurface = surface
-                                runCatching {
-                                    mediaPlayer?.release()
-                                    val player = MediaPlayer().apply {
-                                        setAudioAttributes(
-                                            AudioAttributes.Builder()
-                                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
-                                                .build()
-                                        )
-                                        setDataSource(viewCtx, videoUri)
-                                        setSurface(surface)
-                                        isLooping = false
-                                        setOnErrorListener { _, _, _ ->
-                                            videoFailed = true
-                                            true
-                                        }
-                                        setOnCompletionListener {
-                                            finishOnce()
-                                        }
-                                        setOnPreparedListener { mp ->
-                                            isVideoPrepared = true
-                                            val vol = if (currentIsMuted) 0f else 1f
-                                            mp.setVolume(vol, vol)
-                                            applySplashCenterCrop(
-                                                textureView = textureViewRef,
-                                                videoWidth = mp.videoWidth,
-                                                videoHeight = mp.videoHeight,
-                                                viewWidth = width,
-                                                viewHeight = height
-                                            )
-                                            if (!hasFinished) {
-                                                mp.start()
-                                            }
-                                        }
-                                        setOnVideoSizeChangedListener { _, vw, vh ->
-                                            applySplashCenterCrop(
-                                                textureView = textureViewRef,
-                                                videoWidth = vw,
-                                                videoHeight = vh,
-                                                viewWidth = textureViewRef.width,
-                                                viewHeight = textureViewRef.height
-                                            )
-                                        }
-                                        prepareAsync()
-                                    }
-                                    mediaPlayer = player
-                                }.onFailure {
-                                    videoFailed = true
-                                }
-                            }
-
-                            override fun onSurfaceTextureSizeChanged(
-                                surfaceTexture: SurfaceTexture,
-                                width: Int,
-                                height: Int
-                            ) {
-                                val mp = mediaPlayer ?: return
-                                if (isVideoPrepared) {
-                                    applySplashCenterCrop(
-                                        textureView = textureViewRef,
-                                        videoWidth = mp.videoWidth,
-                                        videoHeight = mp.videoHeight,
-                                        viewWidth = width,
-                                        viewHeight = height
-                                    )
-                                }
-                            }
-
-                            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
-                                runCatching {
-                                    mediaPlayer?.let { mp ->
-                                        if (mp.isPlaying) mp.stop()
-                                        mp.release()
-                                    }
-                                }
-                                mediaPlayer = null
-                                isVideoPrepared = false
-                                boundSurface?.release()
-                                boundSurface = null
-                                return true
-                            }
-
-                            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
-                        }
-                    }
-                }
-            )
-        }
-
-        // Bottom atmospheric vignette keeping the bottom-center brand lockup razor sharp
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0xFF020611).copy(alpha = 0.28f),
-                        0.50f to Color.Transparent,
-                        0.72f to Color(0xFF020611).copy(alpha = 0.56f),
-                        1.0f to Color(0xFF020409).copy(alpha = 0.90f)
-                    )
-                )
-        )
-
-        // Subtle mute toggle in top-right (48.dp touch target)
-        IconButton(
-            onClick = { isMuted = !isMuted },
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 12.dp, end = 14.dp)
-                .minimumInteractiveComponentSize()
-                .clip(CircleShape)
-                .background(Color(0xFF060C18).copy(alpha = 0.62f))
-                .border(0.8.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                .testTag("splash_sound_toggle_button")
-        ) {
-            Icon(
-                imageVector = if (isMuted) {
-                    Icons.AutoMirrored.Rounded.VolumeOff
-                } else {
-                    Icons.AutoMirrored.Rounded.VolumeUp
-                },
-                contentDescription = if (isMuted) "Unmute opening video" else "Mute opening video",
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        // Bottom-center lockup: App Name -> Motto -> Version
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 28.dp)
-                .graphicsLayer { alpha = brandAlpha }
-                .testTag("splash_brand_finale"),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Bottom
+                .fillMaxSize()
+                .safeDrawingPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                text = "WorldPulse",
-                style = MaterialTheme.typography.displayMedium.copy(
-                    fontWeight = FontWeight.Black,
-                    fontSize = 40.sp,
-                    letterSpacing = (-0.8).sp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(Color.White, Color(0xFFBAE6FD), Color.White)
-                    )
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.testTag("splash_app_name")
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = "Track Live. Fly Smarter. Travel Connected.",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.5.sp,
-                    letterSpacing = 0.35.sp
-                ),
-                color = Color(0xFFFDE68A),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.testTag("splash_tagline")
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Box(
+            // Minimal top-right sound toggle kept outside the video area
+            Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(Color(0xFF0E2236).copy(alpha = 0.80f))
-                    .border(
-                        width = 0.9.dp,
-                        color = Color(0xFF5AC8FA).copy(alpha = 0.52f),
-                        shape = RoundedCornerShape(percent = 50)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { isMuted = !isMuted },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(CircleShape)
+                        .background(Color(0xFF0B1220))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                        .testTag("splash_sound_toggle_button")
+                ) {
+                    Icon(
+                        imageVector = if (isMuted) {
+                            Icons.AutoMirrored.Rounded.VolumeOff
+                        } else {
+                            Icons.AutoMirrored.Rounded.VolumeUp
+                        },
+                        contentDescription = if (isMuted) "Unmute opening video" else "Mute opening video",
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp)
                     )
-                    .padding(horizontal = 14.dp, vertical = 5.dp)
-                    .testTag("splash_app_version")
+                }
+            }
+
+            // Full uncropped 4K opening video container (never covered by text or dark vignettes)
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val ratio = videoAspectRatio.coerceIn(0.5f, 2.5f)
+                val availW = maxWidth
+                val availH = maxHeight
+                val fitWidth = if (availW / availH > ratio) availH * ratio else availW
+                val fitHeight = fitWidth / ratio
+
+                Box(
+                    modifier = Modifier
+                        .size(width = fitWidth, height = fitHeight),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!isVideoPrepared || videoFailed) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_flight_search_hero_1798222577363),
+                            contentDescription = "Commercial jetliner on illuminated runway",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("splash_realistic_hero_image")
+                        )
+                    }
+
+                    if (!videoFailed) {
+                        AndroidView(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("splash_opening_video_view"),
+                            factory = { viewCtx ->
+                                TextureView(viewCtx).apply {
+                                    val textureViewRef = this
+                                    isOpaque = false
+                                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                        private var boundSurface: Surface? = null
+
+                                        override fun onSurfaceTextureAvailable(
+                                            surfaceTexture: SurfaceTexture,
+                                            width: Int,
+                                            height: Int
+                                        ) {
+                                            val surface = Surface(surfaceTexture)
+                                            boundSurface = surface
+                                            runCatching {
+                                                mediaPlayer?.release()
+                                                val player = MediaPlayer().apply {
+                                                    setAudioAttributes(
+                                                        AudioAttributes.Builder()
+                                                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                                                            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                                                            .build()
+                                                    )
+                                                    setDataSource(viewCtx, videoUri)
+                                                    setSurface(surface)
+                                                    isLooping = false
+                                                    setOnErrorListener { _, _, _ ->
+                                                        videoFailed = true
+                                                        true
+                                                    }
+                                                    setOnCompletionListener {
+                                                        finishOnce()
+                                                    }
+                                                    setOnPreparedListener { mp ->
+                                                        val vw = mp.videoWidth
+                                                        val vh = mp.videoHeight
+                                                        if (vw > 0 && vh > 0) {
+                                                            videoAspectRatio = vw.toFloat() / vh.toFloat()
+                                                        }
+                                                        isVideoPrepared = true
+                                                        val vol = if (currentIsMuted) 0f else 1f
+                                                        mp.setVolume(vol, vol)
+                                                        textureViewRef.setTransform(Matrix())
+                                                        if (!hasFinished) {
+                                                            mp.start()
+                                                        }
+                                                    }
+                                                    setOnVideoSizeChangedListener { _, vw, vh ->
+                                                        if (vw > 0 && vh > 0) {
+                                                            videoAspectRatio = vw.toFloat() / vh.toFloat()
+                                                        }
+                                                        textureViewRef.setTransform(Matrix())
+                                                    }
+                                                    prepareAsync()
+                                                }
+                                                mediaPlayer = player
+                                            }.onFailure {
+                                                videoFailed = true
+                                            }
+                                        }
+
+                                        override fun onSurfaceTextureSizeChanged(
+                                            surfaceTexture: SurfaceTexture,
+                                            width: Int,
+                                            height: Int
+                                        ) {
+                                            textureViewRef.setTransform(Matrix())
+                                        }
+
+                                        override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                                            runCatching {
+                                                mediaPlayer?.let { mp ->
+                                                    if (mp.isPlaying) mp.stop()
+                                                    mp.release()
+                                                }
+                                            }
+                                            mediaPlayer = null
+                                            isVideoPrepared = false
+                                            boundSurface?.release()
+                                            boundSurface = null
+                                            return true
+                                        }
+
+                                        override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Middle-bottom branding cleanly below the video (never covers the video):
+            // First App Name -> Motto -> Version in bigger, high-contrast typography
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = 20.dp,
+                        vertical = if (isCompactHeight) 10.dp else 22.dp
+                    )
+                    .graphicsLayer { alpha = brandAlpha }
+                    .testTag("splash_brand_finale"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom
             ) {
                 Text(
-                    text = "v${BuildConfig.VERSION_NAME}",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp,
-                        letterSpacing = 0.6.sp
+                    text = "WorldPulse",
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        fontSize = if (isCompactHeight) 36.sp else 48.sp,
+                        letterSpacing = (-1.0).sp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color.White, Color(0xFFBAE6FD), Color.White)
+                        )
                     ),
-                    color = Color(0xFF8AD8FF)
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("splash_app_name")
                 )
+
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
+
+                Text(
+                    text = "Track Live. Fly Smarter. Travel Connected.",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (isCompactHeight) 15.sp else 19.sp,
+                        lineHeight = if (isCompactHeight) 20.sp else 25.sp,
+                        letterSpacing = 0.35.sp
+                    ),
+                    color = Color(0xFFFDE68A),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("splash_tagline")
+                )
+
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 12.dp))
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(Color(0xFF0E2236))
+                        .border(
+                            width = 1.dp,
+                            color = Color(0xFF5AC8FA).copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(percent = 50)
+                        )
+                        .padding(
+                            horizontal = if (isCompactHeight) 14.dp else 18.dp,
+                            vertical = if (isCompactHeight) 5.dp else 7.dp
+                        )
+                        .testTag("splash_app_version")
+                ) {
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = if (isCompactHeight) 14.sp else 17.sp,
+                            letterSpacing = 0.8.sp
+                        ),
+                        color = Color(0xFF8AD8FF)
+                    )
+                }
             }
         }
     }
-}
-
-private fun applySplashCenterCrop(
-    textureView: TextureView,
-    videoWidth: Int,
-    videoHeight: Int,
-    viewWidth: Int,
-    viewHeight: Int
-) {
-    if (videoWidth <= 0 || videoHeight <= 0 || viewWidth <= 0 || viewHeight <= 0) return
-    val viewRatio = viewWidth.toFloat() / viewHeight.toFloat()
-    val videoRatio = videoWidth.toFloat() / videoHeight.toFloat()
-    val scaleX: Float
-    val scaleY: Float
-    if (videoRatio > viewRatio) {
-        scaleX = videoRatio / viewRatio
-        scaleY = 1f
-    } else {
-        scaleX = 1f
-        scaleY = viewRatio / videoRatio
-    }
-    val matrix = Matrix().apply {
-        setScale(scaleX, scaleY, viewWidth / 2f, viewHeight / 2f)
-    }
-    textureView.setTransform(matrix)
 }
