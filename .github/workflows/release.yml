@@ -234,6 +234,37 @@ jobs:
             echo "USE_STABLE_DEBUG_RESIGN=true" >> "$GITHUB_ENV"
           fi
 
+      - name: Cache Robolectric runtime jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml', 'app/src/test/resources/robolectric.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-robolectric-
+
+      - name: Pre-fetch Robolectric Android 16 jar from Google mirror
+        run: |
+          ROBO_GROUP="org/robolectric/android-all-instrumented/16-robolectric-13921718-i7"
+          ROBO_JAR="android-all-instrumented-16-robolectric-13921718-i7.jar"
+          ROBO_POM="android-all-instrumented-16-robolectric-13921718-i7.pom"
+          DEST_DIR="$HOME/.m2/repository/$ROBO_GROUP"
+          mkdir -p "$DEST_DIR"
+          for FILE in "$ROBO_POM" "$ROBO_JAR"; do
+            if [ ! -s "$DEST_DIR/$FILE" ]; then
+              for BASE in \
+                "https://maven-central.storage-download.googleapis.com/maven2" \
+                "https://repo.maven.apache.org/maven2" \
+                "https://repo1.maven.org/maven2"; do
+                echo "Fetching $FILE from $BASE..."
+                if curl -fsSL --retry 4 --retry-delay 5 "$BASE/$ROBO_GROUP/$FILE" -o "$DEST_DIR/$FILE.tmp"; then
+                  mv "$DEST_DIR/$FILE.tmp" "$DEST_DIR/$FILE"
+                  break
+                fi
+                rm -f "$DEST_DIR/$FILE.tmp"
+              done
+            fi
+          done
+
       - name: Run unit tests
         run: |
           for attempt in 1 2 3; do

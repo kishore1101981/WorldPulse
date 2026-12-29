@@ -94,6 +94,12 @@ android {
       isIncludeAndroidResources = true
       all {
         it.maxHeapSize = "1024m"
+        System.getProperties().forEach { k, v ->
+          val key = k.toString()
+          if (key.startsWith("robolectric.")) {
+            it.systemProperty(key, v.toString())
+          }
+        }
         it.testLogging {
           events("failed", "skipped")
           exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
