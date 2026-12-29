@@ -41,7 +41,6 @@ class QuickPocketRepository(
     val groupMembersFlow: Flow<List<String>> = preferences.groupMembersFlow
     val appThemeFlow: Flow<String> = preferences.appThemeFlow
     val appearanceModeFlow: Flow<String> = preferences.appearanceModeFlow
-    val secretUnlockedFlow: Flow<Boolean> = preferences.secretUnlockedFlow
     val monthEndAutoEnabledFlow: Flow<Boolean> = preferences.monthEndAutoEnabledFlow
 
     fun observeDailyTotal(): Flow<Double> = expenseDao.observeDailyTotal(startOfTodayMillis())
@@ -372,7 +371,6 @@ class QuickPocketRepository(
     fun getSavedAppearanceModeSync(): String = preferences.getSavedAppearanceModeSync()
     suspend fun setAppTheme(themeId: String) = preferences.setAppTheme(themeId)
     suspend fun setAppearanceMode(modeId: String) = preferences.setAppearanceMode(modeId)
-    suspend fun unlockSecretTheme() = preferences.unlockSecretTheme()
     suspend fun setMonthEndAutoEnabled(enabled: Boolean) = preferences.setMonthEndAutoEnabled(enabled)
 
     companion object {

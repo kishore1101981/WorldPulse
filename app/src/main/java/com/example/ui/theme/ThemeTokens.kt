@@ -20,7 +20,7 @@ data class GlanceThemeTokens(
 
 /**
  * Theme-specific design tokens exposed via [LocalTravelThemeTokens].
- * Tuned distinctly for each of the 20 WorldPulse themes (including 8 Glass Effect packs).
+ * Tuned distinctly for each of the 21 WorldPulse themes (including 9 Glass Effect packs).
  */
 @Immutable
 data class TravelThemeTokens(
@@ -120,6 +120,7 @@ fun resolveThemeTokens(
         AppTheme.NEUMORPHISM,
         AppTheme.MINIMALIST_FLAT,
         AppTheme.OLED_DARK -> 20.dp
+        AppTheme.ORBIT_HUD -> 22.dp
         AppTheme.EDITORIAL_MAGAZINE,
         AppTheme.CORPORATE_FINTECH,
         AppTheme.MONOCHROME -> 16.dp
@@ -130,6 +131,7 @@ fun resolveThemeTokens(
 
     val chipShape = when (theme) {
         AppTheme.NEO_BRUTALISM -> RoundedCornerShape(6.dp)
+        AppTheme.ORBIT_HUD -> RoundedCornerShape(12.dp)
         AppTheme.CYBERPUNK_NEON,
         AppTheme.RETRO_Y2K -> RoundedCornerShape(10.dp)
         AppTheme.EDITORIAL_MAGAZINE,
@@ -139,6 +141,7 @@ fun resolveThemeTokens(
 
     val borderWidth = when (theme) {
         AppTheme.NEO_BRUTALISM -> 3.dp
+        AppTheme.ORBIT_HUD -> 1.25.dp
         AppTheme.CYBERPUNK_NEON,
         AppTheme.RETRO_Y2K -> 1.2.dp
         AppTheme.GLASSMORPHISM,
@@ -155,6 +158,7 @@ fun resolveThemeTokens(
 
     val borderColor = when {
         theme == AppTheme.NEO_BRUTALISM -> if (isDark) colorScheme.primary else Color.Black
+        theme == AppTheme.ORBIT_HUD -> Color(0xFF38BDF8).copy(alpha = if (isDark) 0.72f else 0.50f)
         theme == AppTheme.CYBERPUNK_NEON -> colorScheme.primary.copy(alpha = if (isDark) 0.58f else 0.42f)
         theme == AppTheme.RETRO_Y2K -> colorScheme.secondary.copy(alpha = 0.50f)
         theme.isGlassEffect -> if (isDark) Color.White.copy(alpha = 0.24f) else colorScheme.primary.copy(alpha = 0.28f)

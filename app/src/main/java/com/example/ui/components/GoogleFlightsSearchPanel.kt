@@ -1440,6 +1440,10 @@ fun GoogleFlightsSearchPanel(
             cabinClass = cabinClass,
             initialQuote = liveQuote,
             onQuoteUpdated = { liveQuote = it },
+            onChangeDestination = { alt ->
+                destinationAirport = alt
+                fareRefreshNonce++
+            },
             onDismiss = { showInAppResults = false },
             onBranchToConvert = onBranchToConvert,
             onBranchToTranslate = onBranchToTranslate

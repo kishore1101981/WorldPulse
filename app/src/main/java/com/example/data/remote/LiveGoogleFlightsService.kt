@@ -117,7 +117,9 @@ data class LiveRouteQuote(
     val googleFlightsUrl: String,
     val startingBenchmarkPriceLocal: Int = lowestPriceLocal,
     val startingBenchmarkLabel: String = "Cheapest from $currencySymbol$lowestPriceLocal",
-    val aggregatorComparison: List<AggregatorPriceQuote> = emptyList()
+    val aggregatorComparison: List<AggregatorPriceQuote> = emptyList(),
+    val filteredDetourCount: Int = 0,
+    val verificationSummary: String = ""
 )
 
 private data class CorridorCarrierSpec(
@@ -550,14 +552,25 @@ object LiveGoogleFlightsService {
                 if (offer != null) {
                     extractedOffers.add(offer)
                 }
-                if (extractedOffers.size >= 10) break
+                if (extractedOffers.size >= 24) break
             }
-            if (extractedOffers.size >= 10) break
+            if (extractedOffers.size >= 24) break
         }
 
         if (extractedOffers.isEmpty()) return null
 
-        val sortedOffers = extractedOffers.sortedBy { it.priceLocal }
+        val sensibleOffers = extractedOffers.filter { offer ->
+            isOfferGeographicallySensible(
+                origin = origin,
+                dest = dest,
+                directDistanceKm = distanceKm,
+                offer = offer
+            )
+        }
+        val filteredDetourCount = (extractedOffers.size - sensibleOffers.size).coerceAtLeast(0)
+        val retainedOffers = if (sensibleOffers.isNotEmpty()) sensibleOffers else extractedOffers
+
+        val sortedOffers = retainedOffers.sortedBy { it.priceLocal }
         val lowestLocal = sortedOffers.minOf { it.priceLocal }
         val lowestUsd = (lowestLocal / usdRate.coerceAtLeast(0.01)).roundToInt().coerceAtLeast(1)
 
@@ -575,6 +588,13 @@ object LiveGoogleFlightsService {
         val liveComparisons = listOf(
             AggregatorPriceQuote("Google Flights", lowestLocal, "Live Google Index", "Verified")
         )
+        val summaryText = buildString {
+            append("Verified online via Google Flights (${sortedOffers.size} route${if (sortedOffers.size == 1) "" else "s"}")
+            if (filteredDetourCount > 0) {
+                append(", $filteredDetourCount extreme detour${if (filteredDetourCount == 1) "" else "s"} hidden")
+            }
+            append(")")
+        }
         return LiveRouteQuote(
             originIata = origin.iata,
             destIata = dest.iata,
@@ -603,7 +623,9 @@ object LiveGoogleFlightsService {
             googleFlightsUrl = googleUrl,
             startingBenchmarkPriceLocal = lowestLocal,
             startingBenchmarkLabel = "Cheapest from ${currency.symbol}$lowestLocal",
-            aggregatorComparison = liveComparisons
+            aggregatorComparison = liveComparisons,
+            filteredDetourCount = filteredDetourCount,
+            verificationSummary = summaryText
         )
     }
 
@@ -667,7 +689,10 @@ object LiveGoogleFlightsService {
         if (legsJson.isEmpty()) return null
 
         val parsedLegs = mutableListOf<LiveFlightLeg>()
-        var primaryCode = summary.arrAt(1)?.strAt(0).orEmpty()
+        val rawSummaryCode = summary.arrAt(1)?.strAt(0).orEmpty().trim()
+        var primaryCode = rawSummaryCode.takeIf { it.length in 2..3 && it.all { c -> c.isLetterOrDigit() } }
+            ?.uppercase(Locale.ROOT)
+            .orEmpty()
         var totalDurMinutes = summary.intAt(9, 0)
 
         for (lIdx in legsJson.indices) {
@@ -679,11 +704,16 @@ object LiveGoogleFlightsService {
             val legDur = legArr.intAt(11, 0)
             val aircraft = legArr.strAt(17).ifBlank { "Commercial Jet" }
             val flightInfo = legArr.arrAt(22)
-            val legCarrierCode = flightInfo?.strAt(0).orEmpty().ifBlank { primaryCode }
-            val legNum = flightInfo?.strAt(1).orEmpty()
-            val legAirlineName = flightInfo?.strAt(3).orEmpty()
+            val rawLegCode = flightInfo?.strAt(0).orEmpty().trim()
+            val rawLegName = flightInfo?.strAt(3).orEmpty().trim()
+            val validLegIata = rawLegCode.takeIf { it.length in 2..3 && it.all { c -> c.isLetterOrDigit() } }
+                ?.uppercase(Locale.ROOT)
+                ?: iataForAirlineName(rawLegName.ifBlank { rawLegCode })
+            val legCarrierCode = validLegIata.ifBlank { primaryCode }
+            val legNum = flightInfo?.strAt(1).orEmpty().trim()
+            val legAirlineName = rawLegName
                 .ifBlank { airlineDisplayName(legCarrierCode) }
-            if (primaryCode.isBlank()) primaryCode = legCarrierCode
+            if (primaryCode.isBlank() && legCarrierCode.isNotBlank()) primaryCode = legCarrierCode
 
             val depStr = formatHourMinArray(depTimeArr)
             val arrStr = formatHourMinArray(arrTimeArr)
@@ -692,7 +722,7 @@ object LiveGoogleFlightsService {
             )
             parsedLegs.add(
                 LiveFlightLeg(
-                    flightNumber = if (legNum.isNotBlank()) "$legCarrierCode $legNum" else legCarrierCode,
+                    flightNumber = if (legNum.isNotBlank() && legCarrierCode.isNotBlank()) "$legCarrierCode $legNum" else legCarrierCode,
                     airline = legAirlineName,
                     fromIata = fromCode,
                     toIata = toCode,
@@ -728,7 +758,13 @@ object LiveGoogleFlightsService {
         val airlineNames = parsedLegs.map { it.airline }.distinct()
         val displayAirline = airlineNames.first()
         val airlineSummary = airlineNames.joinToString(" + ")
-        val codeClean = primaryCode.ifBlank { "FL" }.take(3).uppercase(Locale.ROOT)
+        val resolvedFromName = iataForAirlineName(displayAirline)
+            .ifBlank { iataForAirlineName(rawSummaryCode) }
+        val codeClean = when {
+            primaryCode.length in 2..3 && primaryCode.all { it.isLetterOrDigit() } -> primaryCode.uppercase(Locale.ROOT)
+            resolvedFromName.isNotBlank() -> resolvedFromName
+            else -> rawSummaryCode.ifBlank { displayAirline }.ifBlank { "FL" }.take(2).uppercase(Locale.ROOT)
+        }
         val (bgArgb, fgArgb) = airlineBadgePalette(codeClean)
 
         val co2Arr = summary.arrAt(22)
@@ -1224,6 +1260,37 @@ object LiveGoogleFlightsService {
     }
 
     /**
+     * Validates parsed live Google Flights connecting itineraries so backward extreme detours
+     * (e.g. MAA -> DXB -> DMK on Emirates + flydubai, ~7,840 km for a 2,212 km trip) are excluded
+     * when direct or corridor-aligned routes exist.
+     */
+    internal fun isOfferGeographicallySensible(
+        origin: AirportMeta,
+        dest: AirportMeta,
+        directDistanceKm: Int,
+        offer: LiveFlightOffer
+    ): Boolean {
+        if (offer.isNonstop || offer.legs.size <= 1) return true
+        val maxAllowedKm = maxOf(directDistanceKm * 1.48, directDistanceKm + 1250.0)
+        val intermediateHubs = offer.legs.dropLast(1).mapNotNull { leg ->
+            leg.toIata.takeIf { it.isNotBlank() && !it.equals(origin.iata, true) && !it.equals(dest.iata, true) }
+        }
+        for (hubCode in intermediateHubs) {
+            if (!isGeographicallySensibleHub(origin, dest, hubCode, directDistanceKm)) {
+                return false
+            }
+        }
+        var totalFlownKm = 0.0
+        for (leg in offer.legs) {
+            val fromAp = LiveFlightRadarService.knownAirports.firstOrNull { it.iata.equals(leg.fromIata, true) }
+            val toAp = LiveFlightRadarService.knownAirports.firstOrNull { it.iata.equals(leg.toIata, true) }
+            if (fromAp == null || toAp == null) return true
+            totalFlownKm += LiveFlightRadarService.haversineKm(fromAp.lat, fromAp.lon, toAp.lat, toAp.lon)
+        }
+        return totalFlownKm <= maxAllowedKm
+    }
+
+    /**
      * Real-world corridor economy one-way baseline (USD) matching Google Flights market tiers.
      * E.g., India <-> Thailand (~2,212 km) averages ~$108 one-way / ~$196–$235 round-trip (~₹16.8k–₹21.5k on Thai AirAsia FD).
      */
@@ -1591,12 +1658,15 @@ object LiveGoogleFlightsService {
         "SQ" -> "Singapore Airlines"
         "TR" -> "Scoot"
         "EK" -> "Emirates"
+        "FZ" -> "flydubai"
         "QR" -> "Qatar Airways"
         "EY" -> "Etihad Airways"
         "TK" -> "Turkish Airlines"
         "LH" -> "Lufthansa"
         "BA" -> "British Airways"
         "QP" -> "Akasa Air"
+        "SL" -> "Thai Lion Air"
+        "DD" -> "Nok Air"
         "GA" -> "Garuda Indonesia"
         "PR" -> "Philippine Airlines"
         "5J" -> "Cebu Pacific"
@@ -1610,14 +1680,46 @@ object LiveGoogleFlightsService {
         else -> code.uppercase(Locale.ROOT)
     }
 
+    private fun iataForAirlineName(name: String): String = when (name.trim().lowercase(Locale.ROOT)) {
+        "thai airasia" -> "FD"
+        "airasia" -> "AK"
+        "indigo" -> "6E"
+        "air india" -> "AI"
+        "air india express" -> "IX"
+        "thai airways" -> "TG"
+        "thai lion air" -> "SL"
+        "thai vietjet air" -> "VZ"
+        "bangkok airways" -> "PG"
+        "nok air" -> "DD"
+        "emirates" -> "EK"
+        "flydubai" -> "FZ"
+        "qatar airways" -> "QR"
+        "etihad airways" -> "EY"
+        "singapore airlines" -> "SQ"
+        "scoot" -> "TR"
+        "malaysia airlines" -> "MH"
+        "batik air malaysia" -> "OD"
+        "batik air" -> "ID"
+        "srilankan airlines" -> "UL"
+        "turkish airlines" -> "TK"
+        "lufthansa" -> "LH"
+        "british airways" -> "BA"
+        "akasa air" -> "QP"
+        "cathay pacific" -> "CX"
+        "delta air lines" -> "DL"
+        "united airlines" -> "UA"
+        "american airlines" -> "AA"
+        else -> ""
+    }
+
     private fun airlineBadgePalette(code: String): Pair<Long, Long> = when (code.uppercase(Locale.ROOT)) {
-        "FD", "AK", "TK", "IX" -> 0xFFDC2626L to 0xFFFFFFFFL
+        "FD", "AK", "TK", "IX", "SL" -> 0xFFDC2626L to 0xFFFFFFFFL
         "6E", "LH", "PR", "AM" -> 0xFF1E3A8AL to 0xFFFFFFFFL
         "AI", "EK", "DL" -> 0xFF991B1BL to 0xFFFFFFFFL
-        "TG", "OD", "ID", "Y4" -> 0xFF6D28D9L to 0xFFFFFFFFL
+        "TG", "OD", "ID", "Y4", "VZ" -> 0xFF6D28D9L to 0xFFFFFFFFL
         "SQ" -> 0xFFB45309L to 0xFFFFFFFFL
-        "TR", "5J" -> 0xFFCA8A04L to 0xFF111827L
-        "MH", "PG", "GA", "UA", "MS", "WN" -> 0xFF0369A1L to 0xFFFFFFFFL
+        "TR", "5J", "DD" -> 0xFFCA8A04L to 0xFF111827L
+        "MH", "PG", "GA", "UA", "MS", "WN", "FZ" -> 0xFF0369A1L to 0xFFFFFFFFL
         "QR" -> 0xFF6B213AL to 0xFFFFFFFFL
         "CX", "SV" -> 0xFF0F766EL to 0xFFFFFFFFL
         else -> 0xFF334155L to 0xFFFFFFFFL

@@ -38,6 +38,7 @@ object ThemeLauncherIconManager {
         AppTheme.ILLUSTRATED_STORYTELLING -> "com.example.LauncherCanisMajor"
 
         AppTheme.OLED_DARK,
+        AppTheme.ORBIT_HUD,
         AppTheme.MONOCHROME,
         AppTheme.GLASS_OBSIDIAN_SMOKE -> "com.example.LauncherSapphire"
 

@@ -228,8 +228,7 @@ object AppUpdateNotifier {
     }
 
     /**
-     * Fetches published GitHub releases (newest first) for downgrade selection
-     * and automatic Easter Egg timeline incorporation.
+     * Fetches published GitHub releases (newest first) for downgrade selection.
      */
     suspend fun fetchAllReleases(limit: Int = 30): List<ReleaseInfo> = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null

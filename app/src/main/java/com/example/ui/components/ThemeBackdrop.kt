@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import com.example.ui.theme.AppTheme
 
 /**
@@ -27,6 +29,33 @@ fun ThemeAnimatedBackdrop(
         themeOption == AppTheme.RETRO_Y2K
 
     when {
+        themeOption == AppTheme.ORBIT_HUD -> {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(bgColor)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF020713),
+                                bgColor,
+                                Color(0xFF072347).copy(alpha = if (isLightOverride) 0.20f else 0.72f)
+                            )
+                        )
+                    )
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF38BDF8).copy(alpha = if (isLightOverride) 0.14f else 0.28f),
+                                Color(0xFF1D4ED8).copy(alpha = if (isLightOverride) 0.06f else 0.16f),
+                                Color.Transparent
+                            ),
+                            center = androidx.compose.ui.geometry.Offset(540f, 1950f),
+                            radius = 1200f
+                        )
+                    )
+            )
+        }
         hasMeshGradient -> {
             Box(
                 modifier = modifier

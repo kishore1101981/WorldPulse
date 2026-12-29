@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -35,13 +37,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.R
 import com.example.ui.theme.AppThemeOption
 
 enum class BrandLogoModel {
@@ -95,10 +100,13 @@ fun BrandHeaderBar(
             )
             .border(
                 width = if (themeOption == AppThemeOption.NEO_BRUTALISM) 2.5.dp
+                else if (themeOption == AppThemeOption.ORBIT_HUD) 1.25.dp
                 else if (themeOption.isGlassEffect) 1.1.dp
                 else 0.9.dp,
                 color = if (themeOption == AppThemeOption.NEO_BRUTALISM) {
                     if (isLight) Color.Black else Color.White
+                } else if (themeOption == AppThemeOption.ORBIT_HUD) {
+                    Color(0xFF38BDF8).copy(alpha = if (isLight) 0.55f else 0.72f)
                 } else if (isMono) {
                     if (isLight) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.16f)
                 } else if (themeOption.isGlassEffect) {
@@ -122,15 +130,50 @@ fun BrandHeaderBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = 18.dp,
+                    start = 10.dp,
                     end = 10.dp,
-                    top = if (compactLandscape) 4.dp else 8.dp,
+                    top = if (compactLandscape) 4.dp else 7.dp,
                     bottom = if (compactLandscape) 4.dp else 6.dp
                 ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // New Screenshot-2 golden orbit-jet app emblem
+            val logoSize = if (compactLandscape) 32.dp else 38.dp
+            Box(
+                modifier = Modifier
+                    .padding(end = 9.dp)
+                    .size(logoSize)
+                    .clip(CircleShape)
+                    .background(Color(0xFF040D1A))
+                    .border(
+                        width = 1.3.dp,
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color(0xFFFBBF24), Color(0xFF38BDF8), Color(0xFFFDE68A))
+                        ),
+                        shape = CircleShape
+                    )
+                    .testTag("brand_header_app_logo"),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
+                    contentDescription = "WorldPulse emblem",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
             Column(modifier = Modifier.weight(1f)) {
+                val titleBrush = when {
+                    isMono -> null
+                    themeOption == AppThemeOption.ORBIT_HUD || !isLight -> Brush.linearGradient(
+                        colors = listOf(Color.White, Color(0xFF7DD3FC), Color(0xFFFDE68A))
+                    )
+                    else -> Brush.linearGradient(
+                        colors = listOf(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary)
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -149,14 +192,16 @@ fun BrandHeaderBar(
                             .testTag("brand_title_tap_target"),
                         contentAlignment = Alignment.CenterStart
                     ) {
+                        val baseTitleStyle = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-0.7).sp,
+                            fontSize = if (compactLandscape) 20.sp else 24.sp,
+                            brush = titleBrush
+                        )
                         if (isMono) {
                             Text(
                                 text = "WorldPulse",
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.9).sp,
-                                    fontSize = if (compactLandscape) 22.sp else 27.sp
-                                ),
+                                style = baseTitleStyle,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 modifier = Modifier.testTag("brand_title_worldpulse")
@@ -165,13 +210,9 @@ fun BrandHeaderBar(
                             SeasonalBrandTitle(
                                 text = "WorldPulse",
                                 event = seasonalEvent,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = (-0.9).sp,
-                                    fontSize = if (compactLandscape) 22.sp else 27.sp
-                                ),
+                                style = baseTitleStyle,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                ornamentSize = if (compactLandscape) 15.dp else 19.dp,
+                                ornamentSize = if (compactLandscape) 14.dp else 17.dp,
                                 offsetX = (-5).dp,
                                 offsetY = if (compactLandscape) (-5).dp else (-7).dp,
                                 textTestTag = "brand_title_worldpulse"
@@ -194,11 +235,14 @@ fun BrandHeaderBar(
                             modifier = Modifier
                                 .size(4.5.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
+                                .background(
+                                    if (themeOption == AppThemeOption.ORBIT_HUD) Color(0xFFFBBF24)
+                                    else MaterialTheme.colorScheme.primary
+                                )
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "Track Live • Fly Smarter • Travel Connected • ",
+                            text = "YOUR WORLD. ONE APP. • Track Live • Fly Smarter • Travel Connected • ",
                             maxLines = 1,
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = if (compactLandscape) 8.5.sp else 9.5.sp,
@@ -285,7 +329,7 @@ fun BrandHeaderBar(
                     }
                 }
 
-                // Version pill anchored at the very right of the bottom edge of the title bar
+                // Version pill anchored at the very right of the bottom edge of the title bar (tap to open Opening Page Easter Egg)
                 Surface(
                     shape = RoundedCornerShape(percent = 50),
                     color = MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.12f else 0.16f),

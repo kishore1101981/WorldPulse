@@ -252,6 +252,17 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
             waveAmplitudeDp = 5.8f,
             speedMillis = 2_400
         )
+        AppThemeOption.ORBIT_HUD -> ThemeUpdateVisuals(
+            backdropColor = Color(0xFF030A18),
+            waveColor = Color(0xFF38BDF8),
+            waveSecondaryColor = Color(0xFFFBBF24),
+            trackColor = Color(0xFF16426E).copy(alpha = 0.45f),
+            particleColor = Color(0xFF38BDF8).copy(alpha = 0.58f),
+            particleStyle = UpdateParticleStyle.SPARKLES,
+            waveCount = 18,
+            waveAmplitudeDp = 5.6f,
+            speedMillis = 2_200
+        )
     }
 }
 

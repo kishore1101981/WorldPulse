@@ -165,6 +165,7 @@ fun InAppFlightResultsDialog(
     cabinClass: FlightCabinClass,
     initialQuote: LiveRouteQuote? = null,
     onQuoteUpdated: (LiveRouteQuote) -> Unit = {},
+    onChangeDestination: (AirportMeta) -> Unit = {},
     onDismiss: () -> Unit,
     onBranchToConvert: (String) -> Unit = {},
     onBranchToTranslate: (String) -> Unit = {}
@@ -181,6 +182,13 @@ fun InAppFlightResultsDialog(
     }
     val isDomestic = remember(origin.country, destination.country) {
         origin.country.equals(destination.country, ignoreCase = true)
+    }
+    val sameCityAlternatives = remember(destination.iata, destination.city, origin.iata) {
+        LiveFlightRadarService.knownAirports.filter {
+            it.city.equals(destination.city, ignoreCase = true) &&
+                !it.iata.equals(destination.iata, ignoreCase = true) &&
+                !it.iata.equals(origin.iata, ignoreCase = true)
+        }
     }
 
     var refreshNonce by remember { mutableIntStateOf(0) }
@@ -636,7 +644,7 @@ fun InAppFlightResultsDialog(
                                             ) {
                                                 Text(
                                                     text = if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS) {
-                                                        "Google Live · ${quote.fetchedClockText}"
+                                                        "Online · Google Live · ${quote.fetchedClockText}"
                                                     } else {
                                                         "${quote.sourceLabel} · ${quote.fetchedClockText}"
                                                     },
@@ -654,9 +662,17 @@ fun InAppFlightResultsDialog(
                                             }
                                         }
 
+                                        if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS && quote.verificationSummary.isNotBlank()) {
+                                            Text(
+                                                text = quote.verificationSummary,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+
                                         AnimatedVisibility(visible = showPriceBreakdown) {
                                             Text(
-                                                text = "The least expensive ${if (isDomestic) "domestic" else "international"} fares for ${origin.iata}–${destination.iata} usually range between ${formatMoney(typicalFloor, currencyMeta.symbol)} and ${formatMoney(typicalCeil, currencyMeta.symbol)} for ${cabinClass.label} (${quote.currencyCode} at live FX). ${if (quote.dataSource != FareDataSource.LIVE_GOOGLE_FLIGHTS) "Tap Refresh above or Compare Live Ticketing on Web to confirm real-time carrier inventory." else "Verified directly against live Google Flights search."}",
+                                                text = "The least expensive ${if (isDomestic) "domestic" else "international"} fares for ${origin.iata}–${destination.iata} usually range between ${formatMoney(typicalFloor, currencyMeta.symbol)} and ${formatMoney(typicalCeil, currencyMeta.symbol)} for ${cabinClass.label} (${quote.currencyCode} at live FX). ${if (quote.dataSource != FareDataSource.LIVE_GOOGLE_FLIGHTS) "Tap Refresh above or Compare Live Ticketing on Web to confirm real-time carrier inventory." else "Verified live online via Google Flights HTML; extreme backward hub detours are automatically hidden when shorter direct or regional routes exist."}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -818,6 +834,63 @@ fun InAppFlightResultsDialog(
                                             )
                                         }
                                     )
+                                }
+                            }
+
+                            if (sameCityAlternatives.isNotEmpty()) {
+                                item(key = "same_city_airport_switcher") {
+                                    val alt = sameCityAlternatives.first()
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .border(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                RoundedCornerShape(16.dp)
+                                            )
+                                            .testTag("flight_results_alt_airport_card")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Looking for more ${destination.city} airlines?",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Check ${alt.name} (${alt.iata}) for additional carriers serving ${destination.city}.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onChangeDestination(alt)
+                                                },
+                                                shape = RoundedCornerShape(50),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("flight_results_switch_alt_airport")
+                                            ) {
+                                                Text(
+                                                    text = "Check ${alt.iata}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
 

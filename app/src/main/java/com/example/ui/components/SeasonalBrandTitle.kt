@@ -86,7 +86,7 @@ fun SeasonalBrandTitle(
         Text(
             text = text,
             style = style,
-            color = color,
+            color = if (style.brush != null) Color.Unspecified else color,
             textAlign = textAlign,
             modifier = Modifier.testTag(textTestTag)
         )

@@ -34,7 +34,6 @@ class CurrencyPreferences(private val context: Context) {
         val GROUP_MEMBERS = stringPreferencesKey("group_members_csv")
         val APP_THEME = stringPreferencesKey("app_theme_id")
         val APPEARANCE_MODE = stringPreferencesKey("appearance_mode_id")
-        val SECRET_UNLOCKED = booleanPreferencesKey("secret_theme_unlocked")
         val MONTH_END_AUTO_ENABLED = booleanPreferencesKey("month_end_auto_enabled")
     }
 
@@ -80,14 +79,10 @@ class CurrencyPreferences(private val context: Context) {
     }
 
     fun getSavedThemeIdSync(): String =
-        syncPrefs.getString(SYNC_KEY_THEME, "material_you") ?: "material_you"
+        syncPrefs.getString(SYNC_KEY_THEME, "orbit_hud") ?: "orbit_hud"
 
     fun getSavedAppearanceModeSync(): String =
         syncPrefs.getString(SYNC_KEY_APPEARANCE, "system") ?: "system"
-
-    val secretUnlockedFlow: Flow<Boolean> = context.quickPocketDataStore.data.map { prefs ->
-        prefs[Keys.SECRET_UNLOCKED] ?: false
-    }
 
     val monthEndAutoEnabledFlow: Flow<Boolean> = context.quickPocketDataStore.data.map { prefs ->
         prefs[Keys.MONTH_END_AUTO_ENABLED] ?: true
@@ -138,10 +133,6 @@ class CurrencyPreferences(private val context: Context) {
     suspend fun setAppearanceMode(modeId: String) {
         syncPrefs.edit().putString(SYNC_KEY_APPEARANCE, modeId).apply()
         context.quickPocketDataStore.edit { it[Keys.APPEARANCE_MODE] = modeId }
-    }
-
-    suspend fun unlockSecretTheme() {
-        context.quickPocketDataStore.edit { it[Keys.SECRET_UNLOCKED] = true }
     }
 
     suspend fun setMonthEndAutoEnabled(enabled: Boolean) {

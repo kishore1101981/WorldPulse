@@ -93,8 +93,8 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun travelThemeSystem_hasAll20UniqueThemes8GlassPacksAndGlobalAirports() {
-        assertEquals(20, AppTheme.entries.size)
+    fun travelThemeSystem_hasAll21UniqueThemes9GlassPacksAndGlobalAirports() {
+        assertEquals(21, AppTheme.entries.size)
         assertEquals(7, com.example.ui.theme.AppearanceMode.entries.size)
         assertTrue(
             AppTheme.entries.containsAll(
@@ -118,7 +118,8 @@ class GroupInviteCodecTest {
                     AppTheme.GLASS_OCEAN_ABYSS,
                     AppTheme.GLASS_ROSE_QUARTZ,
                     AppTheme.GLASS_EMERALD_AURORA,
-                    AppTheme.GLASS_SUNSET_AMBER
+                    AppTheme.GLASS_SUNSET_AMBER,
+                    AppTheme.ORBIT_HUD
                 )
             )
         )
@@ -376,21 +377,6 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun appEvolutionTimeline_spansV1ToCurrentBuildVersion() {
-        val entries = com.example.ui.components.AppEvolutionTimeline.entries
-        assertTrue("Expected full version history (>= 18 versions)", entries.size >= 18)
-        assertEquals("v1.0", entries.first().version)
-        assertEquals("v${BuildConfig.VERSION_NAME}", entries.last().version)
-        entries.forEach { e ->
-            assertTrue("Missing unique name for ${e.version}", e.uniqueName.isNotBlank())
-            assertTrue("Missing release date for ${e.version}", e.releaseDate.isNotBlank())
-            assertTrue("Missing new features for ${e.version}", e.newFeatures.isNotEmpty())
-            assertTrue("Missing improvements for ${e.version}", e.improvements.isNotEmpty())
-            assertTrue("Missing fixes for ${e.version}", e.fixes.isNotEmpty())
-        }
-    }
-
-    @Test
     fun liveGoogleFlights_thailandRouteCalibrationRejectsImpossibleDetoursAndUpdatesByDate() {
         val maa = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
         val dmk = LiveFlightRadarService.knownAirports.first { it.iata == "DMK" }
@@ -561,6 +547,105 @@ class GroupInviteCodecTest {
         assertEquals(21500, parsed.typicalLowLocal)
         assertEquals(46500, parsed.typicalHighLocal)
         assertEquals("high", parsed.priceTier)
+    }
+
+    @Test
+    fun liveGoogleFlights_filtersOutBackwardDubaiDetourOnIndiaToThailandAndFixesCarrierCodes() {
+        val maa = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
+        val dmk = LiveFlightRadarService.knownAirports.first { it.iata == "DMK" }
+        val lhr = LiveFlightRadarService.knownAirports.first { it.iata == "LHR" }
+        val bkk = LiveFlightRadarService.knownAirports.first { it.iata == "BKK" }
+        val depDate = java.time.LocalDate.of(2027, 1, 12)
+        val retDate = java.time.LocalDate.of(2027, 1, 17)
+
+        val maaToDmkWithDubaiDetourHtml = """
+            <html><head></head><body><script>
+            AF_initDataCallback({key: 'ds:1', hash: '9', data: [
+              null,
+              null,
+              [[
+                [[null, ["Thai AirAsia"], [
+                  [null, null, null, "MAA", null, null, "DMK", null, [23, 35], null, [4, 25], 200, null, null, null, null, null, "Airbus A320", null, null, null, null, ["FD", "154", null, "Thai AirAsia"]]
+                ], null, null, null, null, null, null, 200, null, null, null, null, null, null, null, null, null, null, null, null, [null, null, 1, -43]],
+                [[null, 53410]]],
+                [[null, ["Emirates"], [
+                  [null, null, null, "MAA", null, null, "DXB", null, [3, 55], null, [6, 30], 245, null, null, null, null, null, "Boeing 777", null, null, null, null, ["EK", "543", null, "Emirates"]],
+                  [null, null, null, "DXB", null, null, "DMK", null, [10, 35], null, [20, 10], 395, null, null, null, null, null, "Boeing 737 MAX", null, null, null, null, ["FZ", "1345", null, "flydubai"]]
+                ], null, null, null, null, null, null, 885, null, null, null, [[245]], null, null, null, null, null, null, null, null, [null, null, 1, 60]],
+                [[null, 214122]]]
+              ]],
+              null,
+              null,
+              [5, [null, 53410], [null, 29143], [null, -24267], [null, 21500], [null, 46500], 1]
+            ], sideChannel: {}});
+            </script></body></html>
+        """.trimIndent()
+
+        val parsedMaaDmk = com.example.data.remote.LiveGoogleFlightsService.parseGoogleFlightsHtml(
+            html = maaToDmkWithDubaiDetourHtml,
+            origin = maa,
+            dest = dmk,
+            departureDate = depDate,
+            returnDate = retDate,
+            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY,
+            currency = com.example.data.remote.CurrencyDescriptor("INR", "₹", 85.5),
+            usdRate = 85.5,
+            isLiveFx = true,
+            distanceKm = 2212,
+            isDomestic = false,
+            googleUrl = "https://www.google.com/travel/flights?tfs=mock"
+        )
+
+        assertNotNull(parsedMaaDmk)
+        assertEquals(1, parsedMaaDmk!!.filteredDetourCount)
+        assertEquals(1, parsedMaaDmk.offers.size)
+        assertEquals("FD", parsedMaaDmk.offers.first().carrierCode)
+        assertEquals("Thai AirAsia", parsedMaaDmk.offers.first().airline)
+
+        val lhrToBkkEmiratesHtml = """
+            <html><head></head><body><script>
+            AF_initDataCallback({key: 'ds:1', hash: '9', data: [
+              null,
+              null,
+              [[
+                [[null, ["Emirates"], [
+                  [null, null, null, "LHR", null, null, "DXB", null, [14, 15], null, [1, 10], 415, null, null, null, null, null, "Airbus A380", null, null, null, null, ["EK", "2", null, "Emirates"]],
+                  [null, null, null, "DXB", null, null, "BKK", null, [3, 30], null, [12, 35], 365, null, null, null, null, null, "Airbus A380", null, null, null, null, ["EK", "376", null, "Emirates"]]
+                ], null, null, null, null, null, null, 920, null, null, null, [[140]], null, null, null, null, null, null, null, null, [null, null, 1, 5]],
+                [[null, 795]]]
+              ]],
+              null,
+              null,
+              [[680], [950]]
+            ], sideChannel: {}});
+            </script></body></html>
+        """.trimIndent()
+
+        val lhrBkkDistance = LiveFlightRadarService.haversineKm(lhr.lat, lhr.lon, bkk.lat, bkk.lon).toInt()
+        val parsedLhrBkk = com.example.data.remote.LiveGoogleFlightsService.parseGoogleFlightsHtml(
+            html = lhrToBkkEmiratesHtml,
+            origin = lhr,
+            dest = bkk,
+            departureDate = depDate,
+            returnDate = retDate,
+            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY,
+            currency = com.example.data.remote.CurrencyDescriptor("GBP", "£", 0.79),
+            usdRate = 0.79,
+            isLiveFx = true,
+            distanceKm = lhrBkkDistance,
+            isDomestic = false,
+            googleUrl = "https://www.google.com/travel/flights?tfs=mock"
+        )
+
+        assertNotNull(parsedLhrBkk)
+        assertEquals(0, parsedLhrBkk!!.filteredDetourCount)
+        assertEquals(1, parsedLhrBkk.offers.size)
+        assertEquals("EK", parsedLhrBkk.offers.first().carrierCode)
+        assertEquals("DXB", parsedLhrBkk.offers.first().transitHubIata)
     }
 
 }

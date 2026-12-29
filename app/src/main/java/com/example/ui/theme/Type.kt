@@ -85,7 +85,8 @@ fun AppTheme.tabularNumericStyle(
         AppTheme.NEUMORPHISM,
         AppTheme.WARM_EARTHY -> PlusJakartaSansFamily
         AppTheme.GLASS_CRYSTAL_MIST,
-        AppTheme.GLASS_OCEAN_ABYSS -> OutfitFamily
+        AppTheme.GLASS_OCEAN_ABYSS,
+        AppTheme.ORBIT_HUD -> OutfitFamily
         AppTheme.GLASS_ROSE_QUARTZ,
         AppTheme.PASTEL_COZY,
         AppTheme.ILLUSTRATED_STORYTELLING -> PoppinsFamily
@@ -253,6 +254,14 @@ fun typographyForTheme(theme: AppTheme): Typography = when (theme) {
         monoFamily = OutfitFamily,
         displayWeight = FontWeight.Bold,
         headlineWeight = FontWeight.SemiBold
+    )
+    AppTheme.ORBIT_HUD -> buildThemeTypography(
+        displayFamily = OutfitFamily,
+        bodyFamily = OutfitFamily,
+        monoFamily = IbmPlexMonoFamily,
+        displayWeight = FontWeight.Bold,
+        headlineWeight = FontWeight.SemiBold,
+        expressiveDisplaySize = 40f
     )
     AppTheme.GLASS_SUNSET_AMBER -> buildThemeTypography(
         displayFamily = SpaceGroteskFamily,

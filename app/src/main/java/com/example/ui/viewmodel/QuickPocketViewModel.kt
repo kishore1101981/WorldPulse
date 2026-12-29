@@ -32,8 +32,6 @@ import com.example.ui.theme.AppThemeOption
 import com.example.ui.theme.AppearanceMode
 import com.example.update.AppUpdateNotifier
 import com.example.update.DeveloperPreferences
-import com.example.update.EasterEggAnimOption
-import com.example.update.EasterEggSoundOption
 import com.example.update.OverheadFlightAlertManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -97,18 +95,15 @@ data class QuickPocketUiState(
     val isAddExpenseDialogVisible: Boolean = false,
     val isCreateGroupDialogVisible: Boolean = false,
     val isJoinGroupDialogVisible: Boolean = false,
-    val selectedTheme: AppThemeOption = AppThemeOption.MATERIAL_YOU,
+    val selectedTheme: AppThemeOption = AppThemeOption.ORBIT_HUD,
     val selectedFont: AppFontOption = AppFontOption.DEFAULT_THEME,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
-    val isSecretThemeUnlocked: Boolean = false,
     val logoTapCount: Int = 0,
     val logoTapTarget: Int = 3,
     val isDeveloperOptionsUnlocked: Boolean = false,
     val isDeveloperOptionsVisible: Boolean = false,
-    val easterEggSound: EasterEggSoundOption = EasterEggSoundOption.SILENT,
-    val easterEggAnim: EasterEggAnimOption = EasterEggAnimOption.ALTERNATING_HORIZON,
-    val isEvolutionEasterEggVisible: Boolean = false,
+    val isOpeningEasterEggVisible: Boolean = false,
     val monthEndAutoEnabled: Boolean = true,
     val nextMonthEndLabel: String = MonthEndReportScheduler.formatNextTriggerLabel(),
     val isExportingReport: Boolean = false,
@@ -240,15 +235,11 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         val initialTheme = AppThemeOption.fromId(repository.getSavedThemeIdSync())
         val initialMode = AppearanceMode.fromId(repository.getSavedAppearanceModeSync())
         val initialFont = AppFontOption.fromId(DeveloperPreferences.getFontId(getApplication()))
-        val initialEeSound = DeveloperPreferences.getEasterEggSound(getApplication())
-        val initialEeAnim = DeveloperPreferences.getEasterEggAnim(getApplication())
         _uiState.update {
             it.copy(
                 selectedTheme = initialTheme,
                 selectedFont = initialFont,
                 appearanceMode = initialMode,
-                easterEggSound = initialEeSound,
-                easterEggAnim = initialEeAnim,
                 autoUpdateEnabled = autoEnabled,
                 lastUpdateCheckMillis = lastCheckMs
             )
@@ -353,20 +344,14 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             combine(
                 repository.appThemeFlow,
                 repository.appearanceModeFlow,
-                repository.secretUnlockedFlow,
                 repository.monthEndAutoEnabledFlow
-            ) { themeId, modeId, unlocked, monthEndEnabled ->
-                listOf(themeId, modeId, unlocked, monthEndEnabled)
-            }.collect { values ->
-                val themeId = values[0] as String
-                val modeId = values[1] as String
-                val unlocked = values[2] as Boolean
-                val monthEndEnabled = values[3] as Boolean
+            ) { themeId, modeId, monthEndEnabled ->
+                Triple(themeId, modeId, monthEndEnabled)
+            }.collect { (themeId, modeId, monthEndEnabled) ->
                 _uiState.update {
                     it.copy(
                         selectedTheme = AppThemeOption.fromId(themeId),
                         appearanceMode = AppearanceMode.fromId(modeId),
-                        isSecretThemeUnlocked = unlocked,
                         monthEndAutoEnabled = monthEndEnabled,
                         nextMonthEndLabel = MonthEndReportScheduler.formatNextTriggerLabel()
                     )
@@ -407,15 +392,11 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             _uiState.update {
                 it.copy(
                     logoTapCount = 0,
-                    isSecretThemeUnlocked = true,
                     isDeveloperOptionsUnlocked = true,
                     isDeveloperOptionsVisible = true
                 )
             }
             _events.tryEmit(UiEvent.HapticConfirm)
-            viewModelScope.launch {
-                repository.unlockSecretTheme()
-            }
         } else {
             _uiState.update { it.copy(logoTapCount = nextCount) }
             val remaining = target - nextCount
@@ -455,18 +436,6 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         _events.tryEmit(UiEvent.HapticConfirm)
     }
 
-    fun selectEasterEggSound(option: EasterEggSoundOption) {
-        DeveloperPreferences.setEasterEggSound(getApplication(), option)
-        _uiState.update { it.copy(easterEggSound = option) }
-        _events.tryEmit(UiEvent.HapticConfirm)
-    }
-
-    fun selectEasterEggAnim(option: EasterEggAnimOption) {
-        DeveloperPreferences.setEasterEggAnim(getApplication(), option)
-        _uiState.update { it.copy(easterEggAnim = option) }
-        _events.tryEmit(UiEvent.HapticConfirm)
-    }
-
     fun clearAppCache() {
         val freedBytes = DeveloperPreferences.clearAppCache(getApplication())
         _events.tryEmit(UiEvent.HapticConfirm)
@@ -478,34 +447,26 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     fun clearAuxiliaryAppData() {
         DeveloperPreferences.clearAuxiliaryAppData(getApplication())
         _uiState.update {
-            it.copy(
-                selectedFont = AppFontOption.DEFAULT_THEME,
-                easterEggSound = EasterEggSoundOption.SILENT,
-                easterEggAnim = EasterEggAnimOption.ALTERNATING_HORIZON
-            )
+            it.copy(selectedFont = AppFontOption.DEFAULT_THEME)
         }
         _events.tryEmit(UiEvent.HapticConfirm)
         _events.tryEmit(UiEvent.Toast("Cleared cache & temporary app data"))
     }
 
-    fun triggerEvolutionEasterEgg() {
+    fun triggerOpeningEasterEgg() {
         _uiState.update {
             it.copy(
                 logoTapCount = 0,
-                isSecretThemeUnlocked = true,
                 isDeveloperOptionsUnlocked = false,
                 isDeveloperOptionsVisible = false,
-                isEvolutionEasterEggVisible = true
+                isOpeningEasterEggVisible = true
             )
         }
         _events.tryEmit(UiEvent.HapticConfirm)
-        viewModelScope.launch {
-            repository.unlockSecretTheme()
-        }
     }
 
-    fun dismissEvolutionEasterEgg() {
-        _uiState.update { it.copy(isEvolutionEasterEggVisible = false, logoTapCount = 0) }
+    fun dismissOpeningEasterEgg() {
+        _uiState.update { it.copy(isOpeningEasterEggVisible = false, logoTapCount = 0) }
     }
 
     fun selectAppearanceMode(mode: AppearanceMode) {
@@ -647,16 +608,6 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
                 forceCheck = true,
                 preDownload = false
             )
-            // Silently preserve any newly discovered releases in the Easter Egg timeline
-            viewModelScope.launch {
-                runCatching {
-                    val allReleases = AppUpdateNotifier.fetchAllReleases(limit = 30)
-                    com.example.ui.components.EvolutionTimelineStore.syncFromReleases(
-                        getApplication(),
-                        allReleases
-                    )
-                }
-            }
             val checkedAt = AppUpdateNotifier.getLastCheckMillis(getApplication())
             _uiState.update {
                 it.copy(
@@ -848,12 +799,11 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
             tagName = "v${com.example.BuildConfig.VERSION_NAME}",
             htmlUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
             downloadUrl = AppUpdateNotifier.RELEASES_PAGE_URL,
-            notes = "Keyless ArcGIS & OpenStreetMap radar tiles, 13 phone ringtone Easter Egg SFX at 1× speed, realistic Upgrade takeoff/landing cinema, and 20 deduplicated themes with 8 Glass Effect packs.",
+            notes = "Orbit HUD & Glass Effect themes, keyless ArcGIS & OpenStreetMap radar tiles, realistic Upgrade takeoff/landing cinema, and full-screen opening animation.",
             changelogItems = listOf(
                 "Keyless Live Maps: Switched radar & route map tiles to keyless ArcGIS and OpenStreetMap layers so no API key watermark ever appears.",
-                "Realistic Upgrade Flight & Larger Progress Ring: Animated runway takeoff (0–50%) and flare landing (50–100%) without aircraft brand labels or takeoff/landing text inside the enlarged wavy ring.",
-                "13 Phone Ringtone Easter Egg SFX: Silent default with selectable Nokia, Apple, Sony, Moto, Samsung, Oppo, Realme, Xiaomi, Vivo, iQOO, Huawei, RedMagic, and OnePlus/Pixel melodies plus larger 1× 3D key-version timeline.",
-                "20 Deduplicated Themes · 8 Glass Packs: Removed the redundant High-Contrast duplicate and added 6 new translucent Glass Effect themes."
+                "Realistic Upgrade Flight & Larger Progress Ring: Animated runway takeoff (0–50%) and flare landing (50–100%) synchronized to live APK download progress.",
+                "Orbit HUD & Glass Effect Packs: Aerospace cobalt glass theme, translucent Glass Effect packs, and golden orbital jet icon."
             ),
             isDirectApk = false
         )

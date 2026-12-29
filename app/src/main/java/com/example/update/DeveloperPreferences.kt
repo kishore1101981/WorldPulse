@@ -3,59 +3,6 @@ package com.example.update
 import android.content.Context
 import java.io.File
 
-enum class EasterEggSoundOption(
-    val id: String,
-    val label: String,
-    val isContinuousTrack: Boolean = false,
-    val durationSec: Int = 34
-) {
-    SILENT("silent", "Muted / Silent (Default)", isContinuousTrack = false, durationSec = 0),
-    NOKIA_TUNE("nokia_tune", "Nokia · Classic Tune (34s)", isContinuousTrack = true, durationSec = 34),
-    APPLE_MARIMBA("apple_marimba", "Apple · iPhone Marimba & Opening (34s)", isContinuousTrack = true, durationSec = 34),
-    SONY_XPERIA("sony_xperia", "Sony · Xperia Crystal Harp (34s)", isContinuousTrack = true, durationSec = 34),
-    MOTO_HELLO("moto_hello", "Moto · Hello Moto Chime (34s)", isContinuousTrack = true, durationSec = 34),
-    SAMSUNG_HORIZON("samsung_horizon", "Samsung · Over the Horizon (34s)", isContinuousTrack = true, durationSec = 34),
-    OPPO_SERENITY("oppo_serenity", "Oppo · Water Drop Calm (34s)", isContinuousTrack = true, durationSec = 34),
-    REALME_SPARK("realme_spark", "Realme · Bright Synth Pulse (34s)", isContinuousTrack = true, durationSec = 34),
-    XIAOMI_MI("xiaomi_mi", "Xiaomi · Mi Electronic Bell (34s)", isContinuousTrack = true, durationSec = 34),
-    VIVO_AURA("vivo_aura", "Vivo · Blue Aura Kalimba (34s)", isContinuousTrack = true, durationSec = 34),
-    IQOO_MONSTER("iqoo_monster", "iQOO · Monster Gaming Synth (34s)", isContinuousTrack = true, durationSec = 34),
-    HUAWEI_DREAM("huawei_dream", "Huawei · Dream Harmony (34s)", isContinuousTrack = true, durationSec = 34),
-    RED_MAGIC_CYBER("red_magic_cyber", "RedMagic · Cyber Blade Pulse (34s)", isContinuousTrack = true, durationSec = 34),
-    ONEPLUS_PIXEL("oneplus_pixel", "OnePlus & Pixel · Zen Chime (34s)", isContinuousTrack = true, durationSec = 34);
-
-    companion object {
-        fun fromId(id: String?): EasterEggSoundOption =
-            entries.firstOrNull { it.id == id } ?: SILENT
-    }
-}
-
-enum class EasterEggAnimOption(
-    val id: String,
-    val label: String,
-    val badge: String
-) {
-    ALTERNATING_HORIZON("alternating_horizon", "3D Runway Horizon (Default)", "3D"),
-    ZOOM_BURST("zoom_burst", "3D Dolly Camera Zoom", "3D Zoom"),
-    CAROUSEL_3D("carousel_3d", "3D Cylindrical Coverflow", "3D Arc"),
-    SINUSOIDAL_WAVE("sinusoidal_wave", "3D Oceanic Pitch Wave", "3D Wave"),
-    ELASTIC_BOUNCE("elastic_bounce", "3D Physics Spring Drop", "3D Drop"),
-    WARP_TUNNEL("warp_tunnel", "3D Mach Flight Banking", "3D Mach"),
-    FLIP_DECK("flip_deck", "3D Isometric Card Flip", "3D Flip"),
-    PARALLAX_GLIDE("parallax_glide", "3D Multi-Plane Parallax", "3D Depth"),
-    HOLOGRAM_PULSE("hologram_pulse", "3D Gyroscope Holo Deck", "3D Holo"),
-    HELIX_TWIST("helix_twist", "3D Orbital DNA Helix", "3D Helix"),
-    ACCORDION_FAN("accordion_fan", "3D Origami Wing Fold", "3D Fold"),
-    DOMINO_CASCADE("domino_cascade", "3D Waterfall Domino", "3D Stack"),
-    RADAR_LOCK("radar_lock", "3D Volumetric ATC Radar", "3D Radar"),
-    PRISM_SHIMMER("prism_shimmer", "3D Hologram Glass Prism", "3D Glass");
-
-    companion object {
-        fun fromId(id: String?): EasterEggAnimOption =
-            entries.firstOrNull { it.id == id } ?: ALTERNATING_HORIZON
-    }
-}
-
 data class AppStorageDiagnostics(
     val cacheBytes: Long,
     val dataBytes: Long,
@@ -69,8 +16,6 @@ data class AppStorageDiagnostics(
 object DeveloperPreferences {
     private const val PREFS_NAME = "worldpulse_developer_options"
     private const val KEY_FONT_ID = "selected_font_id"
-    private const val KEY_EASTER_EGG_SOUND = "easter_egg_sound_id"
-    private const val KEY_EASTER_EGG_ANIM = "easter_egg_anim_id"
 
     fun getFontId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -81,32 +26,6 @@ object DeveloperPreferences {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_FONT_ID, fontId)
-            .apply()
-    }
-
-    fun getEasterEggSound(context: Context): EasterEggSoundOption {
-        val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_EASTER_EGG_SOUND, EasterEggSoundOption.SILENT.id)
-        return EasterEggSoundOption.fromId(id)
-    }
-
-    fun setEasterEggSound(context: Context, option: EasterEggSoundOption) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_EASTER_EGG_SOUND, option.id)
-            .apply()
-    }
-
-    fun getEasterEggAnim(context: Context): EasterEggAnimOption {
-        val id = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_EASTER_EGG_ANIM, EasterEggAnimOption.ALTERNATING_HORIZON.id)
-        return EasterEggAnimOption.fromId(id)
-    }
-
-    fun setEasterEggAnim(context: Context, option: EasterEggAnimOption) {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_EASTER_EGG_ANIM, option.id)
             .apply()
     }
 
@@ -150,7 +69,6 @@ object DeveloperPreferences {
         val appContext = context.applicationContext
         clearAppCache(appContext)
         appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
-        appContext.getSharedPreferences("worldpulse_evolution_cache", Context.MODE_PRIVATE).edit().clear().apply()
         appContext.getSharedPreferences("worldpulse_widget_bridge", Context.MODE_PRIVATE).edit().clear().apply()
     }
 

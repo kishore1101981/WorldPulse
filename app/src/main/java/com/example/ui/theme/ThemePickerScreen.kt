@@ -5,14 +5,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,7 +88,7 @@ fun ThemePickerScreen(
  * - Compact active theme header with a small typography & color preview on the right
  * - Random Theme button
  * - All 7 display modes
- * - Full 20-theme deduplicated collection (including 8 Glass Effect packs)
+ * - Full 21-theme deduplicated collection (including 9 Glass Effect packs)
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -252,23 +256,75 @@ fun ThemePickerPreviewSection(
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // Vertical list of all deduplicated themes with right-side color + typography preview
-        Column(
+        // Vertical scrollable list of all deduplicated themes with visible right-edge scrollbar
+        val orderedThemes = remember {
+            listOf(AppTheme.ORBIT_HUD) + AppTheme.entries.filter { it != AppTheme.ORBIT_HUD }
+        }
+        val themeListScrollState = rememberScrollState()
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag("theme_compact_grid"),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            AppTheme.entries.forEach { theme ->
-                val isSelected = theme == selectedTheme
-                ThemeSelectorRow(
-                    theme = theme,
-                    isSelected = isSelected,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onSelectTheme(theme)
-                    }
+                .heightIn(min = 210.dp, max = 336.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.28f))
+                .border(
+                    0.75.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                    RoundedCornerShape(16.dp)
                 )
+                .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 4.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(themeListScrollState)
+                    .padding(end = 12.dp)
+                    .testTag("theme_compact_grid"),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                orderedThemes.forEach { theme ->
+                    val isSelected = theme == selectedTheme
+                    ThemeSelectorRow(
+                        theme = theme,
+                        isSelected = isSelected,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectTheme(theme)
+                        }
+                    )
+                }
+            }
+
+            // Visible interactive scrollbar track & proportional thumb on right edge
+            val viewportPx = themeListScrollState.viewportSize.toFloat().coerceAtLeast(1f)
+            val maxScrollPx = themeListScrollState.maxValue.toFloat()
+            if (maxScrollPx > 0f) {
+                val trackHeightDp = (maxHeight - 12.dp).coerceAtLeast(120.dp)
+                val fractionVisible = (viewportPx / (viewportPx + maxScrollPx)).coerceIn(0.14f, 0.85f)
+                val thumbHeightDp = (trackHeightDp * fractionVisible).coerceAtLeast(28.dp)
+                val scrollableTrackDp = (trackHeightDp - thumbHeightDp).coerceAtLeast(0.dp)
+                val scrollProgress = (themeListScrollState.value.toFloat() / maxScrollPx).coerceIn(0f, 1f)
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 2.dp, top = 4.dp, bottom = 4.dp)
+                        .width(5.dp)
+                        .height(trackHeightDp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f))
+                        .testTag("theme_list_scrollbar")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset(y = scrollableTrackDp * scrollProgress)
+                            .fillMaxWidth()
+                            .height(thumbHeightDp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.88f))
+                    )
+                }
             }
         }
     }
@@ -287,6 +343,7 @@ private fun SmallThemePreviewBadge(
     val borderStroke = if (theme == AppTheme.NEO_BRUTALISM) 2.2.dp else if (theme.isGlassEffect) 1.2.dp else 0.9.dp
     val borderCol = when {
         theme == AppTheme.NEO_BRUTALISM -> Color.Black
+        theme == AppTheme.ORBIT_HUD -> Color(0xFF38BDF8).copy(alpha = 0.85f)
         theme.isGlassEffect -> Color.White.copy(alpha = 0.55f)
         else -> theme.swatchPrimary.copy(alpha = 0.55f)
     }
@@ -394,7 +451,22 @@ private fun ThemeSelectorRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (theme.isGlassEffect) {
+                        if (theme == AppTheme.ORBIT_HUD) {
+                            Text(
+                                text = "HUD",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.4.sp
+                                ),
+                                color = Color(0xFFFBBF24),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(Color(0xFF0B2545))
+                                    .border(0.6.dp, Color(0xFF38BDF8).copy(alpha = 0.65f), RoundedCornerShape(percent = 50))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        } else if (theme.isGlassEffect) {
                             Text(
                                 text = "GLASS",
                                 style = MaterialTheme.typography.labelSmall.copy(

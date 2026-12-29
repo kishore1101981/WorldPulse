@@ -7,6 +7,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -27,14 +28,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface as M3Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -69,16 +74,17 @@ import com.example.R
 import kotlinx.coroutines.delay
 
 /**
- * Full-screen 4K opening video splash screen:
- * - Plays the bundled 4K-upscaled `res/raw/opening_splash_video.mp4` (`3840×2160`) completely
- *   visible edge-to-edge without cropping, filters, or overlays covering the video.
- * - Places larger middle-bottom branding cleanly below the video:
+ * Full-screen opening video splash screen:
+ * - Plays the bundled portrait `res/raw/opening_splash_video.mp4` (`1080×1908`, 15.04s) completely
+ *   visible edge-to-edge without cropping or overlays covering the video.
+ * - Places middle-bottom branding cleanly below the video:
  *   WorldPulse -> Track Live. Fly Smarter. Travel Connected. -> Version.
  * - Tap anywhere to enter immediately, or wait for the opening video to finish automatically.
  */
 @Composable
 fun WorldPulseSplashScreen(
     onFinish: () -> Unit,
+    isEasterEgg: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -87,7 +93,7 @@ fun WorldPulseSplashScreen(
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isVideoPrepared by remember { mutableStateOf(false) }
     var videoFailed by remember { mutableStateOf(false) }
-    var videoAspectRatio by remember { mutableFloatStateOf(16f / 9f) }
+    var videoAspectRatio by remember { mutableFloatStateOf(1080f / 1908f) }
     var isMuted by remember { mutableStateOf(false) }
     var hasFinished by remember { mutableStateOf(false) }
 
@@ -106,6 +112,10 @@ fun WorldPulseSplashScreen(
             mediaPlayer = null
             currentOnFinish()
         }
+    }
+
+    if (isEasterEgg) {
+        BackHandler { finishOnce() }
     }
 
     var brandTargetAlpha by remember { mutableFloatStateOf(0f) }
@@ -128,9 +138,9 @@ fun WorldPulseSplashScreen(
         }
     }
 
-    // Safety cap so splash never hangs indefinitely (opening clip is 10.0s)
+    // Safety cap so splash never hangs indefinitely (opening clip is 15.04s)
     LaunchedEffect(Unit) {
-        delay(14_000L)
+        delay(18_000L)
         finishOnce()
     }
 
@@ -193,14 +203,67 @@ fun WorldPulseSplashScreen(
                 .safeDrawingPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Minimal top-right sound toggle kept outside the video area
+            // Minimal top controls kept cleanly outside the video area
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.End,
+                horizontalArrangement = if (isEasterEgg) Arrangement.SpaceBetween else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (isEasterEgg) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(
+                            onClick = { finishOnce() },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(CircleShape)
+                                .background(Color(0xFF0B1220))
+                                .border(0.8.dp, Color(0xFF38BDF8).copy(alpha = 0.45f), CircleShape)
+                                .testTag("easter_egg_close_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close Easter Egg",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        M3Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = Color(0xFF0B182E),
+                            border = androidx.compose.foundation.BorderStroke(
+                                0.9.dp,
+                                Color(0xFFFBBF24).copy(alpha = 0.55f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFBBF24),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "OPENING EASTER EGG",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.7.sp
+                                    ),
+                                    color = Color(0xFFFDE68A)
+                                )
+                            }
+                        }
+                    }
+                }
                 IconButton(
                     onClick = { isMuted = !isMuted },
                     modifier = Modifier
@@ -231,7 +294,7 @@ fun WorldPulseSplashScreen(
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
-                val ratio = videoAspectRatio.coerceIn(0.5f, 2.5f)
+                val ratio = videoAspectRatio.coerceIn(0.45f, 2.5f)
                 val availW = maxWidth
                 val availH = maxHeight
                 val fitWidth = if (availW / availH > ratio) availH * ratio else availW
@@ -244,8 +307,8 @@ fun WorldPulseSplashScreen(
                 ) {
                     if (!isVideoPrepared || videoFailed) {
                         Image(
-                            painter = painterResource(id = R.drawable.img_flight_search_hero_1798222577363),
-                            contentDescription = "Commercial jetliner on illuminated runway",
+                            painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
+                            contentDescription = "WorldPulse golden orbit emblem",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxSize()
@@ -371,7 +434,7 @@ fun WorldPulseSplashScreen(
                         fontSize = if (isCompactHeight) 36.sp else 48.sp,
                         letterSpacing = (-1.0).sp,
                         brush = Brush.linearGradient(
-                            colors = listOf(Color.White, Color(0xFFBAE6FD), Color.White)
+                            colors = listOf(Color.White, Color(0xFF7DD3FC), Color(0xFFFDE68A))
                         )
                     ),
                     textAlign = TextAlign.Center,
@@ -381,16 +444,30 @@ fun WorldPulseSplashScreen(
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
 
                 Text(
-                    text = "Track Live. Fly Smarter. Travel Connected.",
+                    text = "YOUR WORLD. ONE APP.",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (isCompactHeight) 15.sp else 19.sp,
-                        lineHeight = if (isCompactHeight) 20.sp else 25.sp,
-                        letterSpacing = 0.35.sp
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = if (isCompactHeight) 14.sp else 18.sp,
+                        lineHeight = if (isCompactHeight) 18.sp else 22.sp,
+                        letterSpacing = 1.4.sp
                     ),
-                    color = Color(0xFFFDE68A),
+                    color = Color(0xFFFBBF24),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.testTag("splash_tagline")
+                )
+
+                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = "Track Live. Fly Smarter. Travel Connected.",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = if (isCompactHeight) 12.sp else 14.sp,
+                        lineHeight = if (isCompactHeight) 16.sp else 19.sp,
+                        letterSpacing = 0.25.sp
+                    ),
+                    color = Color(0xFFBAE6FD),
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 12.dp))

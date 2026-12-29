@@ -97,7 +97,6 @@ import com.example.data.model.GroupInviteCodec
 import com.example.ui.components.AddExpenseDialog
 import com.example.ui.components.AppUpgradeSummary
 import com.example.ui.components.AppUpgradeTracker
-import com.example.ui.components.AppEvolutionEasterEggDialog
 import com.example.ui.components.BrandHeaderBar
 import com.example.ui.components.DeveloperOptionsDialog
 import com.example.ui.components.SettlementSheet
@@ -369,7 +368,7 @@ private fun QuickPocketApp(
                             }
                         },
                         onAppNameTap = viewModel::onAppNameTap,
-                        onVersionBadgeTap = viewModel::triggerEvolutionEasterEgg,
+                        onVersionBadgeTap = viewModel::triggerOpeningEasterEgg,
                         modifier = Modifier.widthIn(max = maxContentWidth)
                     )
 
@@ -519,7 +518,6 @@ private fun QuickPocketApp(
                             onCheckUpdates = viewModel::checkForUpdatesManually,
                             onOpenUpdateInfo = viewModel::openUpdateInfoScreen,
                             onRefreshRates = viewModel::manualRefreshRates,
-                            onAppNameTap = viewModel::triggerEvolutionEasterEgg,
                             onBack = { viewModel.selectMode(AppMode.FLIGHTS) }
                         )
                     }
@@ -535,6 +533,17 @@ private fun QuickPocketApp(
         ) {
             WorldPulseSplashScreen(
                 onFinish = { showSplash = false }
+            )
+        }
+
+        AnimatedVisibility(
+            visible = state.isOpeningEasterEggVisible,
+            enter = fadeIn(tween(220)),
+            exit = fadeOut(tween(320))
+        ) {
+            WorldPulseSplashScreen(
+                isEasterEgg = true,
+                onFinish = viewModel::dismissOpeningEasterEgg
             )
         }
     }
@@ -605,27 +614,13 @@ private fun QuickPocketApp(
         )
     }
 
-    if (state.isEvolutionEasterEggVisible) {
-        AppEvolutionEasterEggDialog(
-            soundOption = state.easterEggSound,
-            animOption = state.easterEggAnim,
-            onSelectSound = viewModel::selectEasterEggSound,
-            onSelectAnim = viewModel::selectEasterEggAnim,
-            onDismiss = viewModel::dismissEvolutionEasterEgg
-        )
-    }
-
     if (state.isDeveloperOptionsVisible && state.isDeveloperOptionsUnlocked) {
         DeveloperOptionsDialog(
             selectedFont = state.selectedFont,
-            selectedSound = state.easterEggSound,
-            selectedAnim = state.easterEggAnim,
             onSelectFont = viewModel::selectFont,
-            onSelectSound = viewModel::selectEasterEggSound,
-            onSelectAnim = viewModel::selectEasterEggAnim,
             onClearCache = viewModel::clearAppCache,
             onClearAppData = viewModel::clearAuxiliaryAppData,
-            onLaunchEasterEgg = viewModel::triggerEvolutionEasterEgg,
+            onOpenEasterEgg = viewModel::triggerOpeningEasterEgg,
             onDismiss = viewModel::dismissDeveloperOptions
         )
     }

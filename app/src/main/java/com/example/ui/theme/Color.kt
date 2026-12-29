@@ -501,6 +501,30 @@ private val IllustratedDark = darkColorScheme(
     surfaceContainerHigh = Color(0xFF253742), outline = Color(0xFF536F7D), outlineVariant = Color(0xFF344B57)
 )
 
+private val OrbitHudDark = darkColorScheme(
+    primary = Color(0xFF38BDF8), onPrimary = Color(0xFF001E30),
+    primaryContainer = Color(0xFF0B355E), onPrimaryContainer = Color(0xFFE0F2FE),
+    secondary = Color(0xFFFBBF24), onSecondary = Color(0xFF2E1B00),
+    secondaryContainer = Color(0xFF543605), onSecondaryContainer = Color(0xFFFEF3C7),
+    tertiary = Color(0xFF60A5FA), onTertiary = Color(0xFF062147),
+    background = Color(0xFF030A18), onBackground = Color(0xFFF0F9FF),
+    surface = Color(0xFF07142B), onSurface = Color(0xFFF0F9FF),
+    surfaceVariant = Color(0xFF0D2142), onSurfaceVariant = Color(0xFF93C5FD),
+    surfaceContainerHigh = Color(0xFF0B1C38), outline = Color(0xFF38BDF8), outlineVariant = Color(0xFF16426E)
+)
+
+private val OrbitHudLight = lightColorScheme(
+    primary = Color(0xFF0284C7), onPrimary = Color.White,
+    primaryContainer = Color(0xFFD8F1FF), onPrimaryContainer = Color(0xFF072B47),
+    secondary = Color(0xFFD97706), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFEF3C7), onSecondaryContainer = Color(0xFF451A03),
+    tertiary = Color(0xFF2563EB), onTertiary = Color.White,
+    background = Color(0xFFEAF4FF), onBackground = Color(0xFF061B33),
+    surface = Color(0xFFF5FAFF), onSurface = Color(0xFF061B33),
+    surfaceVariant = Color(0xFFDCEBFB), onSurfaceVariant = Color(0xFF2B4C73),
+    surfaceContainerHigh = Color(0xFFD2E5F9), outline = Color(0xFF38BDF8), outlineVariant = Color(0xFFA9D3F5)
+)
+
 fun resolveColorScheme(
     theme: AppTheme,
     darkTheme: Boolean,
@@ -533,6 +557,7 @@ fun resolveColorScheme(
     AppTheme.GLASS_ROSE_QUARTZ -> if (darkTheme) RoseQuartzGlassDark else RoseQuartzGlassLight
     AppTheme.GLASS_EMERALD_AURORA -> if (darkTheme) EmeraldAuroraGlassDark else EmeraldAuroraGlassLight
     AppTheme.GLASS_SUNSET_AMBER -> if (darkTheme) SunsetAmberGlassDark else SunsetAmberGlassLight
+    AppTheme.ORBIT_HUD -> if (darkTheme) OrbitHudDark else OrbitHudLight
 }
 
 /**

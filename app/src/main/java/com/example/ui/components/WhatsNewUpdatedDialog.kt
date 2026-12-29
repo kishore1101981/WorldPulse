@@ -57,9 +57,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "Live Google Flights Fare Sync: Updated Flight Search & Results with live Google Flights data, real-time FX conversion, and one-tap Refresh Fares controls.",
-        "Accurate Thailand & Global Corridors: Fixed India–Thailand & regional routes to reflect real nonstop carriers (Thai AirAsia on DMK, IndiGo/Air India/Thai Airways on BKK) and true connecting leg times.",
-        "Date-Responsive 14-Day Forecast: Forecast bars and Price Advisories now dynamically respond to travel dates, season, and advance booking windows."
+        "Live Google Flights Route Sanity: Live online search results now automatically hide extreme backward hub detours (like Dubai detours on India–Thailand routes) and display exact 2-letter airline IATA badges.",
+        "Same-City Airport Compare: Quickly switch between metro airports (such as Don Mueang DMK and Suvarnabhumi BKK) right inside the flight results window.",
+        "Orbit HUD Theme & Opening Easter Egg: Set Orbit HUD as the default aerospace theme with a scrollable theme picker and an Opening Page Easter Egg replay."
     )
 
     /**

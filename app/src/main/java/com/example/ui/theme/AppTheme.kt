@@ -33,7 +33,7 @@ enum class AppearanceMode(val id: String, val label: String) {
 }
 
 /**
- * 20 curated, deduplicated WorldPulse themes including 8 Glass Effect packs.
+ * 21 curated, deduplicated WorldPulse themes including 9 Glass Effect packs.
  */
 enum class AppTheme(
     val id: String,
@@ -412,6 +412,24 @@ enum class AppTheme(
         nebulaGlowA = Color(0xFFF59E0B),
         nebulaGlowB = Color(0xFFFB7185),
         nebulaGlowC = Color(0xFF9333EA)
+    ),
+    ORBIT_HUD(
+        id = "orbit_hud",
+        displayName = "Orbit HUD",
+        shortTag = "ORBIT HUD",
+        subtitle = "Deep space navy HUD, glowing cyan glass wireframes & gold accents",
+        fontSummary = "Outfit · IBM Mono",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFF38BDF8),
+        swatchSecondary = Color(0xFFFBBF24),
+        swatchBg = Color(0xFF030A18),
+        logoLetterColor = Color(0xFFF0F9FF),
+        logoAccentColor = Color(0xFF38BDF8),
+        nebulaGlowA = Color(0xFF0EA5E9),
+        nebulaGlowB = Color(0xFF1D4ED8),
+        nebulaGlowC = Color(0xFFFBBF24)
     );
 
     companion object {

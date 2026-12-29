@@ -119,7 +119,6 @@ fun SettingsModeScreen(
     onCheckUpdates: () -> Unit,
     onOpenUpdateInfo: () -> Unit,
     onRefreshRates: () -> Unit,
-    onAppNameTap: () -> Unit = {},
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -639,11 +638,11 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
-                    date = "Live Google Flights Airfare Sync & Corridor Accuracy",
+                    date = "Live Route Detour Filtering, Metro Hub Switch & Orbit HUD",
                     highlights = listOf(
-                        "Connected Flight Search & In-App Results to live Google Flights search data + real-time currency FX conversion with manual Refresh controls and timestamps.",
-                        "Calibrated Thailand and regional corridors so MAA → DMK displays real nonstop Thai AirAsia (FD) & BKK/KUL/SIN options with true multi-leg great-circle durations, eliminating impossible westward detours.",
-                        "Synced the 14-day forecast chart, cabin fare tiers, and Price Advisory range directly to selected dates, advance-booking demand, and Google Flights URLs."
+                        "Filtered extreme backward hub detours (such as India → DXB → DMK codeshares) out of live Google Flights online results while preserving corridor-aligned global routes.",
+                        "Resolved exact 2-letter IATA carrier codes on live Google Flights badges, added clearer Online Google Live verification summaries, and added 1-tap same-city airport comparison (e.g. DMK ↔ BKK).",
+                        "Added Orbit HUD as the default aerospace theme, upgraded the top WorldPulse emblem & title, added a vertical theme list scrollbar, and restored the Opening Page inside the Easter Egg."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -1055,12 +1054,6 @@ fun SettingsModeScreen(
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                com.example.ui.components.AnimatedVersionFooterTrigger(
-                    onUnlock = onAppNameTap
-                )
             }
             }
         }
