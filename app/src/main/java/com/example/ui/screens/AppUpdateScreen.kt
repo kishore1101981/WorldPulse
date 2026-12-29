@@ -562,29 +562,14 @@ fun AppUpdateScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    // Centered WorldPulse circular emblem badge
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF040D1A))
-                            .border(
-                                width = 1.6.dp,
-                                brush = Brush.linearGradient(
-                                    colors = listOf(Color(0xFFFBBF24), accentWave, Color(0xFFFDE68A))
-                                ),
-                                shape = CircleShape
-                            )
-                            .testTag("update_screen_app_icon"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
-                            contentDescription = "WorldPulse app icon",
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    // Centered glowing WorldPulse circular emblem badge
+                    com.example.ui.components.GlowingWorldPulseIcon(
+                        size = 60.dp,
+                        glowColor = accentWave,
+                        accentGold = Color(0xFFFBBF24),
+                        contentDescription = "WorldPulse app icon",
+                        modifier = Modifier.testTag("update_screen_app_icon")
+                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
 

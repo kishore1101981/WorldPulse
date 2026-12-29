@@ -34,11 +34,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -150,8 +153,14 @@ fun DestinationBranchConnectorCard(
     val languageMeta = remember(hints.languageCode) { LanguageOption.byCode(hints.languageCode) }
 
     var targetProgress by remember(queryNodeLabel) { mutableFloatStateOf(0f) }
+    var showCurrencyCard by remember(queryNodeLabel) { mutableStateOf(false) }
+    var showLanguageCard by remember(queryNodeLabel) { mutableStateOf(false) }
     LaunchedEffect(queryNodeLabel) {
         targetProgress = 1f
+        delay(70L)
+        showCurrencyCard = true
+        delay(85L)
+        showLanguageCard = true
     }
     val drawFraction by animateFloatAsState(
         targetValue = targetProgress,
@@ -160,6 +169,22 @@ fun DestinationBranchConnectorCard(
             stiffness = Spring.StiffnessMediumLow
         ),
         label = "branch_connector_draw"
+    )
+    val currencyReveal by animateFloatAsState(
+        targetValue = if (showCurrencyCard) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "branch_currency_reveal"
+    )
+    val languageReveal by animateFloatAsState(
+        targetValue = if (showLanguageCard) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "branch_language_reveal"
     )
 
     val primary = MaterialTheme.colorScheme.primary
@@ -318,6 +343,12 @@ fun DestinationBranchConnectorCard(
                 },
                 modifier = Modifier
                     .weight(1f)
+                    .graphicsLayer {
+                        alpha = currencyReveal.coerceIn(0f, 1f)
+                        scaleX = 0.88f + 0.12f * currencyReveal
+                        scaleY = 0.88f + 0.12f * currencyReveal
+                        translationY = (1f - currencyReveal) * 26f
+                    }
                     .testTag("branch_convert_currency_card")
             )
 
@@ -335,6 +366,12 @@ fun DestinationBranchConnectorCard(
                 },
                 modifier = Modifier
                     .weight(1f)
+                    .graphicsLayer {
+                        alpha = languageReveal.coerceIn(0f, 1f)
+                        scaleX = 0.88f + 0.12f * languageReveal
+                        scaleY = 0.88f + 0.12f * languageReveal
+                        translationY = (1f - languageReveal) * 26f
+                    }
                     .testTag("branch_translate_locally_card")
             )
         }

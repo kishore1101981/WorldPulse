@@ -638,6 +638,30 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Home Live Compass, Single-Screen Fit & Interstellar Version Timeline Easter Egg",
+                    highlights = listOf(
+                        "Embedded the live sensor-fused animated Compass directly on the Home screen beside a compact Translator card, with tap-to-expand access to the full precision instrument and Back navigation.",
+                        "Compacted Home cards further so search, flights, radar, clocks, currency, compass, and translator all fit cleanly in one screen view without scrolling.",
+                        "Hidden the standalone Compass tab from the bottom navigation dock for a cleaner 6-tab bar.",
+                        "Added an animated cosmic Version Timeline Easter Egg triggered by tapping the version badge (or from Developer Options), accompanied by synthesized Interstellar-inspired ambient pipe-organ and arpeggio music with play/pause, mute/unmute, and close controls."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.38",
+                    date = "Live Precision Compass, Glowing Icon, Stacked Header, Flight Search Fix & Hello Tooltips",
+                    highlights = listOf(
+                        "Added a new sensor-fused Live Compass section with smooth shortest-arc animation, True/Magnetic North declination (GeomagneticField), display-rotation axis remapping, 2-axis bubble level, magnetic interference (µT) monitor, bearing lock, and figure-8 calibration guide.",
+                        "Removed the embedded Live Flight Radar from the Flights page since Live Radar already has its own dedicated tab.",
+                        "Fixed Home-to-Flight Search prefill so selecting a searched destination (e.g., Thailand) carries directly into the Flight Search route fields.",
+                        "Compacted World Time to show 5 time zones by default with a slimmer current time zone header and search pill, plus staggered spring animations for Currency & Language branch cards.",
+                        "Aligned Widgets and Settings vertically sharing equal space on the top right of the header bar, and animated the WorldPulse app icon with a continuous breathing glow and rotating luminous ring.",
+                        "Added authentic \"Hello\" greeting tooltips (e.g., German \"Guten Morgen\") for all 45 supported translation languages."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.37",
                     date = "2x Opening Animation, Monochrome Default Theme & Compact Single-Screen Home",
                     highlights = listOf(
                         "Doubled the app opening splash video playback speed to 2.0× for a faster, snappier entrance.",

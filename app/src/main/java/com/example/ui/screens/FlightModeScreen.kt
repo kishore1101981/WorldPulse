@@ -193,7 +193,6 @@ fun FlightModeScreen(
     val flowPhase = rememberLivingShimmerPhase(durationMillis = 6200)
     val session by LiveRadarSession.state.collectAsStateWithLifecycle()
     var isLiveAlertPinned by remember { mutableStateOf(false) }
-    var showHeroFullscreen by remember { mutableStateOf(false) }
 
     var hasLocationPermission by remember {
         mutableStateOf(
@@ -249,25 +248,22 @@ fun FlightModeScreen(
 
     // Section expand/collapse states — retained across tab navigation (e.g., Flight Search -> Translate -> Back)
     var expandSearchSection by remember { mutableStateOf(session.expandSearchSection) }
-    var expandRadarSection by remember { mutableStateOf(session.expandRadarSection) }
     var expandFlightDetailsSection by remember { mutableStateOf(session.expandFlightDetailsSection) }
     var expandArrivalsSection by remember { mutableStateOf(session.expandArrivalsSection) }
     var expandIntlDeparturesSection by remember { mutableStateOf(session.expandIntlDeparturesSection) }
     var expandBookingsSection by remember { mutableStateOf(session.expandBookingsSection) }
     var expandAirportGuideSection by remember { mutableStateOf(session.expandAirportGuideSection) }
-    val allSectionsExpanded = expandSearchSection && expandRadarSection && expandFlightDetailsSection &&
+    val allSectionsExpanded = expandSearchSection && expandFlightDetailsSection &&
         expandArrivalsSection && expandIntlDeparturesSection && expandBookingsSection && expandAirportGuideSection
 
     fun toggleFlightSection(sectionKey: String) {
         val nextSearch = if (sectionKey == "search") !expandSearchSection else false
-        val nextRadar = if (sectionKey == "radar") !expandRadarSection else false
         val nextDetails = if (sectionKey == "details") !expandFlightDetailsSection else false
         val nextArrivals = if (sectionKey == "arrivals") !expandArrivalsSection else false
         val nextIntlDep = if (sectionKey == "intl_dep") !expandIntlDeparturesSection else false
         val nextBookings = if (sectionKey == "bookings") !expandBookingsSection else false
         val nextAirport = if (sectionKey == "airport") !expandAirportGuideSection else false
         expandSearchSection = nextSearch
-        expandRadarSection = nextRadar
         expandFlightDetailsSection = nextDetails
         expandArrivalsSection = nextArrivals
         expandIntlDeparturesSection = nextIntlDep
@@ -335,8 +331,7 @@ fun FlightModeScreen(
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         featuredCallsign = selected.callsign
         expandSearchSection = false
-        expandRadarSection = true
-        expandFlightDetailsSection = false
+        expandFlightDetailsSection = true
         expandArrivalsSection = false
         expandIntlDeparturesSection = false
         expandBookingsSection = false
@@ -519,7 +514,6 @@ fun FlightModeScreen(
         onlyThisAirport,
         searchQuery,
         expandSearchSection,
-        expandRadarSection,
         expandFlightDetailsSection,
         expandArrivalsSection,
         expandIntlDeparturesSection,
@@ -539,7 +533,6 @@ fun FlightModeScreen(
                 onlyThisAirport = onlyThisAirport,
                 boardSearchQuery = searchQuery,
                 expandSearchSection = expandSearchSection,
-                expandRadarSection = expandRadarSection,
                 expandFlightDetailsSection = expandFlightDetailsSection,
                 expandArrivalsSection = expandArrivalsSection,
                 expandIntlDeparturesSection = expandIntlDeparturesSection,
@@ -697,117 +690,6 @@ fun FlightModeScreen(
         )
     }
 
-    if (showHeroFullscreen) {
-        Dialog(
-            onDismissRequest = { showHeroFullscreen = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false
-            )
-        ) {
-            BackHandler { showHeroFullscreen = false }
-            val fullBg = Color(0xFF07080A)
-            val fullFg = Color.White
-            val fullBorder = Color.White.copy(alpha = 0.22f)
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(fullBg)
-                    .testTag("hero_map_fullscreen_dialog")
-            ) {
-                FlightRouteMapViewport(
-                    airport = nearestAirport,
-                    featured = featuredFlight,
-                    totalLiveCount = liveFlights.size,
-                    isRefreshing = isLoadingRadar,
-                    hasCustomWallpaper = hasCustomWallpaper,
-                    distanceUnit = session.distanceUnit,
-                    nowMillis = nowMillis,
-                    lastFetchedAtMillis = session.lastFetchedAtMillis,
-                    allFlights = liveFlights,
-                    onSelectFlight = { selected ->
-                        focusFlightOnRadar(selected, fetchRouteIfMissing = true)
-                    },
-                    isFullscreen = true,
-                    onMinimize = { showHeroFullscreen = false },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .displayCutoutPadding()
-                )
-
-                // Top-left minimalist pill Back button & active Flight telemetry tag
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
-                        .displayCutoutPadding()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(percent = 50),
-                        color = Color(0xFF0D0E12).copy(alpha = 0.90f),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .border(0.85.dp, fullBorder, RoundedCornerShape(percent = 50))
-                            .clip(RoundedCornerShape(percent = 50))
-                            .clickable {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showHeroFullscreen = false
-                            }
-                            .testTag("hero_fullscreen_back_pill")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back from fullscreen radar",
-                                tint = fullFg,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Back",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = fullFg
-                            )
-                        }
-                    }
-
-                    featuredFlight?.let { active ->
-                        val times = remember(active.hex, active.route, nowMillis, session.distanceUnit) {
-                            active.computeScheduleTimes(
-                                nowMillis = nowMillis,
-                                fallbackAirport = nearestAirport,
-                                distanceUnit = session.distanceUnit
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = Color(0xFF0D0E12).copy(alpha = 0.90f),
-                            modifier = Modifier.border(0.8.dp, fullBorder, RoundedCornerShape(percent = 50))
-                        ) {
-                            Text(
-                                text = "${active.iataCode} · ${active.airline} · ${times.totalDurationLabel}",
-                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
-                                color = fullFg,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     val queryMatches = remember(allKnownFlights, searchQuery) {
         if (searchQuery.isBlank()) emptyList()
         else allKnownFlights.filter { LiveFlightRadarService.matchesQuery(it, searchQuery) }
@@ -892,7 +774,6 @@ fun FlightModeScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 val target = !allSectionsExpanded
                                 expandSearchSection = target
-                                expandRadarSection = target
                                 expandFlightDetailsSection = target
                                 expandArrivalsSection = target
                                 expandIntlDeparturesSection = target
@@ -949,7 +830,6 @@ fun FlightModeScreen(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         expandSearchSection = !expandSearchSection
                         if (expandSearchSection) {
-                            expandRadarSection = false
                             expandFlightDetailsSection = false
                             expandArrivalsSection = false
                             expandIntlDeparturesSection = false
@@ -958,259 +838,6 @@ fun FlightModeScreen(
                         }
                     }
                 )
-            }
-
-            // 2. Live Flight Radar
-            item(key = "globe_hero") {
-                CollapsibleSectionCard(
-                    title = "Live Flight Radar",
-                    subtitle = "${nearestAirport.iata} · ${liveFlights.size} aircraft tracked · $lastUpdatedText",
-                    icon = Icons.Outlined.Radar,
-                    expanded = expandRadarSection,
-                    onToggleExpand = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        toggleFlightSection("radar")
-                    },
-                    isLight = isLight,
-                    flowPhase = flowPhase,
-                    testTag = "section_live_radar"
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        LiveRadarHero(
-                            airport = nearestAirport,
-                            featured = featuredFlight,
-                            allFlights = liveFlights,
-                            onSelectFlight = { selected ->
-                                focusFlightOnRadar(selected, fetchRouteIfMissing = true)
-                            },
-                            totalLiveCount = liveFlights.size,
-                            lastUpdatedText = lastUpdatedText,
-                            nowMillis = nowMillis,
-                            lastFetchedAtMillis = session.lastFetchedAtMillis,
-                            distanceUnit = session.distanceUnit,
-                            isLight = isLight,
-                            gpsCoordinatesText = gpsCoordinatesText,
-                            hasCustomWallpaper = hasCustomWallpaper,
-                            flowPhase = flowPhase,
-                            isRefreshing = isLoadingRadar,
-                            isLiveAlertPinned = isLiveAlertPinned,
-                            hasLocationPermission = hasLocationPermission,
-                            refreshMessage = refreshStatusMessage,
-                            onToggleDistanceUnit = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                LiveRadarSession.toggleDistanceUnit()
-                            },
-                            onMaximizeMap = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showHeroFullscreen = true
-                            },
-                            onPinLiveAlert = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                val flight = featuredFlight
-                                if (isLiveAlertPinned) {
-                                    FlightLiveAlertNotifier.dismissFlightLiveAlert(context)
-                                    isLiveAlertPinned = false
-                                    refreshStatusMessage = "Unpinned from Live Alerts"
-                                } else if (flight != null) {
-                                    val posted = postAlertForFlight(flight)
-                                    isLiveAlertPinned = posted
-                                    refreshStatusMessage = if (posted) {
-                                        "Pinned live flight ${flight.iataCode}"
-                                    } else {
-                                        "Enable Notifications permission to pin Live Alerts"
-                                    }
-                                } else {
-                                    refreshStatusMessage = "Wait for live radar aircraft to lock in"
-                                }
-                                scope.launch {
-                                    delay(2600)
-                                    refreshStatusMessage = null
-                                }
-                            },
-                            onDetectGps = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                if (!hasLocationPermission) {
-                                    locationPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.ACCESS_FINE_LOCATION,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION
-                                        )
-                                    )
-                                } else {
-                                    fetchRadarNow(currentLat, currentLon, nearestAirport)
-                                }
-                            },
-                            onRefresh = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                fetchRadarNow(currentLat, currentLon, nearestAirport)
-                            },
-                            onToggleSearch = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                showSearchBar = !showSearchBar
-                                if (showSearchBar) {
-                                    scope.launch {
-                                        listState.animateScrollToItem(if (featuredFlight != null) 7 else 6)
-                                    }
-                                }
-                            },
-                            onOpenLiveMap = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onOpenLiveMap()
-                            }
-                        )
-
-                        // Overhead Flight Alerts — bottom section of Live Flight Radar map card
-                        val latestOverhead = remember(overheadAlertsEnabled, liveFlights.size) {
-                            WidgetDataBridge.readOverheadSnapshot(context)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isLight) 0.72f else 0.54f),
-                            border = BorderStroke(
-                                0.85.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = if (overheadAlertsEnabled) 0.40f else 0.20f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("radar_overhead_alerts_card")
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OverheadFlightRadarStrip(
-                                    isActive = overheadAlertsEnabled,
-                                    modifier = Modifier.testTag("radar_overhead_live_animation")
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            val next = !overheadAlertsEnabled
-                                            overheadAlertsEnabled = next
-                                            OverheadFlightAlertManager.setEnabled(context, next)
-                                        }
-                                        .testTag("radar_overhead_alerts_row"),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .padding(end = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.NotificationsActive,
-                                            contentDescription = "Overhead Flight Alerts",
-                                            tint = if (overheadAlertsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                text = "Overhead Flight Alerts",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = when {
-                                                    !overheadAlertsEnabled -> "Paused — toggle on to alert & animate Overhead widget."
-                                                    !hasOverheadNotifPermission -> "Notification permission needed for overhead details."
-                                                    !hasLocationPermission -> "Allow location above to detect overhead flights."
-                                                    latestOverhead != null -> "Latest: ${latestOverhead.title}"
-                                                    else -> "Active within $overheadRadiusKm km overhead on radar."
-                                                },
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    Switch(
-                                        checked = overheadAlertsEnabled,
-                                        onCheckedChange = { checked ->
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            overheadAlertsEnabled = checked
-                                            OverheadFlightAlertManager.setEnabled(context, checked)
-                                        },
-                                        modifier = Modifier.testTag("radar_overhead_alerts_switch")
-                                    )
-                                }
-
-                                if (overheadAlertsEnabled) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Radius:",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        OverheadFlightAlertManager.RADIUS_OPTIONS_KM.forEach { km ->
-                                            val selected = overheadRadiusKm == km
-                                            Surface(
-                                                shape = RoundedCornerShape(percent = 50),
-                                                color = if (selected) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.7f else 0.4f)
-                                                },
-                                                contentColor = if (selected) {
-                                                    MaterialTheme.colorScheme.onPrimary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                },
-                                                border = BorderStroke(
-                                                    0.75.dp,
-                                                    if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
-                                                ),
-                                                modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .clip(RoundedCornerShape(percent = 50))
-                                                    .clickable {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        overheadRadiusKm = km
-                                                        OverheadFlightAlertManager.setRadiusKm(context, km)
-                                                    }
-                                                    .testTag("radar_overhead_radius_${km}km")
-                                            ) {
-                                                Text(
-                                                    text = "$km km",
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                                    ),
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (overheadAlertsEnabled && !hasOverheadNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    TextButton(
-                                        onClick = {
-                                            overheadNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        },
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .testTag("radar_allow_notifications_btn")
-                                    ) {
-                                        Text("Allow Notifications")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             if (featuredFlight != null) {

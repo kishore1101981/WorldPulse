@@ -117,7 +117,9 @@ import com.example.data.remote.LiveGoogleFlightsService
 import com.example.data.remote.LiveRouteQuote
 import com.example.data.remote.ServiceCabinClass
 import com.example.data.remote.ServiceTripType
+import com.example.data.remote.LiveRadarSession
 import com.example.ui.theme.tabular
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -146,6 +148,7 @@ private data class FlightSearchSnapshot(
 )
 private object FlightSearchSession {
     var snapshot = FlightSearchSnapshot()
+    var lastConsumedPrefillNonce: Long = 0L
 }
 
 enum class FlightCabinClass(val label: String, val queryText: String) {
@@ -193,19 +196,51 @@ fun GoogleFlightsSearchPanel(
     var cabinClass by remember {
         mutableStateOf(runCatching { FlightCabinClass.valueOf(cabinSaved) }.getOrDefault(savedSearch.cabin))
     }
-    var userOverrodeSource by remember { mutableStateOf(srcOverrideSaved) }
+    val radarSession by LiveRadarSession.state.collectAsStateWithLifecycle()
+    val pendingOriginIata = if (radarSession.searchPrefillNonce > 0L && radarSession.searchPrefillNonce != FlightSearchSession.lastConsumedPrefillNonce) {
+        radarSession.searchOriginIata
+    } else null
+    val pendingDestIata = if (radarSession.searchPrefillNonce > 0L && radarSession.searchPrefillNonce != FlightSearchSession.lastConsumedPrefillNonce) {
+        radarSession.searchDestIata
+    } else null
+
+    var userOverrodeSource by remember { mutableStateOf(srcOverrideSaved || pendingOriginIata != null) }
     var sourceAirport by remember {
         mutableStateOf(
-            sourceIataSaved?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
+            pendingOriginIata?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
+                ?: sourceIataSaved?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
                 ?: savedSearch.source
                 ?: nearestAirport
         )
     }
     var destinationAirport by remember {
         mutableStateOf(
-            destIataSaved?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
+            pendingDestIata?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
+                ?: destIataSaved?.let { code -> airports.firstOrNull { it.iata.equals(code, ignoreCase = true) } }
                 ?: savedSearch.destination
         )
+    }
+
+    LaunchedEffect(radarSession.searchPrefillNonce) {
+        val nonce = radarSession.searchPrefillNonce
+        if (nonce > 0L && nonce != FlightSearchSession.lastConsumedPrefillNonce) {
+            FlightSearchSession.lastConsumedPrefillNonce = nonce
+            airports.firstOrNull { it.iata.equals(radarSession.searchOriginIata, ignoreCase = true) }?.let { orig ->
+                sourceAirport = orig
+                sourceIataSaved = orig.iata
+                userOverrodeSource = true
+                srcOverrideSaved = true
+            }
+            airports.firstOrNull { it.iata.equals(radarSession.searchDestIata, ignoreCase = true) }?.let { dest ->
+                destinationAirport = dest
+                destIataSaved = dest.iata
+            }
+            FlightSearchSession.snapshot = FlightSearchSession.snapshot.copy(
+                source = sourceAirport,
+                destination = destinationAirport,
+                sourceOverridden = userOverrodeSource
+            )
+        }
     }
 
     LaunchedEffect(nearestAirport.iata) {

@@ -1534,6 +1534,7 @@ data class LiveRadarSessionSnapshot(
     val searchReturnOffsetDays: Long = 12L,
     val searchShowFareTrend: Boolean = false,
     val searchShowResultsDialog: Boolean = false,
+    val searchPrefillNonce: Long = 0L,
     // Retained section expand/collapse states when switching to Translate/Convert/etc.
     val expandSearchSection: Boolean = false,
     val expandRadarSection: Boolean = true,

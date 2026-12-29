@@ -243,6 +243,11 @@ fun LanguagePickerDialog(
                                         color = if (isOffline) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    Text(
+                                        text = "Hello: “${lang.helloGreeting}”",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 }
                                 Text(
                                     text = lang.shortCode,

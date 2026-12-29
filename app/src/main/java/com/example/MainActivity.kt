@@ -457,7 +457,13 @@ private fun QuickPocketApp(
                                     snap.copy(
                                         searchOriginIata = originIata ?: snap.searchOriginIata,
                                         searchDestIata = destIata ?: snap.searchDestIata,
-                                        expandSearchSection = true
+                                        searchPrefillNonce = System.currentTimeMillis(),
+                                        expandSearchSection = true,
+                                        expandFlightDetailsSection = false,
+                                        expandArrivalsSection = false,
+                                        expandIntlDeparturesSection = false,
+                                        expandBookingsSection = false,
+                                        expandAirportGuideSection = false
                                     )
                                 }
                                 viewModel.selectMode(AppMode.FLIGHTS)
@@ -476,6 +482,13 @@ private fun QuickPocketApp(
                             onBranchToConvert = branchToConvert,
                             onBranchToTranslate = branchToTranslate
                         )
+
+                        AppMode.COMPASS -> {
+                            androidx.activity.compose.BackHandler {
+                                viewModel.selectMode(AppMode.HOME)
+                            }
+                            com.example.ui.screens.CompassModeScreen()
+                        }
 
                         AppMode.TIME -> WorldTimeScreen(
                             onBranchToConvert = branchToConvert,
@@ -567,12 +580,11 @@ private fun QuickPocketApp(
 
         AnimatedVisibility(
             visible = state.isOpeningEasterEggVisible,
-            enter = fadeIn(tween(220)),
+            enter = fadeIn(tween(260)),
             exit = fadeOut(tween(320))
         ) {
-            WorldPulseSplashScreen(
-                isEasterEgg = true,
-                onFinish = viewModel::dismissOpeningEasterEgg
+            com.example.ui.screens.VersionTimelineEasterEggScreen(
+                onClose = viewModel::dismissOpeningEasterEgg
             )
         }
     }

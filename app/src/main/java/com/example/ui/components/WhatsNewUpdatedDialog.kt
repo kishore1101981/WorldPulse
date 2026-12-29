@@ -174,27 +174,12 @@ fun WhatsNewUpdatedDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF040D1A))
-                                .border(
-                                    width = 1.3.dp,
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(Color(0xFFFBBF24), Color(0xFF38BDF8), Color(0xFFFDE68A))
-                                    ),
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
-                                contentDescription = "WorldPulse updated icon",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
+                        GlowingWorldPulseIcon(
+                            size = 48.dp,
+                            glowColor = Color(0xFF38BDF8),
+                            accentGold = Color(0xFFFBBF24),
+                            contentDescription = "WorldPulse updated icon"
+                        )
                         Column {
                             Text(
                                 text = "WorldPulse Updated!",

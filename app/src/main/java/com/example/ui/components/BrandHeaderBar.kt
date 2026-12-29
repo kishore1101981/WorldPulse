@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -138,31 +139,16 @@ fun BrandHeaderBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Centered golden orbit-jet app emblem
-            val logoSize = if (compactLandscape) 32.dp else 38.dp
-            Box(
-                modifier = Modifier
-                    .size(logoSize)
-                    .clip(CircleShape)
-                    .background(Color(0xFF040D1A))
-                    .border(
-                        width = 1.3.dp,
-                        brush = Brush.linearGradient(
-                            colors = listOf(Color(0xFFFBBF24), Color(0xFF38BDF8), Color(0xFFFDE68A))
-                        ),
-                        shape = CircleShape
-                    )
-                    .testTag("brand_header_app_logo"),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
-                    contentDescription = "WorldPulse emblem",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(modifier = Modifier.width(9.dp))
+            // Animated glowing golden orbit-jet app emblem
+            val logoSize = if (compactLandscape) 36.dp else 44.dp
+            GlowingWorldPulseIcon(
+                size = logoSize,
+                glowColor = if (isMono) MaterialTheme.colorScheme.primary else Color(0xFF38BDF8),
+                accentGold = if (isMono) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f) else Color(0xFFFBBF24),
+                contentDescription = "WorldPulse emblem",
+                modifier = Modifier.testTag("brand_header_app_logo")
+            )
+            Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 val titleBrush = when {
@@ -261,104 +247,118 @@ fun BrandHeaderBar(
                 }
 
                 if (!compactLandscape) {
-                    Text(
-                        text = "${seasonalEvent.label} · $eventWish",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = if (isMono) 10.sp else 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            letterSpacing = if (isMono) 0.4.sp else 0.1.sp
-                        ),
-                        color = if (!isMono && seasonalEvent.isFestival) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.90f else 0.96f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.92f)
-                        },
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
+                            .fillMaxWidth()
                             .padding(top = 1.dp)
-                            .basicMarquee(
-                                iterations = Int.MAX_VALUE,
-                                velocity = 24.dp
+                    ) {
+                        Text(
+                            text = "${seasonalEvent.label} · $eventWish",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = if (isMono) 10.sp else 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = if (isMono) 0.4.sp else 0.1.sp
+                            ),
+                            color = if (!isMono && seasonalEvent.isFestival) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.90f else 0.96f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.92f)
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .basicMarquee(
+                                    iterations = Int.MAX_VALUE,
+                                    velocity = 24.dp
+                                )
+                                .testTag("brand_tagline")
+                        )
+
+                        // Version pill tucked neatly alongside the subtitle
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.12f else 0.16f),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .border(
+                                    width = 0.7.dp,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isMono) 0.26f else 0.38f),
+                                    shape = RoundedCornerShape(percent = 50)
+                                )
+                                .clip(RoundedCornerShape(percent = 50))
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onVersionBadgeTap()
+                                }
+                                .testTag("brand_version_badge")
+                        ) {
+                            Text(
+                                text = "v${BuildConfig.VERSION_NAME}",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 8.5.sp,
+                                    letterSpacing = 0.35.sp,
+                                    lineHeight = 10.sp
+                                ),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
                             )
-                            .testTag("brand_tagline")
-                    )
+                        }
+                    }
                 }
             }
 
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenWidgets()
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("header_widgets_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Widgets,
-                            contentDescription = "Home Screen Widgets",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+            Spacer(modifier = Modifier.width(6.dp))
 
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenSettings()
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("header_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Settings,
-                            contentDescription = if (isSettingsOpen) "Close Settings" else "Open Settings",
-                            tint = if (isSettingsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+            // Widgets & Settings aligned vertically on the top right, sharing equal space
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Top)
+                    .width(48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenWidgets()
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("header_widgets_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Widgets,
+                        contentDescription = "Home Screen Widgets",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(21.dp)
+                    )
                 }
 
-                // Version pill anchored at the very right of the bottom edge of the title bar (tap to open Opening Page Easter Egg)
-                Surface(
-                    shape = RoundedCornerShape(percent = 50),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (isLight) 0.12f else 0.16f),
+                Box(
                     modifier = Modifier
-                        .padding(end = 6.dp)
-                        .offset(y = (-4).dp)
-                        .minimumInteractiveComponentSize()
-                        .border(
-                            width = 0.7.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = if (isMono) 0.26f else 0.38f),
-                            shape = RoundedCornerShape(percent = 50)
-                        )
-                        .clip(RoundedCornerShape(percent = 50))
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onVersionBadgeTap()
-                        }
-                        .testTag("brand_version_badge")
+                        .width(22.dp)
+                        .height(0.7.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                )
+
+                IconButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenSettings()
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("header_settings_button")
                 ) {
-                    Text(
-                        text = "v${BuildConfig.VERSION_NAME}",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 8.5.sp,
-                            letterSpacing = 0.35.sp,
-                            lineHeight = 10.sp
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = if (isSettingsOpen) "Close Settings" else "Open Settings",
+                        tint = if (isSettingsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }

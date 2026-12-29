@@ -11,6 +11,7 @@ enum class AppMode(val routeKey: String) {
     HOME("home"),
     FLIGHTS("flights"),
     LIVE_MAP("live_map"),
+    COMPASS("compass"),
     TIME("time"),
     CONVERT("convert"),
     TRANSLATE("translate"),

@@ -25,8 +25,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -34,6 +37,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -258,6 +267,7 @@ fun WorldTimeScreen(
     var hourOffsetSlider by remember { mutableFloatStateOf(0f) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchFocused by remember { mutableStateOf(false) }
+    var showAllZones by remember { mutableStateOf(false) }
     var is24HourFormat by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val imeBottomPx = WindowInsets.ime.getBottom(LocalDensity.current)
@@ -306,7 +316,7 @@ fun WorldTimeScreen(
     @Composable
     fun LocalTimeBannerContent() {
         Column(modifier = Modifier.fillMaxWidth()) {
-            val glassShape = RoundedCornerShape(20.dp)
+            val glassShape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -341,7 +351,8 @@ fun WorldTimeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -354,38 +365,30 @@ fun WorldTimeScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                modifier = Modifier.size(30.dp)
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                modifier = Modifier.size(22.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (activeZoneInfo.isFromGps) Icons.Outlined.MyLocation else Icons.Outlined.Public,
                                         contentDescription = "Local Time Zone",
                                         tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(13.dp)
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (activeZoneInfo.isFromGps) "GPS TIME ZONE" else "DEVICE CLOCK",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.8.sp
-                                    ),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = "${activeZoneInfo.label} · ${localZoneId.id}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "${activeZoneInfo.label} · ${activeZoneInfo.shortBadge}",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
                         }
 
                         Row(
@@ -412,18 +415,21 @@ fun WorldTimeScreen(
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.GpsFixed,
                                             contentDescription = "Detect GPS timezone",
                                             tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(13.dp)
+                                            modifier = Modifier.size(11.dp)
                                         )
-                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Spacer(modifier = Modifier.width(3.dp))
                                         Text(
                                             text = "GPS",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 9.5.sp
+                                            ),
                                             color = MaterialTheme.colorScheme.onPrimary
                                         )
                                     }
@@ -443,14 +449,16 @@ fun WorldTimeScreen(
                                 ) {
                                     Text(
                                         text = if (preferGpsZone) "GPS" else "Device",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 9.5.sp
+                                        ),
                                         color = if (preferGpsZone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
 
-                            // 12H/24H Toggle with accessible 48.dp touch target
                             Surface(
                                 shape = RoundedCornerShape(percent = 50),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
@@ -467,36 +475,40 @@ fun WorldTimeScreen(
                             ) {
                                 Text(
                                     text = if (is24HourFormat) "24H" else "12H",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 9.5.sp
+                                    ),
                                     color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(2.dp))
-
-                    // Clock readout + yellow timezone badge in one compact line
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Text(
                                 text = localZoned.format(timeFormatter),
-                                style = MaterialTheme.typography.titleLarge.tabular().copy(
-                                    fontSize = 23.sp,
+                                style = MaterialTheme.typography.titleMedium.tabular().copy(
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.3.sp
+                                    letterSpacing = 0.2.sp
                                 ),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = localZoned.format(dateFormatter),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
 
@@ -505,83 +517,76 @@ fun WorldTimeScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(percent = 50))
                                 .background(Color(0xFFFACC15))
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text(
-                                text = "${activeZoneInfo.shortBadge} · UTC${localZoned.offset}",
+                                text = "UTC${localZoned.offset}",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 10.sp
+                                    fontSize = 9.sp
                                 ),
                                 color = Color(0xFF12161E)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Compact Time Converter Scrubber Controls
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isLight) Color.White.copy(alpha = 0.58f) else Color(0xFF0A0D14).copy(alpha = 0.55f),
-                        modifier = Modifier.fillMaxWidth()
+                    // Slim inline scrubber row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Text(
+                            text = if (isLiveClock) "Live" else "${if (hourOffsetSlider >= 0) "+" else ""}${hourOffsetSlider.toInt()}h",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 9.5.sp
+                            ),
+                            color = if (isLiveClock) MaterialTheme.colorScheme.primary else Color(0xFFFACC15)
+                        )
+                        Slider(
+                            value = hourOffsetSlider,
+                            onValueChange = {
+                                isLiveClock = false
+                                hourOffsetSlider = it
+                            },
+                            valueRange = -12f..12f,
+                            steps = 23,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(22.dp)
+                                .testTag("time_offset_slider")
+                        )
+                        if (!isLiveClock) {
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        isLiveClock = true
+                                        hourOffsetSlider = 0f
+                                    }
                             ) {
                                 Text(
-                                    text = if (isLiveClock) "Live Clock (-12h .. +12h)" else "Scrubbed: ${if (hourOffsetSlider >= 0) "+" else ""}${hourOffsetSlider.toInt()}h",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp),
-                                    color = if (isLiveClock) MaterialTheme.colorScheme.primary else Color(0xFFFACC15)
+                                    text = "Reset",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                 )
-                                if (!isLiveClock) {
-                                    Button(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            isLiveClock = true
-                                            hourOffsetSlider = 0f
-                                        },
-                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                        modifier = Modifier.minimumInteractiveComponentSize()
-                                    ) {
-                                        Text("Reset", style = MaterialTheme.typography.labelSmall)
-                                    }
-                                } else {
-                                    Text(
-                                        text = "Now",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
-
-                            Slider(
-                                value = hourOffsetSlider,
-                                onValueChange = {
-                                    isLiveClock = false
-                                    hourOffsetSlider = it
-                                },
-                                valueRange = -12f..12f,
-                                steps = 23,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(32.dp)
-                                    .testTag("time_offset_slider")
-                            )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 
@@ -589,74 +594,129 @@ fun WorldTimeScreen(
     fun androidx.compose.foundation.layout.ColumnScope.WorldZonesSearchAndList(
         bottomContentPadding: androidx.compose.ui.unit.Dp
     ) {
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(
-                color = if (isLight) Color(0xFF0B1220) else Color.White,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp
-            ),
-            placeholder = {
-                Text(
-                    text = "Search country, city or UTC time zone…",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isLight) Color(0xFF475569) else Color(0xFFB4C0D2),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Outlined.Search,
-                    contentDescription = "Search",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty() || isSearchFocused) {
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            if (searchQuery.isNotEmpty()) {
-                                searchQuery = ""
-                            } else {
-                                focusManager.clearFocus()
-                            }
-                        },
-                        modifier = Modifier.testTag("time_search_clear_button")
+        val visibleZones = remember(filteredZones, searchQuery, showAllZones) {
+            if (searchQuery.isBlank() && !showAllZones) filteredZones.take(5) else filteredZones
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Compact search pill with full 48dp accessible touch height
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = if (isLight) Color.White.copy(alpha = 0.92f) else Color(0xFF141B29).copy(alpha = 0.92f),
+                border = androidx.compose.foundation.BorderStroke(
+                    width = 0.9.dp,
+                    color = if (isSearchFocused) MaterialTheme.colorScheme.primary
+                    else if (isLight) Color(0xFF94A3B8) else Color.White.copy(alpha = 0.24f)
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .minimumInteractiveComponentSize()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "Search time zones",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
                     ) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search zone…",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp),
+                                color = if (isLight) Color(0xFF64748B) else Color(0xFF94A3B8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodySmall.copy(
+                                color = if (isLight) Color(0xFF0B1220) else Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = { focusManager.clearFocus() }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { isSearchFocused = it.isFocused }
+                                .testTag("time_search_input")
+                        )
+                    }
+                    if (searchQuery.isNotEmpty() || isSearchFocused) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Clear or close search",
-                            tint = if (isLight) Color(0xFF0B1220) else Color.White
+                            contentDescription = "Clear search",
+                            tint = if (isLight) Color(0xFF0B1220) else Color.White,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(16.dp)
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    if (searchQuery.isNotEmpty()) {
+                                        searchQuery = ""
+                                    } else {
+                                        focusManager.clearFocus()
+                                    }
+                                }
+                                .testTag("time_search_clear_button")
                         )
                     }
                 }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = { focusManager.clearFocus() }
-            ),
-            singleLine = true,
-            shape = RoundedCornerShape(percent = 50),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = if (isLight) Color(0xFF0B1220) else Color.White,
-                unfocusedTextColor = if (isLight) Color(0xFF0B1220) else Color.White,
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = if (isLight) Color(0xFF94A3B8) else Color.White.copy(alpha = 0.28f),
-                focusedContainerColor = if (isLight) Color.White else Color(0xFF141B29),
-                unfocusedContainerColor = if (isLight) Color.White.copy(alpha = 0.90f) else Color(0xFF111827).copy(alpha = 0.90f),
-                cursorColor = MaterialTheme.colorScheme.primary
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .onFocusChanged { isSearchFocused = it.isFocused }
-                .testTag("time_search_input")
-        )
+            }
 
-        Spacer(modifier = Modifier.height(5.dp))
+            if (searchQuery.isBlank() && filteredZones.size > 5) {
+                Surface(
+                    shape = RoundedCornerShape(percent = 50),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = if (showAllZones) 0.22f else 0.14f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 0.8.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(percent = 50))
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showAllZones = !showAllZones
+                        }
+                        .testTag("time_toggle_all_zones")
+                ) {
+                    Text(
+                        text = if (showAllZones) "Top 5" else "All (${filteredZones.size})",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.5.sp
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(3.dp))
 
         Row(
             modifier = Modifier
@@ -667,19 +727,21 @@ fun WorldTimeScreen(
         ) {
             Text(
                 text = if (searchQuery.isBlank()) {
-                    "World Zones (${filteredZones.size} zones · ${WorldTimeDirectory.totalCountriesCount} countries)"
+                    if (showAllZones) "All Zones (${filteredZones.size})" else "Showing 5 of ${filteredZones.size} Time Zones"
                 } else {
-                    "Matching Zones (${filteredZones.size})"
+                    "Matches (${filteredZones.size})"
                 },
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 10.5.sp
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = if (searchQuery.isBlank()) "Local zone hidden" else "Grouped by timezone",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                text = "Tap a zone for currency & language",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -720,7 +782,7 @@ fun WorldTimeScreen(
                 contentPadding = PaddingValues(bottom = bottomContentPadding)
             ) {
                 items(
-                    items = filteredZones,
+                    items = visibleZones,
                     key = { zone -> "${zone.zoneIdString}_${zone.country}" }
                 ) { zone ->
                     val cardKey = "${zone.zoneIdString}_${zone.country}"
@@ -868,6 +930,25 @@ fun CountryZoneCard(
         else -> tokens.nightGradient
     }
     val cardShape = tokens.cardShape
+    val borderColor by animateColorAsState(
+        targetValue = if (expanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f) else tokens.borderColor,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "zone_card_border_color"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (expanded) 1.4.dp else tokens.borderWidth,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "zone_card_border_width"
+    )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "zone_card_chevron"
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -880,8 +961,8 @@ fun CountryZoneCard(
             .clip(cardShape)
             .background(Brush.verticalGradient(colors = cardGradient))
             .border(
-                width = tokens.borderWidth,
-                color = tokens.borderColor,
+                width = borderWidth,
+                color = borderColor,
                 shape = cardShape
             )
             .clickable(onClick = onToggleExpand)
@@ -979,18 +1060,35 @@ fun CountryZoneCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (isBusinessHour) Color(0xFF34C759) else Color(0xFF8E8E93),
-                    modifier = Modifier.size(5.dp)
-                ) {}
-                Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                    text = "$diffText · $dayDiffText" + if (isBusinessHour) " · Business hours" else "",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    softWrap = true
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isBusinessHour) Color(0xFF34C759) else Color(0xFF8E8E93),
+                        modifier = Modifier.size(5.dp)
+                    ) {}
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Text(
+                        text = "$diffText · $dayDiffText" + if (isBusinessHour) " · Business hours" else "",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        softWrap = true
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Rounded.ExpandMore,
+                    contentDescription = if (expanded) "Hide currency and language" else "Show currency and language",
+                    tint = if (expanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .graphicsLayer { rotationZ = chevronRotation }
                 )
             }
         }
@@ -1002,8 +1100,26 @@ fun CountryZoneCard(
                     dampingRatio = Spring.DampingRatioLowBouncy,
                     stiffness = Spring.StiffnessMediumLow
                 )
-            ) + scaleIn(initialScale = 0.94f) + fadeIn(),
-            exit = shrinkVertically() + scaleOut(targetScale = 0.96f) + fadeOut()
+            ) + slideInVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                initialOffsetY = { -it / 4 }
+            ) + scaleIn(
+                initialScale = 0.90f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            ) + fadeIn(
+                animationSpec = spring(stiffness = Spring.StiffnessMedium)
+            ),
+            exit = shrinkVertically(
+                animationSpec = spring(stiffness = Spring.StiffnessMedium)
+            ) + slideOutVertically(
+                targetOffsetY = { -it / 5 }
+            ) + scaleOut(targetScale = 0.94f) + fadeOut()
         ) {
             com.example.ui.components.DestinationBranchConnectorCard(
                 queryNodeLabel = "${zone.flag} ${zone.country} · ${zone.primaryCity}",

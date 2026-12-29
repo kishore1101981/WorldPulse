@@ -26,7 +26,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.R
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -200,3 +209,111 @@ fun WorldPulseEmblem(
         }
     }
 }
+
+/**
+ * Animated WorldPulse app icon with a continuous breathing radial glow halo,
+ * rotating luminous border ring, and subtle scale pulse framing the centered emblem.
+ */
+@Composable
+fun GlowingWorldPulseIcon(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    glowColor: Color = Color(0xFF38BDF8),
+    accentGold: Color = Color(0xFFFBBF24),
+    contentDescription: String = "WorldPulse emblem",
+    ringWidth: Dp = 1.6.dp
+) {
+    val transition = rememberInfiniteTransition(label = "glowing_worldpulse_icon")
+    val glowPulse by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "icon_glow_pulse"
+    )
+    val ringRotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "icon_ring_rotation"
+    )
+    val breatheScale by transition.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.035f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2200),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "icon_breathe_scale"
+    )
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .drawBehind {
+                val radius = this.size.minDimension * 0.5f
+                val haloRadius = radius * (1.28f + 0.22f * glowPulse)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            glowColor.copy(alpha = 0.42f * glowPulse),
+                            accentGold.copy(alpha = 0.20f * glowPulse),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = haloRadius
+                    ),
+                    radius = haloRadius,
+                    center = center
+                )
+            }
+            .graphicsLayer {
+                scaleX = breatheScale
+                scaleY = breatheScale
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        // Rotating luminous ring around the icon
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = ringWidth.toPx()
+            val insetRadius = (this.size.minDimension - strokePx) * 0.5f
+            rotate(degrees = ringRotation) {
+                drawCircle(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            accentGold,
+                            glowColor,
+                            Color(0xFFFDE68A),
+                            glowColor.copy(alpha = 0.55f),
+                            accentGold
+                        )
+                    ),
+                    radius = insetRadius,
+                    style = Stroke(width = strokePx)
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(ringWidth + 0.8.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF040D1A)),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+

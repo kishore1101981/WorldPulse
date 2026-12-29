@@ -220,6 +220,19 @@ fun HomeModeScreen(
                 )
             }
 
+            if (q.contains("compass", ignoreCase = true) ||
+                q.contains("north", ignoreCase = true) ||
+                q.contains("bearing", ignoreCase = true) ||
+                q.contains("heading", ignoreCase = true)
+            ) {
+                hits += HomeQuickJump(
+                    label = "Live Compass",
+                    detail = "Precision sensor heading & level",
+                    targetMode = AppMode.COMPASS,
+                    action = { onSelectMode(AppMode.COMPASS) }
+                )
+            }
+
             if (hits.isEmpty()) {
                 hits += HomeQuickJump(
                     label = "Search Flights for \"$q\"",
@@ -266,8 +279,8 @@ fun HomeModeScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("home_mode_screen"),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         // 1. Unified Cockpit Search Bar + Quick Filters Shortcut
         item {
@@ -507,21 +520,42 @@ fun HomeModeScreen(
             }
         }
 
-        // 5. Full-width Bottom Bento Card: Translator & Quick Phrasebook
+        // 5. Bento Row 3: Live Animated Compass + Compact Translator (fits cleanly on one page)
         item {
-            TranslatorBentoCard(
-                sourceLang = srcLangMeta,
-                targetLang = dstLangMeta,
-                hudCyan = hudCyan,
-                hudGold = hudGold,
-                cardBg = cardBg,
-                cardBorder = cardBorder,
-                onClick = { onSelectMode(AppMode.TRANSLATE) }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(106.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                com.example.ui.components.LiveCompassBentoCard(
+                    hudCyan = hudCyan,
+                    hudGold = hudGold,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    onClick = { onSelectMode(AppMode.COMPASS) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+
+                CompactTranslatorHomeCard(
+                    sourceLang = srcLangMeta,
+                    targetLang = dstLangMeta,
+                    hudCyan = hudCyan,
+                    hudGold = hudGold,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    onClick = { onSelectMode(AppMode.TRANSLATE) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
         }
 
         item {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }
@@ -558,7 +592,7 @@ private fun HeroRouteCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(142.dp)
+                .height(102.dp)
         ) {
             // Digital world map + curved orbital flight path backdrop
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -755,7 +789,7 @@ private fun FlightsTelemetryBentoCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -785,13 +819,13 @@ private fun FlightsTelemetryBentoCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             // Glowing Gold -> Cyan altitude/flight activity curve
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(64.dp)
+                    .height(42.dp)
             ) {
                 val w = size.width
                 val h = size.height
@@ -900,7 +934,7 @@ private fun LiveRadarDualClockBentoCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -1102,7 +1136,7 @@ private fun WorldClocksBentoCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -1124,14 +1158,14 @@ private fun WorldClocksBentoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(3.dp))
 
             // Glowing cyan time-zone solar activity curve
             val wave = remember { listOf(0.24f, 0.36f, 0.62f, 0.48f, 0.88f, 0.64f, 0.72f, 0.42f, 0.56f) }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(36.dp)
             ) {
                 val w = size.width
                 val h = size.height
@@ -1235,7 +1269,7 @@ private fun CurrencyPulseBentoCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(10.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -1259,7 +1293,7 @@ private fun CurrencyPulseBentoCard(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = "1 $foreignCurrency → $homeCurrency",
                     style = MaterialTheme.typography.labelSmall,
@@ -1270,7 +1304,7 @@ private fun CurrencyPulseBentoCard(
                     text = rateStr,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 19.sp
+                        fontSize = 17.sp
                     ).tabular(),
                     color = hudGold,
                     maxLines = 1
@@ -1280,7 +1314,7 @@ private fun CurrencyPulseBentoCard(
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp)
+                    .height(28.dp)
             ) {
                 val w = size.width
                 val h = size.height
@@ -1337,33 +1371,33 @@ private fun CurrencyPulseBentoCard(
 }
 
 @Composable
-private fun TranslatorBentoCard(
+private fun CompactTranslatorHomeCard(
     sourceLang: LanguageOption,
     targetLang: LanguageOption,
     hudCyan: Color,
     hudGold: Color,
     cardBg: Color,
     cardBorder: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(18.dp)
 
     Surface(
         shape = shape,
         color = cardBg,
         border = BorderStroke(1.dp, cardBorder),
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("home_card_translator")
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1372,86 +1406,71 @@ private fun TranslatorBentoCard(
             ) {
                 Text(
                     text = "Translator",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = scheme.onSurface
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    ),
+                    color = scheme.onSurface,
+                    maxLines = 1
                 )
                 Text(
-                    text = "${sourceLang.shortCode} → ${targetLang.shortCode}",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    text = "${sourceLang.shortCode}→${targetLang.shortCode}",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 9.sp
+                    ),
                     color = hudCyan
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = hudCyan.copy(alpha = 0.12f),
-                    border = BorderStroke(0.9.dp, hudCyan.copy(alpha = 0.35f)),
-                    modifier = Modifier.weight(1f)
+                    shape = RoundedCornerShape(12.dp),
+                    color = hudGold.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, hudGold.copy(alpha = 0.4f)),
+                    modifier = Modifier.size(40.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ChatBubbleOutline,
-                            contentDescription = "Travel Phrasebook",
-                            tint = hudCyan,
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Phrasebook",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = scheme.onSurface
-                            )
-                            Text(
-                                text = "Offline phrases",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = hudGold.copy(alpha = 0.12f),
-                    border = BorderStroke(0.9.dp, hudGold.copy(alpha = 0.38f)),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Translate,
                             contentDescription = "Live Translator",
                             tint = hudGold,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
-                        Column {
-                            Text(
-                                text = "Voice & Text",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = scheme.onSurface
-                            )
-                            Text(
-                                text = "${sourceLang.label} ↔ ${targetLang.label}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                     }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "${sourceLang.label} ↔ ${targetLang.label}",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        ),
+                        color = scheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "“${targetLang.helloGreeting}”",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
+                        color = hudCyan,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Voice & Phrasebook",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
     }
 }
+
