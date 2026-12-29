@@ -648,4 +648,28 @@ class GroupInviteCodecTest {
         assertEquals("DXB", parsedLhrBkk.offers.first().transitHubIata)
     }
 
+    @Test
+    fun appMode_defaultsToHomeAndResolvesUpgradePhases() {
+        assertEquals(com.example.data.model.AppMode.HOME, com.example.data.model.AppMode.fromKey(null))
+        assertEquals(com.example.data.model.AppMode.HOME, com.example.data.model.AppMode.fromKey("home"))
+        assertEquals(com.example.data.model.AppMode.FLIGHTS, com.example.data.model.AppMode.fromKey("flights"))
+
+        assertEquals(
+            com.example.ui.components.UpgradeFlightPhase.TAKEOFF,
+            com.example.ui.components.resolveUpgradeFlightPhase(0.15f)
+        )
+        assertEquals(
+            com.example.ui.components.UpgradeFlightPhase.LANDING,
+            com.example.ui.components.resolveUpgradeFlightPhase(0.45f)
+        )
+        assertEquals(
+            com.example.ui.components.UpgradeFlightPhase.GATE,
+            com.example.ui.components.resolveUpgradeFlightPhase(0.85f)
+        )
+        assertEquals(
+            com.example.ui.components.UpgradeFlightPhase.LANDED,
+            com.example.ui.components.resolveUpgradeFlightPhase(1.0f)
+        )
+    }
+
 }

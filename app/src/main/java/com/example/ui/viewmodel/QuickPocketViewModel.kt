@@ -51,7 +51,7 @@ import kotlinx.coroutines.withContext
  * Immutable UI state for QuickPocket's unified ColorOS 17 glass workspace.
  */
 data class QuickPocketUiState(
-    val activeMode: AppMode = AppMode.FLIGHTS,
+    val activeMode: AppMode = AppMode.HOME,
     val groups: List<GroupEntity> = emptyList(),
     val activeGroupId: Long = 0L,
     val expenses: List<ExpenseEntity> = emptyList(),

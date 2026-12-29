@@ -182,9 +182,11 @@ fun AppUpdateScreen(
     val isDownloading = stage is AppUpdateStage.Downloading
     val isIndeterminate = stage is AppUpdateStage.Downloading && stage.totalBytes <= 0L
 
-    // Track smoothed real download pace to stretch/shrink the 20s 4K takeoff/landing/gate video
+    // Track smoothed real download pace & live Media3 controller speed
     var downloadStartMs by remember { mutableLongStateOf(0L) }
     var adaptiveSpeedMultiplier by remember { mutableFloatStateOf(1.0f) }
+    var liveMedia3Speed by remember { mutableFloatStateOf(1.0f) }
+    var isVideoStalled by remember { mutableStateOf(false) }
 
     LaunchedEffect(stage) {
         if (stage is AppUpdateStage.Downloading) {
@@ -386,7 +388,7 @@ fun AppUpdateScreen(
                 }
             }
 
-            // Full-screen transparent 4K takeoff/landing/gate video stretching or shrinking to download pace
+            // Full-screen Media3 ExoPlayer video synchronized via ProgressSyncedVideoController
             UpdateBackgroundVideoLayer(
                 targetProgress = effectiveProgress,
                 syncToExternalProgress = syncVideoToExternalProgress,
@@ -395,12 +397,16 @@ fun AppUpdateScreen(
                 isPaused = isPreviewPaused,
                 isMuted = isAudioMuted,
                 loopPlayback = !isFlightDemoActive,
-                videoAlpha = if (isLightBg) 0.32f else 0.52f,
+                videoAlpha = if (isLightBg) 0.34f else 0.56f,
                 scrimColor = bgColor,
                 isLightBackground = isLightBg,
                 restartSignal = videoRestartSignal,
                 onPlaybackProgressChanged = { fraction ->
                     videoPlaybackProgress = fraction
+                },
+                onSyncStateChanged = { speed, stalled ->
+                    liveMedia3Speed = speed
+                    isVideoStalled = stalled
                 },
                 onPlaybackCompleted = {
                     videoPlaybackProgress = 1f
@@ -615,15 +621,17 @@ fun AppUpdateScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val speedLabel = remember(adaptiveSpeedMultiplier, isAdaptiveDownloadSync) {
-                        if (!isAdaptiveDownloadSync) {
-                            "4K Video"
-                        } else {
-                            val formatted = String.format(Locale.US, "%.1f×", adaptiveSpeedMultiplier)
-                            when {
-                                adaptiveSpeedMultiplier < 0.85f -> "$formatted stretched"
-                                adaptiveSpeedMultiplier > 1.25f -> "$formatted accelerated"
-                                else -> "$formatted synced"
+                    val speedLabel = remember(liveMedia3Speed, isVideoStalled, isAdaptiveDownloadSync) {
+                        when {
+                            !isAdaptiveDownloadSync -> "Media3 Synced"
+                            isVideoStalled -> "Paused · Waiting for download"
+                            else -> {
+                                val formatted = String.format(Locale.US, "%.2f×", liveMedia3Speed)
+                                when {
+                                    liveMedia3Speed < 0.92f -> "$formatted slowed"
+                                    liveMedia3Speed > 1.08f -> "$formatted catch-up"
+                                    else -> "$formatted synced"
+                                }
                             }
                         }
                     }

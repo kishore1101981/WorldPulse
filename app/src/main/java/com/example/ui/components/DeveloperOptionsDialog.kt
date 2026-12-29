@@ -101,6 +101,7 @@ fun DeveloperOptionsDialog(
     onClearCache: () -> Unit,
     onClearAppData: () -> Unit,
     onOpenEasterEgg: () -> Unit,
+    onOpenSyncedLoadingDemo: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -395,19 +396,29 @@ fun DeveloperOptionsDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
-                        onClick = onOpenEasterEgg,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("dev_footer_launch_easter_egg")
-                    ) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Open Easter Egg")
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(
+                            onClick = onOpenEasterEgg,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("dev_footer_launch_easter_egg")
+                        ) {
+                            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Splash", maxLines = 1)
+                        }
+                        TextButton(
+                            onClick = onOpenSyncedLoadingDemo,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("dev_footer_launch_sync_demo")
+                        ) {
+                            Text("9:16 Sync", maxLines = 1)
+                        }
                     }
                     TextButton(
                         onClick = onDismiss,
@@ -415,7 +426,7 @@ fun DeveloperOptionsDialog(
                             .minimumInteractiveComponentSize()
                             .testTag("dev_options_done_button")
                     ) {
-                        Text("Close & Hide Menu")
+                        Text("Close")
                     }
                 }
             }

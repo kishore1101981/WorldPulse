@@ -638,6 +638,15 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Orbit HUD Home Cockpit & Media3 Progress-Synced Video",
+                    highlights = listOf(
+                        "Launched the new Orbit HUD Home dashboard with unified instant search across airports, currencies, time zones, and languages, alongside an orbital world route hero map and interactive Flights, Live Radar dual clocks, World Clocks, Currency, and Translator cards.",
+                        "Upgraded the Automatic Update animation window and added a dedicated 9:16 SyncedLoadingScreen backed by Media3 ExoPlayer and ProgressSyncedVideoController for automatic 0.2×–2.5× download pacing, stall pausing, and pitch-safe speed muting."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.34",
                     date = "Live Route Detour Filtering, Metro Hub Switch & Orbit HUD",
                     highlights = listOf(
                         "Filtered extreme backward hub detours (such as India → DXB → DMK codeshares) out of live Google Flights online results while preserving corridor-aligned global routes.",

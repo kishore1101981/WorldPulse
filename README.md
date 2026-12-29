@@ -1,107 +1,100 @@
 # WorldPulse
 
-**WorldPulse — Flights, Time, Convert, Translate & Scan.** An ultra-lightweight, offline-first Android travel and daily utility combining a **real-time flight radar**, **auto-detected World Time zone converter**, **live currency converter**, **on-device translator**, and **smart camera menu/receipt scanner** inside a fluid translucent glass workspace.
-
-Designed to stay **under 20 MB** initial APK download size with zero bundled ML models, zero account sign-in, and full accessibility support.
+**WorldPulse — Home, Flights, Radar, World Time, Currency & Translator.** An offline-first Android travel cockpit featuring an **Orbit HUD Home dashboard**, **live ADS-B flight radar & Google Flights fare verification**, **auto-detected World Time across 140+ countries**, **real-time multi-currency converter**, **on-device neural translator**, and a **Media3 ExoPlayer progress-synced update/onboarding video stage**.
 
 ---
 
-## Architecture Overview
-
-WorldPulse replaces traditional tabs and navigation drawers with a single-screen, thumb-friendly architecture:
-
-- **Top Status Pill:** Live daily spend total, home currency indicator, offline/cached rate badge, and quick access to group settlement & settings.
-- **Dynamic Contextual Canvas:** Smoothly morphs between four modes via the bottom **Thumb Mode Switcher**:
-  - **Split** — Swipeable card stack (swipe right to split with group, swipe left to archive), one-tap presets (`+$5 Coffee`, `+$15 Lunch`), and hold-to-speak voice logging (`SpeechRecognizer`).
-  - **Convert** — Instant dual-currency calculator backed by auto-cached daily exchange rates (Frankfurter API with jsDelivr fallback & DataStore cache) and one-tap **Log as Expense**.
-  - **Translate** — Split-card live text & voice translator powered by on-demand ML Kit Translation models, `TextToSpeech` playback, quick-swap language pills, and a high-contrast **Show Fullscreen** placard.
-  - **Scan** — Live CameraX viewfinder + unbundled Google Play Services ML Kit Text Recognition + multi-currency regex `PriceParser` + on-device translator. Displays side-by-side **Translated Text** and **Converted Home Currency Price** chips. Also supports zero-permission Photo Picker imports.
-- **Zero-Account Group Settlement:** Minimum-cash-flow debt solver with shareable text summary and an offline Canvas-drawn QR code (ZXing Core).
-- **Jetpack Glance Home-Screen Widget:** One-tap `+$5` / `+$15` expense logging and deep links (`quickpocket://mode/{mode}`) directly into Scan, Translate, or Convert.
-
-### Package Layout
+## Project Structure
 
 ```text
-app/src/main/java/com/example/
-├── MainActivity.kt                  # Edge-to-edge host & Glance deep links
-├── data/
-│   ├── model/ExpenseModels.kt       # Entities, currencies, modes, scan models
-│   ├── local/
-│   │   ├── ExpenseDao.kt            # Room reactive Flow DAO
-│   │   ├── QuickPocketDatabase.kt   # Local SQLite database
-│   │   └── CurrencyPreferences.kt   # DataStore rate & preference cache
-│   ├── remote/CurrencyApiClient.kt  # Keyless Frankfurter + jsDelivr HTTP client
-│   ├── repository/QuickPocketRepository.kt
-│   └── settlement/SettlementCalculator.kt
-├── engine/
-│   ├── PriceParser.kt               # Multi-currency regex price extractor
-│   ├── OnDeviceTranslatorEngine.kt  # On-demand ML Kit translation engine
-│   ├── SmartScannerPipeline.kt      # CameraX -> OCR -> Parser -> Translate -> FX
-│   └── VoiceSpeechHelper.kt         # Android SpeechRecognizer + TextToSpeech
-├── ui/
-│   ├── theme/                       # Obsidian & Electric Mint M3 theme + bundled fonts
-│   ├── viewmodel/QuickPocketViewModel.kt
-│   ├── components/                  # TopStatusPill, ThumbModeSwitcher, QrCodeCanvas, SettlementSheet
-│   └── screens/                     # SplitMode, ConvertMode, TranslateMode, ScanMode
-└── widget/
-    ├── QuickPocketWidget.kt         # Interactive Jetpack Glance widget
-    └── QuickPocketWidgetReceiver.kt
+app/src/main/
+├── java/com/example/
+│   ├── MainActivity.kt                              # Edge-to-edge host, deep links & adaptive rail/dock
+│   ├── data/
+│   │   ├── model/
+│   │   │   ├── ExpenseModels.kt                     # AppMode (HOME, FLIGHTS, LIVE_MAP, TIME, CONVERT, TRANSLATE, SETTINGS)
+│   │   │   ├── LanguageCatalog.kt                   # Curated major international & Indian languages
+│   │   │   └── WorldTimeDirectory.kt                # 140+ countries across 37 UTC timezones
+│   │   ├── remote/
+│   │   │   ├── LiveFlightRadarService.kt            # Open ADS-B live aircraft telemetry & airport directory
+│   │   │   ├── LiveGoogleFlightsService.kt          # Live Google Flights SSR HTML parser & corridor sanity filter
+│   │   │   └── CurrencyApiClient.kt                 # Keyless live FX API + offline DataStore cache
+│   │   └── repository/QuickPocketRepository.kt
+│   ├── engine/
+│   │   ├── OfflineLanguagePackManager.kt
+│   │   ├── OnDeviceTranslatorEngine.kt              # ML Kit Translation + Spoken Phrasebook
+│   │   └── VoiceSpeechHelper.kt                     # Android SpeechRecognizer + TextToSpeech
+│   ├── ui/
+│   │   ├── theme/                                   # Orbit HUD + 20 themes, tabular numerals & bundled fonts
+│   │   ├── viewmodel/
+│   │   │   ├── QuickPocketViewModel.kt              # Unified workspace & OTA update state
+│   │   │   └── DownloadSyncViewModel.kt             # Simulated 0f..100f variable-network StateFlow for Media3 sync
+│   │   ├── components/
+│   │   │   ├── BrandHeaderBar.kt                    # Top WorldPulse emblem, seasonal ticker & Settings/Widgets shortcuts
+│   │   │   ├── ThumbModeSwitcher.kt                 # Floating bottom dock & landscape NavigationRail
+│   │   │   ├── DeveloperOptionsDialog.kt            # 3-tap diagnostic tools, font picker & 9:16 Sync preview trigger
+│   │   │   ├── UpgradeFlightCinemaStage.kt          # Fullscreen Media3 ExoPlayer + PlayerView stage for AppUpdateScreen
+│   │   │   └── WhatsNewUpdatedDialog.kt             # Post-upgrade release notes modal
+│   │   └── screens/
+│   │       ├── HomeModeScreen.kt                    # Orbit HUD cockpit Home dashboard (Search, Route, Bento Grid)
+│   │       ├── FlightModeScreen.kt                  # Live Flight Board, Google Flights Search & In-App Fare Matrix
+│   │       ├── LiveMapScreen.kt                     # Keyless OpenMap radar & overhead alerts
+│   │       ├── WorldTimeScreen.kt                   # Ticking clocks & timezone search
+│   │       ├── ConvertModeScreen.kt                 # Real-time currency & unit calculator
+│   │       ├── TranslateModeScreen.kt               # Bilingual text/voice translator
+│   │       ├── SyncedLoadingScreen.kt               # Vertical 9:16 Media3 PlayerView + 0%–100% glassmorphism overlay
+│   │       ├── AppUpdateScreen.kt                   # In-app GitHub Release OTA downloader & installer
+│   │       └── WorldPulseSplashScreen.kt            # 4K opening video splash & Easter Egg replay
+│   ├── update/
+│   │   ├── ProgressSyncedVideoController.kt         # Media3 ExoPlayer dynamic speed & stall sync controller
+│   │   └── AppUpdateNotifier.kt                     # GitHub Releases check, APK downloader & PackageInstaller helper
+│   └── widget/                                      # Home-screen Flight, Overhead, Currency & World Time widgets
+└── res/raw/
+    ├── opening_splash_video.mp4                     # Vertical 9:16 opening animation (used by Splash & SyncedLoadingScreen)
+    └── update_cinema_video.mp4                      # Fullscreen update cinema video (used by AppUpdateScreen)
 ```
 
 ---
 
-## Size Optimization Strategy (< 8 MB APK)
+## Gradle Dependencies (Media3 & Compose)
 
-1. **Unbundled ML Kit OCR:** Uses `com.google.android.gms:play-services-mlkit-text-recognition` so models live in Google Play Services instead of the APK.
-2. **On-Demand Translation Models:** Uses `com.google.mlkit:translate` which downloads compact language packs only when selected.
-3. **Zero HTTP/JSON Bloat:** Uses Android's built-in `HttpURLConnection` and `org.json` for exchange-rate fetching.
-4. **R8 Full Mode & Resource Shrinking:** `isMinifyEnabled = true` and `isShrinkResources = true` enabled for release builds in `app/build.gradle.kts`.
+Declared in `gradle/libs.versions.toml` and enabled in `app/build.gradle.kts`:
 
----
-
-## Local Setup
-
-1. Clone this repository and open it in **Android Studio (Ladybug+ / JDK 17)**.
-2. Sync Gradle and run unit tests:
-   ```bash
-   ./gradlew :app:testDebugUnitTest
-   ```
-3. Build a shrunk release APK:
-   ```bash
-   ./gradlew :app:assembleRelease
-   ```
-
-No API keys are required — exchange rates use free, keyless public endpoints and OCR/translation run on-device.
+```kotlin
+dependencies {
+    implementation(libs.media3.exoplayer) // androidx.media3:media3-exoplayer:1.5.1
+    implementation(libs.media3.ui)        // androidx.media3:media3-ui:1.5.1
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.material3)
+}
+```
 
 ---
 
-## Commit Conventions (for Auto-Changelog)
+## Replacing the Bundled Video Asset (`res/raw/`)
 
-Use Conventional Commits so `.github/workflows/release.yml` automatically groups release notes:
-
-- `feat: ...` → **Features**
-- `fix: ...` → **Fixes**
-- `perf: ...` / `refactor: ...` / `style: ...` / `docs: ...` / `chore: ...` → **Improvements**
+1. Replace `/app/src/main/res/raw/opening_splash_video.mp4` (9:16 vertical promotional video for launch & `SyncedLoadingScreen`) or `/app/src/main/res/raw/update_cinema_video.mp4` (OTA update background video for `AppUpdateScreen`).
+2. Keep filenames strictly lowercase alphanumeric with underscores (`[a-z0-9_]+.mp4`) and encode as **H.264/AVC (Baseline/High)** + **AAC** so hardware decoders on all Android devices seek frame-accurately.
+3. No code changes are required—`SyncedLoadingScreen` and `UpgradeFlightCinemaStage` resolve `R.raw.opening_splash_video` and `R.raw.update_cinema_video` automatically.
 
 ---
 
-## Publishing a Release (`v1.0.0`)
+## How `ProgressSyncedVideoController` Works
+
+1. Every **100 ms**, `ProgressSyncedVideoController` reads `progress = getDownloadProgress().coerceIn(0f, 100f)` and computes the target media timestamp:
+   `targetPosMs = (progress / 100f) * player.duration`.
+2. **Drift Evaluation (`diffMs = targetPosMs - player.currentPosition`):**
+   - `diffMs < -600L`: Download stalled—pauses ExoPlayer cleanly until network throughput resumes.
+   - `diffMs < -100L`: Video is ahead—smoothly decelerates via `PlaybackParameters(0.2f..0.9f, pitch = 1.0f)` and mutes audio to avoid pitch distortion.
+   - `diffMs > 200L`: Download jumped ahead—smoothly accelerates via `PlaybackParameters(1.05f..2.5f, pitch = 1.0f)` with audio muted until caught up.
+   - `-100L <= diffMs <= 200L`: Plays at native `1.0x` with user mute preference respected.
+3. When `progress >= 100f` and `player.currentPosition` reaches the end of the timeline, `onSyncComplete()` fires once, and `DisposableEffect` releases `ExoPlayer` cleanly on lifecycle pause/dispose.
+
+---
+
+## Verification & Release Build
 
 ```bash
-git init
-git add .
-git commit -m "feat: WorldPulse release with live Flights, Time, Convert, Translate, Scan, and Glance widget"
-git branch -M main
-git remote add origin https://github.com/kishore1101981/WorldPulse.git
-git push -u origin main
-
-# Tag and trigger automated GitHub Release + APK attachment
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin v1.0.0
+./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleRelease
 ```
-
-### Optional Release Signing Secrets
-Add these repository secrets under **Settings → Secrets and variables → Actions** for signed release APKs:
-- `RELEASE_KEYSTORE_BASE64` — base64-encoded `.jks` keystore
-- `STORE_PASSWORD` — keystore password
-- `KEY_PASSWORD` — key password

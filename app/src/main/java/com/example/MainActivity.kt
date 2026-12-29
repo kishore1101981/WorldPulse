@@ -107,16 +107,19 @@ import com.example.ui.components.ThumbModeSwitcher
 import com.example.ui.components.WhatsNewUpdatedDialog
 import com.example.ui.components.livingFluidGlass
 import com.example.ui.components.rememberLivingShimmerPhase
+import com.example.data.remote.LiveRadarSession
 import com.example.ui.screens.AppUpdateScreen
 import com.example.ui.screens.ConvertModeScreen
 import com.example.ui.screens.CreateGroupDialog
 import com.example.ui.screens.FlightModeScreen
-import com.example.ui.screens.WorldTimeScreen
+import com.example.ui.screens.HomeModeScreen
 import com.example.ui.screens.JoinGroupDialog
 import com.example.ui.screens.LiveMapScreen
 import com.example.ui.screens.SettingsModeScreen
+import com.example.ui.screens.SyncedLoadingScreen
 import com.example.ui.screens.TranslateModeScreen
 import com.example.ui.screens.WorldPulseSplashScreen
+import com.example.ui.screens.WorldTimeScreen
 import com.example.ui.theme.QuickPocketTheme
 import com.example.ui.theme.ThemeLauncherIconManager
 import com.example.ui.viewmodel.QuickPocketViewModel
@@ -181,6 +184,7 @@ private fun QuickPocketApp(
     val view = LocalView.current
     val context = LocalContext.current
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    var showSyncedLoadingDemo by rememberSaveable { mutableStateOf(false) }
     var showWidgetsDialog by rememberSaveable { mutableStateOf(false) }
     var recentUpgradeSummary by remember {
         mutableStateOf<AppUpgradeSummary?>(AppUpgradeTracker.checkForRecentUpgrade(context))
@@ -206,8 +210,8 @@ private fun QuickPocketApp(
         }
     }
 
-    BackHandler(enabled = state.activeMode != AppMode.FLIGHTS) {
-        viewModel.selectMode(AppMode.FLIGHTS)
+    BackHandler(enabled = state.activeMode != AppMode.HOME) {
+        viewModel.selectMode(AppMode.HOME)
     }
 
     LaunchedEffect(Unit) {
@@ -362,7 +366,7 @@ private fun QuickPocketApp(
                         onOpenSettings = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (state.activeMode == AppMode.SETTINGS) {
-                                viewModel.selectMode(AppMode.FLIGHTS)
+                                viewModel.selectMode(AppMode.HOME)
                             } else {
                                 viewModel.selectMode(AppMode.SETTINGS)
                             }
@@ -435,6 +439,31 @@ private fun QuickPocketApp(
                     label = "mode_canvas_smooth_shared_axis"
                 ) { mode ->
                     when (mode) {
+                        AppMode.HOME -> HomeModeScreen(
+                            homeCurrency = state.homeCurrency,
+                            foreignCurrency = state.foreignCurrency,
+                            unitExchangeRate = state.unitExchangeRate,
+                            rateSnapshot = state.rateSnapshot,
+                            isSyncingRates = state.isSyncingRates,
+                            sourceLang = state.sourceLang,
+                            targetLang = state.targetLang,
+                            onSelectMode = viewModel::selectMode,
+                            onSwapCurrencies = viewModel::swapCurrencies,
+                            onRefreshRates = viewModel::manualRefreshRates,
+                            onOpenCurrency = branchToConvert,
+                            onOpenTranslate = branchToTranslate,
+                            onOpenFlightSearchWithQuery = { originIata, destIata ->
+                                LiveRadarSession.update { snap ->
+                                    snap.copy(
+                                        searchOriginIata = originIata ?: snap.searchOriginIata,
+                                        searchDestIata = destIata ?: snap.searchDestIata,
+                                        expandSearchSection = true
+                                    )
+                                }
+                                viewModel.selectMode(AppMode.FLIGHTS)
+                            }
+                        )
+
                         AppMode.FLIGHTS -> FlightModeScreen(
                             activeTheme = state.selectedTheme,
                             onOpenLiveMap = { viewModel.selectMode(AppMode.LIVE_MAP) },
@@ -518,7 +547,7 @@ private fun QuickPocketApp(
                             onCheckUpdates = viewModel::checkForUpdatesManually,
                             onOpenUpdateInfo = viewModel::openUpdateInfoScreen,
                             onRefreshRates = viewModel::manualRefreshRates,
-                            onBack = { viewModel.selectMode(AppMode.FLIGHTS) }
+                            onBack = { viewModel.selectMode(AppMode.HOME) }
                         )
                     }
                 }
@@ -621,7 +650,19 @@ private fun QuickPocketApp(
             onClearCache = viewModel::clearAppCache,
             onClearAppData = viewModel::clearAuxiliaryAppData,
             onOpenEasterEgg = viewModel::triggerOpeningEasterEgg,
+            onOpenSyncedLoadingDemo = {
+                viewModel.dismissDeveloperOptions()
+                showSyncedLoadingDemo = true
+            },
             onDismiss = viewModel::dismissDeveloperOptions
+        )
+    }
+
+    if (showSyncedLoadingDemo) {
+        BackHandler { showSyncedLoadingDemo = false }
+        SyncedLoadingScreen(
+            onSyncComplete = { /* Keep complete state visible until closed or replayed */ },
+            onClose = { showSyncedLoadingDemo = false }
         )
     }
 

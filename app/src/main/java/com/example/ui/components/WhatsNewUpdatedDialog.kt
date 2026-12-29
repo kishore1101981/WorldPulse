@@ -57,9 +57,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "Live Google Flights Route Sanity: Live online search results now automatically hide extreme backward hub detours (like Dubai detours on India–Thailand routes) and display exact 2-letter airline IATA badges.",
-        "Same-City Airport Compare: Quickly switch between metro airports (such as Don Mueang DMK and Suvarnabhumi BKK) right inside the flight results window.",
-        "Orbit HUD Theme & Opening Easter Egg: Set Orbit HUD as the default aerospace theme with a scrollable theme picker and an Opening Page Easter Egg replay."
+        "Orbit HUD Home Dashboard: New all-in-one cockpit Home screen with unified airport/currency/city/language search, orbital route map, live Flights curve, dual-dial Radar clocks, World Clocks wave, Currency rate pulse, and Translator quick tiles.",
+        "Media3 Progress-Synced Video Stage: Replaced legacy update video playback with Media3 ExoPlayer + ProgressSyncedVideoController for automatic slow/pause/catch-up sync (0.2×–2.5×) and pitch-safe speed muting.",
+        "Live Google Flights Route Sanity: Live search results filter out backward detours on India–Thailand routes and display exact 2-letter airline IATA badges with same-city airport switching."
     )
 
     /**

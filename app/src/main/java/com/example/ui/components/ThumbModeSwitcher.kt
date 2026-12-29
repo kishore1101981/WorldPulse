@@ -27,11 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Flight
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Translate
@@ -75,6 +77,7 @@ private data class ModeTabSpec(
 )
 
 private val ModeSpecs = listOf(
+    ModeTabSpec(AppMode.HOME, R.string.mode_home, Icons.Rounded.Home, Icons.Outlined.Home, "mode_home"),
     ModeTabSpec(AppMode.FLIGHTS, R.string.mode_flights, Icons.Rounded.Flight, Icons.Outlined.Flight, "mode_flights"),
     ModeTabSpec(AppMode.LIVE_MAP, R.string.mode_live_map, Icons.Rounded.Map, Icons.Outlined.Map, "mode_live_map"),
     ModeTabSpec(AppMode.TIME, R.string.mode_time, Icons.Rounded.Schedule, Icons.Outlined.Schedule, "mode_time"),
@@ -249,7 +252,7 @@ fun ThumbModeSwitcher(
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.sp,
+                                    fontSize = 9.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     shadow = labelShadow
                                 ),

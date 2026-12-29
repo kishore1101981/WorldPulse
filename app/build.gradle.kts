@@ -12,8 +12,8 @@ android {
     applicationId = "com.aistudio.quickpocket.kpwrmn"
     minSdk = 24
     targetSdk = 37
-    versionCode = 94
-    versionName = "3.13.34"
+    versionCode = 95
+    versionName = "3.13.35"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables { useSupportLibrary = true }
@@ -154,9 +154,9 @@ dependencies {
 
   // Compact offline QR code matrix generation (shrunk by R8)
   implementation(libs.zxing.core)
-  // Commented out unused Media3 dependencies — video playback uses Android's built-in MediaPlayer + TextureView
-  // implementation(libs.media3.exoplayer)
-  // implementation(libs.media3.ui)
+  // Media3 ExoPlayer & PlayerView UI for progress-synced update cinema & 9:16 loading stages
+  implementation(libs.media3.exoplayer)
+  implementation(libs.media3.ui)
 
   // Coroutines
   implementation(libs.kotlinx.coroutines.android)
