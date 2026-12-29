@@ -10,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -655,8 +656,17 @@ object AppUpdateNotifier {
             "Tap to download & open the install popup for WorldPulse$sizeText."
         }
 
+        val largeIconBitmap = runCatching {
+            BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher_round)
+        }.getOrNull()
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_worldpulse)
+            .apply {
+                if (largeIconBitmap != null) {
+                    setLargeIcon(largeIconBitmap)
+                }
+            }
             .setContentTitle("WorldPulse ${release.tagName} update ready")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))

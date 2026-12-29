@@ -95,7 +95,7 @@ data class QuickPocketUiState(
     val isAddExpenseDialogVisible: Boolean = false,
     val isCreateGroupDialogVisible: Boolean = false,
     val isJoinGroupDialogVisible: Boolean = false,
-    val selectedTheme: AppThemeOption = AppThemeOption.ORBIT_HUD,
+    val selectedTheme: AppThemeOption = AppThemeOption.MONOCHROME,
     val selectedFont: AppFontOption = AppFontOption.DEFAULT_THEME,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,

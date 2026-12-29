@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,18 +10,17 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
@@ -35,14 +35,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.BuildConfig
+import com.example.R
 
 data class AppUpgradeSummary(
     val previousVersionName: String?,
@@ -57,9 +59,9 @@ object AppUpgradeTracker {
     private const val KEY_LAST_SEEN_VERSION_NAME = "last_seen_version_name"
 
     private val currentHighlights = listOf(
-        "Orbit HUD Home Dashboard: New all-in-one cockpit Home screen with unified airport/currency/city/language search, orbital route map, live Flights curve, dual-dial Radar clocks, World Clocks wave, Currency rate pulse, and Translator quick tiles.",
-        "Media3 Progress-Synced Video Stage: Replaced legacy update video playback with Media3 ExoPlayer + ProgressSyncedVideoController for automatic slow/pause/catch-up sync (0.2×–2.5×) and pitch-safe speed muting.",
-        "Live Google Flights Route Sanity: Live search results filter out backward detours on India–Thailand routes and display exact 2-letter airline IATA badges with same-city airport switching."
+        "Centered App Icon Everywhere: Re-centered the golden orbit WorldPulse emblem across launcher icons (66dp adaptive safe zone & round mipmaps), update notifications, in-app header badge, and splash/update views.",
+        "Pure-Canvas 0%–100% Download Effects Stage: Removed the update video and upgraded the Automatic Update screen with orbital radar sweeps, expanding sonar pulse waves, inward energy streams, multi-harmonic aurora ribbons, flight trajectory arc, and 100% completion starburst.",
+        "Orbit HUD Home Dashboard & Live Route Sanity: Unified instant search across airports, currencies, time zones, and languages with corridor-verified Google Flights search."
     )
 
     /**
@@ -174,16 +176,23 @@ fun WhatsNewUpdatedDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFFD71921).copy(alpha = 0.22f)),
+                                .background(Color(0xFF040D1A))
+                                .border(
+                                    width = 1.3.dp,
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(Color(0xFFFBBF24), Color(0xFF38BDF8), Color(0xFFFDE68A))
+                                    ),
+                                    shape = CircleShape
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = "Updated version",
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                            Image(
+                                painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
+                                contentDescription = "WorldPulse updated icon",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                         Column {

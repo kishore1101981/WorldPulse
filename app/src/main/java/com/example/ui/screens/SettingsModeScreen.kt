@@ -638,6 +638,25 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "2x Opening Animation, Monochrome Default Theme & Compact Single-Screen Home",
+                    highlights = listOf(
+                        "Doubled the app opening splash video playback speed to 2.0× for a faster, snappier entrance.",
+                        "Set Monochrome as the default app theme for a clean, distraction-free aesthetic.",
+                        "Compacted the Home cockpit dashboard layout so all search, flights, radar, clock, currency, and translator tiles fit seamlessly on a single screen without vertical overflow."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.36",
+                    date = "Centered App Icon & Pure-Canvas 0%–100% Download Effects",
+                    highlights = listOf(
+                        "Centered the WorldPulse golden-orbit app icon across launcher adaptive safe zones (66dp), legacy/round mipmaps, update notifications, in-app header bar, and update dialogs.",
+                        "Removed video playback from the Automatic Update section and layered rich 0%–100% download visual effects: orbital radar sweeps, expanding sonar ripples, inward telemetry data streams, multi-harmonic aurora ribbons, flight trajectory jet, and 100% completion burst."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.35",
                     date = "Orbit HUD Home Cockpit & Media3 Progress-Synced Video",
                     highlights = listOf(
                         "Launched the new Orbit HUD Home dashboard with unified instant search across airports, currencies, time zones, and languages, alongside an orbital world route hero map and interactive Flights, Live Radar dual clocks, World Clocks, Currency, and Translator cards.",

@@ -138,11 +138,10 @@ fun BrandHeaderBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // New Screenshot-2 golden orbit-jet app emblem
+            // Centered golden orbit-jet app emblem
             val logoSize = if (compactLandscape) 32.dp else 38.dp
             Box(
                 modifier = Modifier
-                    .padding(end = 9.dp)
                     .size(logoSize)
                     .clip(CircleShape)
                     .background(Color(0xFF040D1A))
@@ -159,10 +158,11 @@ fun BrandHeaderBar(
                 Image(
                     painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
                     contentDescription = "WorldPulse emblem",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
             }
+            Spacer(modifier = Modifier.width(9.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 val titleBrush = when {

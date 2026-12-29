@@ -487,12 +487,14 @@ fun WavyCircularUpdateRing(
                 style = Stroke(width = strokePx)
             )
 
-            // Active wavy sinusoidal progress arc
+            // Active wavy sinusoidal progress arc + secondary counter-harmonic halo + comet tip
             val sweepDeg = (animatedProgress * 360f).coerceAtLeast(if (progress > 0f || isIndeterminate) 18f else 0f)
             if (sweepDeg > 0f) {
                 val startDeg = if (isIndeterminate) indeterminateStartDeg else -90f
                 val path = Path()
+                val haloPath = Path()
                 val steps = (sweepDeg * 1.6f).toInt().coerceIn(32, 360)
+                var tipOffset = center
                 for (i in 0..steps) {
                     val t = i.toFloat() / steps.toFloat()
                     val angleDeg = startDeg + t * sweepDeg
@@ -501,11 +503,34 @@ fun WavyCircularUpdateRing(
                     val edgeEnvelope = sin(t * PI).toFloat().coerceIn(0.25f, 1f)
                     val waveOffset = sin((t * sweepDeg / 360f) * visuals.waveCount * 2.0 * PI + wavePhase).toFloat() *
                         amplitudePx * edgeEnvelope
+                    val haloOffset = cos((t * sweepDeg / 360f) * (visuals.waveCount * 0.75) * 2.0 * PI - wavePhase * 1.35).toFloat() *
+                        (amplitudePx * 0.75f) * edgeEnvelope
+
                     val r = baseRadius + waveOffset
+                    val rHalo = baseRadius + haloOffset
                     val x = center.x + (cos(angleRad) * r).toFloat()
                     val y = center.y + (sin(angleRad) * r).toFloat()
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    val hx = center.x + (cos(angleRad) * rHalo).toFloat()
+                    val hy = center.y + (sin(angleRad) * rHalo).toFloat()
+                    if (i == 0) {
+                        path.moveTo(x, y)
+                        haloPath.moveTo(hx, hy)
+                    } else {
+                        path.lineTo(x, y)
+                        haloPath.lineTo(hx, hy)
+                    }
+                    tipOffset = Offset(x, y)
                 }
+
+                drawPath(
+                    path = haloPath,
+                    color = visuals.waveSecondaryColor.copy(alpha = 0.42f),
+                    style = Stroke(
+                        width = strokePx * 1.35f,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
 
                 drawPath(
                     path = path,
@@ -516,6 +541,19 @@ fun WavyCircularUpdateRing(
                         join = StrokeJoin.Round
                     )
                 )
+
+                if (animatedProgress < 0.995f || isIndeterminate) {
+                    drawCircle(
+                        color = visuals.waveSecondaryColor.copy(alpha = 0.35f),
+                        radius = strokePx * 1.7f,
+                        center = tipOffset
+                    )
+                    drawCircle(
+                        color = visuals.waveSecondaryColor,
+                        radius = strokePx * 0.72f,
+                        center = tipOffset
+                    )
+                }
             }
         }
 

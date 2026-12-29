@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -8,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -55,14 +55,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,17 +70,24 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
+import com.example.R
 import com.example.ui.components.AppUpgradeTracker
+import com.example.ui.components.BoeingUpgradeAudioPlayer
 import com.example.ui.components.ThemeAmbientParticleBackdrop
-import com.example.ui.components.UpdateBackgroundVideoLayer
+import com.example.ui.components.UpgradeEffectsBackdropLayer
 import com.example.ui.components.UpgradeFlightPhase
 import com.example.ui.components.WavyCircularUpdateRing
 import com.example.ui.components.resolveThemeUpdateVisuals
@@ -89,9 +95,7 @@ import com.example.ui.components.resolveUpgradeFlightPhase
 import com.example.ui.theme.AppThemeOption
 import com.example.update.AppUpdateNotifier
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Locale
 import kotlin.math.roundToInt
 
 sealed interface AppUpdateStage {
@@ -110,14 +114,14 @@ sealed interface AppUpdateStage {
 }
 
 /**
- * Full-screen in-app update screen featuring:
- * - Full-screen transparent background video (`res/raw/update_cinema_video.mp4`) behind all UI
- * - Single source of truth syncing video frame and % progress ring:
- *   - Real download: `MediaPlayer` seeks to exact `downloadedBytes / totalBytes`
- *   - Ready / Permission / Landed: video holds at 0%, 96%, or 100% checkmark frame
- *   - Release preview / Flight Demo: `MediaPlayer` playback position drives the ring 0% -> 100%
- * - Theme-adaptive WavyCircularUpdateRing, ambient particle backdrop, app name/motto, and
- *   old-to-new version transition pill
+ * Full-screen in-app Automatic Update screen featuring pure Jetpack Compose 0%–100% visual
+ * effects (with zero video player):
+ * - Centered WorldPulse golden-orbit app emblem
+ * - Signature theme-adaptive WavyCircularUpdateRing with counter-harmonic glow & leading spark
+ * - UpgradeEffectsBackdropLayer: orbital radar sweep, expanding sonar ripple waves, inward
+ *   high-speed telemetry data streams, multi-harmonic aurora wave ribbons, trajectory arc +
+ *   gliding jet, and 100% completion starburst
+ * - ThemeAmbientParticleBackdrop + progress-synced spatial flight audio cues
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -143,9 +147,8 @@ fun AppUpdateScreen(
     val bgElevated = scheme.surfaceVariant
     val primaryText = scheme.onBackground
     val secondaryText = scheme.onSurfaceVariant
-    // Semi-transparent card & pill surfaces so the background flight video glows subtly underneath
-    val cardColor = scheme.surface.copy(alpha = if (isLightBg) 0.78f else 0.70f)
-    val pillColor = scheme.surface.copy(alpha = if (isLightBg) 0.80f else 0.72f)
+    val cardColor = scheme.surface.copy(alpha = if (isLightBg) 0.80f else 0.72f)
+    val pillColor = scheme.surface.copy(alpha = if (isLightBg) 0.82f else 0.74f)
     val borderColor = scheme.outlineVariant.copy(alpha = if (isLightBg) 0.78f else 0.65f)
     val accentWave = scheme.primary
     val primaryBtnText = scheme.onPrimary
@@ -158,12 +161,12 @@ fun AppUpdateScreen(
     }
 
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var isAudioMuted by remember { mutableStateOf(false) }
     var isFlightDemoActive by remember { mutableStateOf(false) }
     var isPreviewPaused by remember { mutableStateOf(false) }
-    var videoPlaybackProgress by remember { mutableFloatStateOf(0f) }
-    var videoRestartSignal by remember { mutableIntStateOf(0) }
+    var demoProgress by remember { mutableFloatStateOf(0f) }
+    var effectRestartSignal by remember { mutableIntStateOf(0) }
 
     val versionTransitionLabel = remember(stage, release.tagName, context) {
         val currentVer = "v${BuildConfig.VERSION_NAME}"
@@ -182,72 +185,104 @@ fun AppUpdateScreen(
     val isDownloading = stage is AppUpdateStage.Downloading
     val isIndeterminate = stage is AppUpdateStage.Downloading && stage.totalBytes <= 0L
 
-    // Track smoothed real download pace & live Media3 controller speed
-    var downloadStartMs by remember { mutableLongStateOf(0L) }
-    var adaptiveSpeedMultiplier by remember { mutableFloatStateOf(1.0f) }
-    var liveMedia3Speed by remember { mutableFloatStateOf(1.0f) }
-    var isVideoStalled by remember { mutableStateOf(false) }
-
     LaunchedEffect(stage) {
         if (stage is AppUpdateStage.Downloading) {
             isFlightDemoActive = false
             isPreviewPaused = false
-            if (downloadStartMs == 0L) {
-                downloadStartMs = SystemClock.elapsedRealtime()
-            }
-            if (stage.totalBytes > 0L && stage.downloadedBytes > 0L) {
-                val elapsedSec = ((SystemClock.elapsedRealtime() - downloadStartMs) / 1000f).coerceAtLeast(0.4f)
-                val bytesPerSec = stage.downloadedBytes.toFloat() / elapsedSec
-                if (bytesPerSec > 1_000f) {
-                    val remainingBytes = (stage.totalBytes - stage.downloadedBytes).coerceAtLeast(0L).toFloat()
-                    val etaSec = (remainingBytes / bytesPerSec).coerceAtLeast(0.5f)
-                    val remainingVideoSec = ((1f - stage.progress) * 20.0f).coerceAtLeast(0.5f)
-                    val rawSpeed = (remainingVideoSec / etaSec).coerceIn(0.25f, 4.0f)
-                    // Gentle exponential smoothing so playback speed never jumps abruptly
-                    adaptiveSpeedMultiplier = (adaptiveSpeedMultiplier * 0.65f + rawSpeed * 0.35f).coerceIn(0.25f, 4.0f)
-                }
-            }
-        } else {
-            downloadStartMs = 0L
-            adaptiveSpeedMultiplier = 1.0f
         }
     }
 
-    val isAdaptiveDownloadSync = isDownloading && !isIndeterminate
-
-    // Strict sync mode:
-    // - isAdaptiveDownloadSync: real download dynamically stretches/shrinks video to match ETA
-    // - syncVideoToExternalProgress: video holds at exact 0%, 96%, or 100% gate frame
-    // - both false: preview/Flight Demo plays smoothly at 1.0x and reports position to the ring
-    val syncVideoToExternalProgress = when {
-        isFlightDemoActive -> false
-        isDownloading && !isIndeterminate -> false
-        isDownloading && isIndeterminate -> false
-        stage is AppUpdateStage.ReleasePreview -> false
-        stage is AppUpdateStage.ReadyToInstall -> true
-        stage is AppUpdateStage.PermissionRequired -> true
-        stage is AppUpdateStage.Ready -> true
-        else -> true
+    // Pure-Compose 0% -> 100% animation clock for ReleasePreview & Flight Demo
+    val isSimulatingRun = !isDownloading && (isFlightDemoActive || stage is AppUpdateStage.ReleasePreview)
+    LaunchedEffect(isSimulatingRun, isPreviewPaused, isFlightDemoActive, effectRestartSignal) {
+        if (!isSimulatingRun) {
+            demoProgress = 0f
+            return@LaunchedEffect
+        }
+        val durationMs = 10_500f
+        val tickMs = 24L
+        var lastNs = System.nanoTime()
+        while (isSimulatingRun) {
+            if (!isPreviewPaused) {
+                val nowNs = System.nanoTime()
+                val dtMs = ((nowNs - lastNs) / 1_000_000f).coerceIn(0f, 120f)
+                lastNs = nowNs
+                val next = (demoProgress + dtMs / durationMs).coerceIn(0f, 1f)
+                demoProgress = next
+                if (next >= 1f) {
+                    if (isFlightDemoActive) {
+                        delay(1_800L)
+                        isFlightDemoActive = false
+                        isPreviewPaused = false
+                        demoProgress = 0f
+                        break
+                    } else {
+                        delay(1_400L)
+                        demoProgress = 0f
+                        lastNs = System.nanoTime()
+                    }
+                }
+            } else {
+                lastNs = System.nanoTime()
+            }
+            delay(tickMs)
+        }
     }
 
-    // Single source of truth for ring %, caption, and video target frame
+    // Single source of truth for ring %, trajectory jet, ripples, ribbons & audio
     val effectiveProgress = when {
         isDownloading && !isIndeterminate -> stage.progress
-        isFlightDemoActive -> videoPlaybackProgress
-        stage is AppUpdateStage.ReleasePreview -> videoPlaybackProgress
+        isFlightDemoActive -> demoProgress
+        stage is AppUpdateStage.ReleasePreview -> demoProgress
         stage is AppUpdateStage.ReadyToInstall -> 1f
         stage is AppUpdateStage.PermissionRequired -> 0.96f
         stage is AppUpdateStage.Ready -> 0f
         else -> 0f
     }.coerceIn(0f, 1f)
 
+    val isActivelyAnimating = isDownloading || (isSimulatingRun && !isPreviewPaused)
+
+    // Real-time synthesized aviation telemetry soundscape synced 0%–100%
+    val flightAudioPlayer = remember { BoeingUpgradeAudioPlayer() }
+    var isLifecyclePaused by remember { mutableStateOf(false) }
+
+    DisposableEffect(flightAudioPlayer) {
+        flightAudioPlayer.start()
+        onDispose {
+            flightAudioPlayer.release()
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> isLifecyclePaused = true
+                Lifecycle.Event.ON_RESUME -> isLifecyclePaused = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    LaunchedEffect(effectiveProgress, isActivelyAnimating, isAudioMuted, isLifecyclePaused) {
+        flightAudioPlayer.updateState(
+            progress = effectiveProgress,
+            activePlayback = isActivelyAnimating && !isLifecyclePaused && effectiveProgress < 0.998f,
+            muted = isAudioMuted || isLifecyclePaused,
+            volumeLevel = 0.78f
+        )
+    }
+
     val activePhase = resolveUpgradeFlightPhase(effectiveProgress)
     val friendlyMessages = remember {
         listOf(
-            "Cleared for takeoff · spooling engines for your fresh WorldPulse build…",
-            "On final approach · aligning with runway & lowering landing gear…",
-            "Touchdown & reverse thrust · locking in new optimizations…",
-            "Taxiing to terminal gate · verifying package integrity…"
+            "Cleared for takeoff · spooling telemetry & streaming your WorldPulse update…",
+            "Cruising altitude · accelerating download packets & orbital sync…",
+            "Final approach · verifying APK integrity & locking in optimizations…",
+            "Taxiing to terminal gate · finalizing package arrival…"
         )
     }
     var quoteIndex by remember { mutableIntStateOf(0) }
@@ -261,7 +296,7 @@ fun AppUpdateScreen(
     }
 
     val topSubHeader = when {
-        isFlightDemoActive -> "Flight Preview"
+        isFlightDemoActive -> "Effects Demo"
         stage is AppUpdateStage.Downloading -> "Updating 1 of 1"
         stage is AppUpdateStage.ReleasePreview -> "Installed Release"
         stage is AppUpdateStage.Ready -> "Update Available"
@@ -272,10 +307,10 @@ fun AppUpdateScreen(
 
     val headline = when {
         isFlightDemoActive -> when (activePhase) {
-            UpgradeFlightPhase.TAKEOFF -> "0–30%: Runway takeoff & twilight climb…"
-            UpgradeFlightPhase.LANDING -> "30–65%: Final approach & wet-runway touchdown…"
-            UpgradeFlightPhase.GATE -> "65–100%: Taxiing to terminal gate…"
-            UpgradeFlightPhase.LANDED -> "Arrived at gate! Smooth touchdown at 100%."
+            UpgradeFlightPhase.TAKEOFF -> "0–30%: Takeoff climb & sonar wave spin-up…"
+            UpgradeFlightPhase.LANDING -> "30–65%: High-speed orbital stream & aurora sync…"
+            UpgradeFlightPhase.GATE -> "65–100%: Gate approach & package lock-in…"
+            UpgradeFlightPhase.LANDED -> "Arrived at gate! 100% completion celebration."
         }
         stage is AppUpdateStage.Downloading -> friendlyMessages[quoteIndex]
         stage is AppUpdateStage.ReleasePreview -> "WorldPulse is up to date & cleared for departure."
@@ -305,7 +340,7 @@ fun AppUpdateScreen(
         isFlightDemoActive -> if (effectiveProgress >= 0.995f) {
             "Complete · $versionTransitionLabel"
         } else {
-            "Synced to flight video"
+            "Live telemetry · 0–100%"
         }
         stage is AppUpdateStage.ReleasePreview -> "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
         stage is AppUpdateStage.Ready -> {
@@ -326,7 +361,7 @@ fun AppUpdateScreen(
         } else {
             activePhase.detailCaption
         }
-        stage is AppUpdateStage.ReleasePreview -> "Synced preview · ${activePhase.shortTitle}"
+        stage is AppUpdateStage.ReleasePreview -> "Telemetry preview · ${activePhase.shortTitle}"
         stage is AppUpdateStage.Ready -> "Ready on runway · tap Update now"
         stage is AppUpdateStage.PermissionRequired -> "Waiting for install permission"
         stage is AppUpdateStage.ReadyToInstall -> "Flight landed · verified & ready"
@@ -362,7 +397,7 @@ fun AppUpdateScreen(
         contentColor = primaryText
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Base theme radial gradient + subtle dot matrix behind the transparent video
+            // Base theme radial gradient + subtle dot matrix
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawRect(
                     brush = Brush.radialGradient(
@@ -371,7 +406,7 @@ fun AppUpdateScreen(
                             bgColor,
                             bgColor
                         ),
-                        center = Offset(size.width * 0.5f, size.height * 0.40f),
+                        center = Offset(size.width * 0.5f, size.height * 0.42f),
                         radius = size.maxDimension * 0.72f
                     )
                 )
@@ -388,37 +423,16 @@ fun AppUpdateScreen(
                 }
             }
 
-            // Full-screen Media3 ExoPlayer video synchronized via ProgressSyncedVideoController
-            UpdateBackgroundVideoLayer(
-                targetProgress = effectiveProgress,
-                syncToExternalProgress = syncVideoToExternalProgress,
-                isAdaptiveDownloadSync = isAdaptiveDownloadSync,
-                targetSpeedMultiplier = adaptiveSpeedMultiplier,
+            // Multi-layer pure Compose 0%–100% download & telemetry effects
+            UpgradeEffectsBackdropLayer(
+                progress = effectiveProgress,
+                isActivelyAnimating = isActivelyAnimating,
                 isPaused = isPreviewPaused,
-                isMuted = isAudioMuted,
-                loopPlayback = !isFlightDemoActive,
-                videoAlpha = if (isLightBg) 0.34f else 0.56f,
-                scrimColor = bgColor,
-                isLightBackground = isLightBg,
-                restartSignal = videoRestartSignal,
-                onPlaybackProgressChanged = { fraction ->
-                    videoPlaybackProgress = fraction
-                },
-                onSyncStateChanged = { speed, stalled ->
-                    liveMedia3Speed = speed
-                    isVideoStalled = stalled
-                },
-                onPlaybackCompleted = {
-                    videoPlaybackProgress = 1f
-                    coroutineScope.launch {
-                        delay(1_800L)
-                        isFlightDemoActive = false
-                        isPreviewPaused = false
-                    }
-                }
+                visuals = themedVisuals,
+                isLightBackground = isLightBg
             )
 
-            // Theme-matched subtle ambient particles floating lightly over the translucent video
+            // Preserved theme-matched ambient particles floating across the backdrop
             ThemeAmbientParticleBackdrop(visuals = themedVisuals)
 
             Column(
@@ -428,7 +442,7 @@ fun AppUpdateScreen(
                     .navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Top bar: Status pill + Flight Demo toggle + Sound toggle
+                // Top bar: Status pill + Effects Demo toggle + Sound toggle
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -479,10 +493,10 @@ fun AppUpdateScreen(
                                         isFlightDemoActive = false
                                         isPreviewPaused = false
                                     } else {
-                                        videoPlaybackProgress = 0f
+                                        demoProgress = 0f
                                         isPreviewPaused = false
                                         isFlightDemoActive = true
-                                        videoRestartSignal++
+                                        effectRestartSignal++
                                     }
                                 },
                                 shape = RoundedCornerShape(percent = 50),
@@ -537,17 +551,43 @@ fun AppUpdateScreen(
                     }
                 }
 
-                // Foreground content floating directly over the full-screen transparent video
+                // Foreground content centered over the animated Canvas effects
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .widthIn(max = 560.dp)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
+                    // Centered WorldPulse circular emblem badge
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF040D1A))
+                            .border(
+                                width = 1.6.dp,
+                                brush = Brush.linearGradient(
+                                    colors = listOf(Color(0xFFFBBF24), accentWave, Color(0xFFFDE68A))
+                                ),
+                                shape = CircleShape
+                            )
+                            .testTag("update_screen_app_icon"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_worldpulse_logo_1798104223036),
+                            contentDescription = "WorldPulse app icon",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
                     Text(
                         text = "WorldPulse",
                         style = MaterialTheme.typography.titleLarge.copy(
@@ -583,9 +623,9 @@ fun AppUpdateScreen(
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(22.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    // Signature Theme-Adaptive Wavy Progress Ring — open center reveals background video
+                    // Signature Theme-Adaptive Wavy Progress Ring + harmonic glow & comet tip
                     WavyCircularUpdateRing(
                         progress = effectiveProgress,
                         isIndeterminate = isIndeterminate && !isFlightDemoActive,
@@ -595,12 +635,12 @@ fun AppUpdateScreen(
                         primaryTextColor = primaryText,
                         secondaryTextColor = secondaryText,
                         ringSize = if (isDownloading || isFlightDemoActive) 256.dp else 248.dp,
-                        snapProgress = !syncVideoToExternalProgress || isDownloading
+                        snapProgress = isDownloading || isSimulatingRun
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Compact status caption pill so text remains ultra-legible over bright video frames
+                    // Compact status caption pill
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(percent = 50))
@@ -621,23 +661,15 @@ fun AppUpdateScreen(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    val speedLabel = remember(liveMedia3Speed, isVideoStalled, isAdaptiveDownloadSync) {
-                        when {
-                            !isAdaptiveDownloadSync -> "Media3 Synced"
-                            isVideoStalled -> "Paused · Waiting for download"
-                            else -> {
-                                val formatted = String.format(Locale.US, "%.2f×", liveMedia3Speed)
-                                when {
-                                    liveMedia3Speed < 0.92f -> "$formatted slowed"
-                                    liveMedia3Speed > 1.08f -> "$formatted catch-up"
-                                    else -> "$formatted synced"
-                                }
-                            }
-                        }
+                    val telemetryLabel = when {
+                        isDownloading && isIndeterminate -> "Connecting telemetry stream"
+                        isDownloading -> "Live 0–100% Telemetry"
+                        isFlightDemoActive -> "0–100% Effects Showcase"
+                        else -> activePhase.shortTitle
                     }
 
                     Text(
-                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · $speedLabel",
+                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · $telemetryLabel",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                         color = secondaryText,
                         textAlign = TextAlign.Center
@@ -645,7 +677,7 @@ fun AppUpdateScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Compact Takeoff -> Landing -> Gate progress indicator directly mapped to 0%–100%
+                    // Takeoff -> Landing -> Gate progress indicator directly mapped to 0%–100%
                     FlightPhaseTimelineStrip(
                         progress = effectiveProgress,
                         activePhase = activePhase,
@@ -675,16 +707,16 @@ fun AppUpdateScreen(
                             ) {
                                 Icon(
                                     imageVector = if (!isPreviewPaused) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = if (!isPreviewPaused) "Pause preview video" else "Play preview video",
+                                    contentDescription = if (!isPreviewPaused) "Pause effects preview" else "Play effects preview",
                                     tint = primaryText,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
                             IconButton(
                                 onClick = {
-                                    videoPlaybackProgress = 0f
+                                    demoProgress = 0f
                                     isPreviewPaused = false
-                                    videoRestartSignal++
+                                    effectRestartSignal++
                                 },
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
@@ -692,7 +724,7 @@ fun AppUpdateScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Replay,
-                                    contentDescription = "Replay preview video from 0%",
+                                    contentDescription = "Replay effects from 0%",
                                     tint = accentWave,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -734,7 +766,6 @@ fun AppUpdateScreen(
 
                             Spacer(modifier = Modifier.height(14.dp))
 
-                            // Translucent What's New card letting the flight video subtly show behind
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -952,7 +983,7 @@ private fun FlightPhaseTimelineStrip(
                 color = if (activePhase == UpgradeFlightPhase.TAKEOFF) accentColor else mutedColor
             )
             Text(
-                text = "Landing 30%",
+                text = "Approach 30%",
                 fontSize = 10.sp,
                 fontWeight = if (activePhase == UpgradeFlightPhase.LANDING) FontWeight.Bold else FontWeight.Medium,
                 color = if (activePhase == UpgradeFlightPhase.LANDING) accentColor else mutedColor

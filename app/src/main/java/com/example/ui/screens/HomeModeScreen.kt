@@ -266,8 +266,8 @@ fun HomeModeScreen(
         modifier = modifier
             .fillMaxSize()
             .testTag("home_mode_screen"),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // 1. Unified Cockpit Search Bar + Quick Filters Shortcut
         item {
