@@ -78,7 +78,6 @@ fun BrandHeaderBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val glassShape = RoundedCornerShape(percent = 50)
     val seasonalEvent = androidx.compose.runtime.remember { GlobalSeasonalCalendar.currentEvent() }
     val eventWish = androidx.compose.runtime.remember(seasonalEvent.id) { GlobalSeasonalCalendar.wishFor(seasonalEvent) }
     val isMono = themeOption == AppThemeOption.MONOCHROME ||
@@ -88,44 +87,11 @@ fun BrandHeaderBar(
         modifier = modifier
             .fillMaxWidth()
             .padding(
-                horizontal = if (compactLandscape) 12.dp else 16.dp,
-                vertical = if (compactLandscape) 3.dp else 6.dp
-            )
-            .clip(glassShape)
-            .background(
-                if (isMono) {
-                    if (isLight) Color.White.copy(alpha = 0.94f) else Color(0xFF101012).copy(alpha = 0.94f)
-                } else {
-                    MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.82f else 0.78f)
-                }
-            )
-            .border(
-                width = if (themeOption == AppThemeOption.NEO_BRUTALISM) 2.5.dp
-                else if (themeOption == AppThemeOption.ORBIT_HUD) 1.25.dp
-                else if (themeOption.isGlassEffect) 1.1.dp
-                else 0.9.dp,
-                color = if (themeOption == AppThemeOption.NEO_BRUTALISM) {
-                    if (isLight) Color.Black else Color.White
-                } else if (themeOption == AppThemeOption.ORBIT_HUD) {
-                    Color(0xFF38BDF8).copy(alpha = if (isLight) 0.55f else 0.72f)
-                } else if (isMono) {
-                    if (isLight) Color.Black.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.16f)
-                } else if (themeOption.isGlassEffect) {
-                    if (isLight) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.28f)
-                } else {
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isLight) 0.75f else 0.45f)
-                },
-                shape = glassShape
+                horizontal = if (compactLandscape) 12.dp else 14.dp,
+                vertical = if (compactLandscape) 3.dp else 4.dp
             )
             .testTag("brand_header_bar")
     ) {
-        if (!isMono) {
-            SeasonalTitleParticleOverlay(
-                event = seasonalEvent,
-                isLight = isLight,
-                modifier = Modifier.matchParentSize()
-            )
-        }
 
         Row(
             modifier = Modifier

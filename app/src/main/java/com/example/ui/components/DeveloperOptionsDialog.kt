@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.HorizontalDivider
@@ -102,6 +103,7 @@ fun DeveloperOptionsDialog(
     onClearAppData: () -> Unit,
     onOpenEasterEgg: () -> Unit,
     onOpenSyncedLoadingDemo: () -> Unit = {},
+    onOpenStructureEditor: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -387,6 +389,58 @@ fun DeveloperOptionsDialog(
                                 DiagnosticLine("Overhead Alerts", if (overheadEnabled) "ON ($overheadRadius km)" else "OFF")
                                 DiagnosticLine("Live Radar", "${radarSnap.flights.size} flights · ${radarSnap.nearestAirport.iata}")
                                 DiagnosticLine("Auto Update", if (AppUpdateNotifier.isAutoUpdateEnabled(context)) "Enabled" else "Manual")
+                            }
+                        }
+                    }
+
+                    // 6. Owner App Structure (remove unused sections locally with 4-digit passcode)
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
+                            border = BorderStroke(0.85.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(18.dp))
+                                .clickable(onClick = onOpenStructureEditor)
+                                .testTag("dev_owner_structure_card")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Tune,
+                                    contentDescription = "Edit App Structure",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "App Structure (Owner Only)",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "Delete or restore sections on this device with a 4-digit PIN",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenStructureEditor,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("dev_open_structure_editor_button")
+                                ) {
+                                    Text("Manage")
+                                }
                             }
                         }
                     }

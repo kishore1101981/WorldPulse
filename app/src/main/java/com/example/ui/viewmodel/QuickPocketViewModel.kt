@@ -95,7 +95,7 @@ data class QuickPocketUiState(
     val isAddExpenseDialogVisible: Boolean = false,
     val isCreateGroupDialogVisible: Boolean = false,
     val isJoinGroupDialogVisible: Boolean = false,
-    val selectedTheme: AppThemeOption = AppThemeOption.MONOCHROME,
+    val selectedTheme: AppThemeOption = AppThemeOption.COLOUR_OS,
     val selectedFont: AppFontOption = AppFontOption.DEFAULT_THEME,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val selectedLogoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
@@ -104,6 +104,8 @@ data class QuickPocketUiState(
     val isDeveloperOptionsUnlocked: Boolean = false,
     val isDeveloperOptionsVisible: Boolean = false,
     val isOpeningEasterEggVisible: Boolean = false,
+    val isStructureEditorVisible: Boolean = false,
+    val hiddenSections: Set<String> = emptySet(),
     val monthEndAutoEnabled: Boolean = true,
     val nextMonthEndLabel: String = MonthEndReportScheduler.formatNextTriggerLabel(),
     val isExportingReport: Boolean = false,
@@ -235,13 +237,15 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
         val initialTheme = AppThemeOption.fromId(repository.getSavedThemeIdSync())
         val initialMode = AppearanceMode.fromId(repository.getSavedAppearanceModeSync())
         val initialFont = AppFontOption.fromId(DeveloperPreferences.getFontId(getApplication()))
+        val initialHiddenSections = DeveloperPreferences.getHiddenSections(getApplication())
         _uiState.update {
             it.copy(
                 selectedTheme = initialTheme,
                 selectedFont = initialFont,
                 appearanceMode = initialMode,
                 autoUpdateEnabled = autoEnabled,
-                lastUpdateCheckMillis = lastCheckMs
+                lastUpdateCheckMillis = lastCheckMs,
+                hiddenSections = initialHiddenSections
             )
         }
         viewModelScope.launch {
@@ -372,7 +376,7 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun pickRandomTheme() {
-        val randomTheme = AppThemeOption.entries.random()
+        val randomTheme = AppThemeOption.eyeSafeGlassThemes.random()
         selectTheme(randomTheme)
     }
 
@@ -467,6 +471,33 @@ class QuickPocketViewModel(application: Application) : AndroidViewModel(applicat
 
     fun dismissOpeningEasterEgg() {
         _uiState.update { it.copy(isOpeningEasterEggVisible = false, logoTapCount = 0) }
+    }
+
+    fun openStructureEditor() {
+        _uiState.update {
+            it.copy(
+                isDeveloperOptionsVisible = false,
+                isDeveloperOptionsUnlocked = false,
+                isStructureEditorVisible = true
+            )
+        }
+        _events.tryEmit(UiEvent.HapticConfirm)
+    }
+
+    fun dismissStructureEditor() {
+        _uiState.update { it.copy(isStructureEditorVisible = false) }
+    }
+
+    fun updateHiddenSections(nextHidden: Set<String>) {
+        val safeHidden = nextHidden - setOf(AppMode.HOME.name, AppMode.SETTINGS.name)
+        DeveloperPreferences.setHiddenSections(getApplication(), safeHidden)
+        _uiState.update { current ->
+            val nextMode = if (current.activeMode.name in safeHidden) AppMode.HOME else current.activeMode
+            current.copy(
+                hiddenSections = safeHidden,
+                activeMode = nextMode
+            )
+        }
     }
 
     fun selectAppearanceMode(mode: AppearanceMode) {

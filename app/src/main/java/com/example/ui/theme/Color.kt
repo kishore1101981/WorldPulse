@@ -525,6 +525,30 @@ private val OrbitHudLight = lightColorScheme(
     surfaceContainerHigh = Color(0xFFD2E5F9), outline = Color(0xFF38BDF8), outlineVariant = Color(0xFFA9D3F5)
 )
 
+private val ColourOsDark = darkColorScheme(
+    primary = Color(0xFF5B9BFF), onPrimary = Color(0xFF081426),
+    primaryContainer = Color(0xFF162540), onPrimaryContainer = Color(0xFFDCEBFF),
+    secondary = Color(0xFFFB923C), onSecondary = Color(0xFF2A1203),
+    secondaryContainer = Color(0xFF3A2012), onSecondaryContainer = Color(0xFFFFE4CE),
+    tertiary = Color(0xFFA78BFA), onTertiary = Color(0xFF1D123A),
+    background = Color(0xFF0C101A), onBackground = Color(0xFFF8FAFC),
+    surface = Color(0xFF121723), onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1B2233), onSurfaceVariant = Color(0xFFCBD5E1),
+    surfaceContainerHigh = Color(0xFF171E2E), outline = Color(0xFF334155), outlineVariant = Color(0xFF263042)
+)
+
+private val ColourOsLight = lightColorScheme(
+    primary = Color(0xFF2563EB), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE0ECFF), onPrimaryContainer = Color(0xFF0F2957),
+    secondary = Color(0xFFEA580C), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFE9DB), onSecondaryContainer = Color(0xFF542006),
+    tertiary = Color(0xFF7C3AED), onTertiary = Color.White,
+    background = Color(0xFFF3F1FA), onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFFAF9FE), onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFEAE7F5), onSurfaceVariant = Color(0xFF475569),
+    surfaceContainerHigh = Color(0xFFE4E0F2), outline = Color(0xFF94A3B8), outlineVariant = Color(0xFFCBD5E1)
+)
+
 fun resolveColorScheme(
     theme: AppTheme,
     darkTheme: Boolean,
@@ -558,6 +582,7 @@ fun resolveColorScheme(
     AppTheme.GLASS_EMERALD_AURORA -> if (darkTheme) EmeraldAuroraGlassDark else EmeraldAuroraGlassLight
     AppTheme.GLASS_SUNSET_AMBER -> if (darkTheme) SunsetAmberGlassDark else SunsetAmberGlassLight
     AppTheme.ORBIT_HUD -> if (darkTheme) OrbitHudDark else OrbitHudLight
+    AppTheme.COLOUR_OS -> if (darkTheme) ColourOsDark else ColourOsLight
 }
 
 /**

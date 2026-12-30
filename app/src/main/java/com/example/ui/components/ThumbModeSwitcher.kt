@@ -93,8 +93,12 @@ private val ModeSpecs = listOf(
 fun ThumbModeSwitcher(
     activeMode: AppMode,
     onSelectMode: (AppMode) -> Unit,
+    hiddenSections: Set<String> = emptySet(),
     modifier: Modifier = Modifier
 ) {
+    val visibleSpecs = remember(hiddenSections) {
+        ModeSpecs.filter { it.mode == AppMode.HOME || it.mode.name !in hiddenSections }
+    }
     val haptic = LocalHapticFeedback.current
     val dockShape = RoundedCornerShape(percent = 50)
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
@@ -138,7 +142,7 @@ fun ThumbModeSwitcher(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ModeSpecs.forEach { spec ->
+                visibleSpecs.forEach { spec ->
                     val isSelected = spec.mode == activeMode
                     val itemShape = RoundedCornerShape(percent = 50)
                     val tabScale by androidx.compose.animation.core.animateFloatAsState(
@@ -275,8 +279,12 @@ fun ThumbModeSwitcher(
 fun ThumbModeRail(
     activeMode: AppMode,
     onSelectMode: (AppMode) -> Unit,
+    hiddenSections: Set<String> = emptySet(),
     modifier: Modifier = Modifier
 ) {
+    val visibleSpecs = remember(hiddenSections) {
+        ModeSpecs.filter { it.mode == AppMode.HOME || it.mode.name !in hiddenSections }
+    }
     val haptic = LocalHapticFeedback.current
     val railShape = RoundedCornerShape(28.dp)
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
@@ -312,7 +320,7 @@ fun ThumbModeRail(
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ModeSpecs.forEach { spec ->
+            visibleSpecs.forEach { spec ->
                 val isSelected = spec.mode == activeMode
                 val itemShape = RoundedCornerShape(18.dp)
                 val activeFg = if (isLight) Color.White else Color.Black

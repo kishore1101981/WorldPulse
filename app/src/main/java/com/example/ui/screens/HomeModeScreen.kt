@@ -72,6 +72,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -128,6 +129,7 @@ fun HomeModeScreen(
     onOpenCurrency: (String) -> Unit,
     onOpenTranslate: (String) -> Unit,
     onOpenFlightSearchWithQuery: (originIata: String?, destIata: String?) -> Unit,
+    hiddenSections: Set<String> = emptySet(),
     modifier: Modifier = Modifier
 ) {
     val radarSnap by LiveRadarSession.state.collectAsStateWithLifecycle()
@@ -144,20 +146,20 @@ fun HomeModeScreen(
         }
     }
 
-    val hudCyan = if (isLight) scheme.primary else Color(0xFF38BDF8)
-    val hudGold = if (isLight) scheme.secondary else Color(0xFFFBBF24)
+    val hudCyan = if (isLight) scheme.primary else Color(0xFF5B9BFF)
+    val hudGold = if (isLight) scheme.secondary else Color(0xFFFB923C)
     val cardBg = if (isLight) {
-        scheme.surface.copy(alpha = 0.88f)
+        scheme.surface.copy(alpha = 0.86f)
     } else {
-        Color(0xFF0A1B2E).copy(alpha = 0.78f)
+        Color(0xFF141A28).copy(alpha = 0.78f)
     }
     val cardBorder = if (isLight) {
         scheme.outlineVariant.copy(alpha = 0.65f)
     } else {
-        hudCyan.copy(alpha = 0.34f)
+        Color.White.copy(alpha = 0.16f)
     }
 
-    val quickJumps = remember(searchQuery, radarSnap.nearestAirport.iata) {
+    val quickJumps = remember(searchQuery, radarSnap.nearestAirport.iata, hiddenSections) {
         val q = searchQuery.trim()
         if (q.isEmpty()) {
             emptyList()
@@ -241,7 +243,7 @@ fun HomeModeScreen(
                     action = { onSelectMode(AppMode.FLIGHTS) }
                 )
             }
-            hits
+            hits.filter { it.targetMode == AppMode.HOME || it.targetMode.name !in hiddenSections }
         }
     }
 
@@ -420,137 +422,163 @@ fun HomeModeScreen(
         }
 
         // 2. Hero Global Route Canvas Card (Orbital map + glowing arc + route telemetry)
-        item {
-            HeroRouteCard(
-                originIata = featuredFlight?.route?.originIata?.takeIf { it.isNotBlank() }
-                    ?: radarSnap.searchOriginIata,
-                destIata = featuredFlight?.route?.destinationIata?.takeIf { it.isNotBlank() }
-                    ?: radarSnap.searchDestIata,
-                nearestAirportCode = radarSnap.nearestAirport.iata,
-                nearestCity = radarSnap.nearestAirport.city,
-                callsign = featuredFlight?.callsign ?: "${radarSnap.searchOriginIata}→${radarSnap.searchDestIata}",
-                flightsCount = radarSnap.flights.size,
-                flightArcProgress = flightArcProgress,
-                beaconPulse = beaconPulse,
-                hudCyan = hudCyan,
-                hudGold = hudGold,
-                cardBg = cardBg,
-                cardBorder = cardBorder,
-                onClick = { onSelectMode(AppMode.FLIGHTS) }
-            )
+        if (AppMode.FLIGHTS.name !in hiddenSections) {
+            item {
+                HeroRouteCard(
+                    originIata = featuredFlight?.route?.originIata?.takeIf { it.isNotBlank() }
+                        ?: radarSnap.searchOriginIata,
+                    destIata = featuredFlight?.route?.destinationIata?.takeIf { it.isNotBlank() }
+                        ?: radarSnap.searchDestIata,
+                    nearestAirportCode = radarSnap.nearestAirport.iata,
+                    nearestCity = radarSnap.nearestAirport.city,
+                    callsign = featuredFlight?.callsign ?: "${radarSnap.searchOriginIata}→${radarSnap.searchDestIata}",
+                    flightsCount = radarSnap.flights.size,
+                    flightArcProgress = flightArcProgress,
+                    beaconPulse = beaconPulse,
+                    hudCyan = hudCyan,
+                    hudGold = hudGold,
+                    cardBg = cardBg,
+                    cardBorder = cardBorder,
+                    onClick = { onSelectMode(AppMode.FLIGHTS) }
+                )
+            }
         }
 
         // 3. Bento Row 1: Flights Area Telemetry Card + Live Radar Dual-Dial Card
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FlightsTelemetryBentoCard(
-                    flights = radarSnap.flights,
-                    airborneCount = airborneCount,
-                    nearestIata = radarSnap.nearestAirport.iata,
-                    lastUpdated = radarSnap.lastUpdatedText,
-                    hudCyan = hudCyan,
-                    hudGold = hudGold,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    onClick = { onSelectMode(AppMode.FLIGHTS) },
+        val showFlightsCard = AppMode.FLIGHTS.name !in hiddenSections
+        val showRadarCard = AppMode.LIVE_MAP.name !in hiddenSections
+        if (showFlightsCard || showRadarCard) {
+            item {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (showFlightsCard) {
+                        FlightsTelemetryBentoCard(
+                            flights = radarSnap.flights,
+                            airborneCount = airborneCount,
+                            nearestIata = radarSnap.nearestAirport.iata,
+                            lastUpdated = radarSnap.lastUpdatedText,
+                            hudCyan = hudCyan,
+                            hudGold = hudGold,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            onClick = { onSelectMode(AppMode.FLIGHTS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
 
-                LiveRadarDualClockBentoCard(
-                    currentMillis = currentMillis,
-                    airborneCount = airborneCount,
-                    totalCount = radarSnap.flights.size,
-                    nearestCity = radarSnap.nearestAirport.city,
-                    hudCyan = hudCyan,
-                    hudGold = hudGold,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    onClick = { onSelectMode(AppMode.LIVE_MAP) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                    if (showRadarCard) {
+                        LiveRadarDualClockBentoCard(
+                            currentMillis = currentMillis,
+                            airborneCount = airborneCount,
+                            totalCount = radarSnap.flights.size,
+                            nearestCity = radarSnap.nearestAirport.city,
+                            hudCyan = hudCyan,
+                            hudGold = hudGold,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            onClick = { onSelectMode(AppMode.LIVE_MAP) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
             }
         }
 
         // 4. Bento Row 2: World Clocks Waveform Card + Live Currency Chart Card
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                WorldClocksBentoCard(
-                    currentMillis = currentMillis,
-                    hudCyan = hudCyan,
-                    hudGold = hudGold,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    onClick = { onSelectMode(AppMode.TIME) },
+        val showTimeCard = AppMode.TIME.name !in hiddenSections
+        val showCurrencyCard = AppMode.CONVERT.name !in hiddenSections
+        if (showTimeCard || showCurrencyCard) {
+            item {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (showTimeCard) {
+                        WorldClocksBentoCard(
+                            currentMillis = currentMillis,
+                            hudCyan = hudCyan,
+                            hudGold = hudGold,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            onClick = { onSelectMode(AppMode.TIME) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
 
-                CurrencyPulseBentoCard(
-                    foreignCurrency = foreignCurrency,
-                    homeCurrency = homeCurrency,
-                    unitRate = unitExchangeRate,
-                    isLive = rateSnapshot.isLive,
-                    isSyncing = isSyncingRates,
-                    hudCyan = hudCyan,
-                    hudGold = hudGold,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    onSwap = onSwapCurrencies,
-                    onRefresh = onRefreshRates,
-                    onClick = { onSelectMode(AppMode.CONVERT) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                    if (showCurrencyCard) {
+                        CurrencyPulseBentoCard(
+                            foreignCurrency = foreignCurrency,
+                            homeCurrency = homeCurrency,
+                            unitRate = unitExchangeRate,
+                            isLive = rateSnapshot.isLive,
+                            isSyncing = isSyncingRates,
+                            hudCyan = hudCyan,
+                            hudGold = hudGold,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            onSwap = onSwapCurrencies,
+                            onRefresh = onRefreshRates,
+                            onClick = { onSelectMode(AppMode.CONVERT) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
             }
         }
 
         // 5. Bento Row 3: Live Animated Compass + Compact Translator (fits cleanly on one page)
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(106.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                com.example.ui.components.LiveCompassBentoCard(
-                    hudCyan = hudCyan,
-                    hudGold = hudGold,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    onClick = { onSelectMode(AppMode.COMPASS) },
+        val showCompassCard = AppMode.COMPASS.name !in hiddenSections
+        val showTranslateCard = AppMode.TRANSLATE.name !in hiddenSections
+        if (showCompassCard || showTranslateCard) {
+            item {
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                        .fillMaxWidth()
+                        .height(106.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (showCompassCard) {
+                        com.example.ui.components.LiveCompassBentoCard(
+                            hudCyan = hudCyan,
+                            hudGold = hudGold,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            onClick = { onSelectMode(AppMode.COMPASS) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
 
-                CompactTranslatorHomeCard(
-                    sourceLang = srcLangMeta,
-                    targetLang = dstLangMeta,
-                    hudCyan = hudCyan,
-                    hudGold = hudGold,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    onClick = { onSelectMode(AppMode.TRANSLATE) },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                )
+                    if (showTranslateCard) {
+                        CompactTranslatorHomeCard(
+                            sourceLang = srcLangMeta,
+                            targetLang = dstLangMeta,
+                            hudCyan = hudCyan,
+                            hudGold = hudGold,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            onClick = { onSelectMode(AppMode.TRANSLATE) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                    }
+                }
             }
         }
 
@@ -577,12 +605,12 @@ private fun HeroRouteCard(
     onClick: () -> Unit
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(26.dp)
 
     Surface(
         shape = shape,
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
+        border = BorderStroke(0.95.dp, cardBorder),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -592,7 +620,7 @@ private fun HeroRouteCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(102.dp)
+                .height(106.dp)
         ) {
             // Digital world map + curved orbital flight path backdrop
             Canvas(modifier = Modifier.fillMaxSize()) {
@@ -737,6 +765,21 @@ private fun HeroRouteCard(
                         maxLines = 1
                     )
 
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(2.dp)
+                    ) {
+                        drawLine(
+                            color = scheme.onSurface.copy(alpha = 0.20f),
+                            start = Offset(0f, size.height / 2f),
+                            end = Offset(size.width, size.height / 2f),
+                            strokeWidth = 1.6.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 12f), 0f)
+                        )
+                    }
+
                     Text(
                         text = if (flightsCount > 0) {
                             "$nearestAirportCode ($nearestCity) · $flightsCount live flights"
@@ -768,7 +811,7 @@ private fun FlightsTelemetryBentoCard(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val chartPoints = remember(flights) {
         if (flights.size >= 4) {
             flights.take(8).map { ((it.altitudeFeet ?: 28_000).coerceIn(2_000, 42_000) / 42_000f).coerceIn(0.18f, 0.96f) }
@@ -780,7 +823,7 @@ private fun FlightsTelemetryBentoCard(
     Surface(
         shape = shape,
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
+        border = BorderStroke(0.95.dp, cardBorder),
         modifier = modifier
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
@@ -916,7 +959,7 @@ private fun LiveRadarDualClockBentoCard(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val instant = remember(currentMillis) { Instant.ofEpochMilli(currentMillis) }
     val localZdt = remember(instant) { instant.atZone(ZoneId.systemDefault()) }
     val utcZdt = remember(instant) { instant.atZone(ZoneId.of("UTC")) }
@@ -925,7 +968,7 @@ private fun LiveRadarDualClockBentoCard(
     Surface(
         shape = shape,
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
+        border = BorderStroke(0.95.dp, cardBorder),
         modifier = modifier
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
@@ -1117,7 +1160,7 @@ private fun WorldClocksBentoCard(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val instant = remember(currentMillis) { Instant.ofEpochMilli(currentMillis) }
     val fmt = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val londonTime = remember(instant) { instant.atZone(ZoneId.of("Europe/London")).format(fmt) }
@@ -1127,7 +1170,7 @@ private fun WorldClocksBentoCard(
     Surface(
         shape = shape,
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
+        border = BorderStroke(0.95.dp, cardBorder),
         modifier = modifier
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
@@ -1247,7 +1290,7 @@ private fun CurrencyPulseBentoCard(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(20.dp)
+    val shape = RoundedCornerShape(24.dp)
     val rateStr = remember(unitRate) {
         if (unitRate >= 100.0) String.format(Locale.US, "%.2f", unitRate)
         else String.format(Locale.US, "%.3f", unitRate)
@@ -1260,7 +1303,7 @@ private fun CurrencyPulseBentoCard(
     Surface(
         shape = shape,
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
+        border = BorderStroke(0.95.dp, cardBorder),
         modifier = modifier
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
@@ -1382,12 +1425,12 @@ private fun CompactTranslatorHomeCard(
     modifier: Modifier = Modifier
 ) {
     val scheme = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(24.dp)
 
     Surface(
         shape = shape,
         color = cardBg,
-        border = BorderStroke(1.dp, cardBorder),
+        border = BorderStroke(0.95.dp, cardBorder),
         modifier = modifier
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)

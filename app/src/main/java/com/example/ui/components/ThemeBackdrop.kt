@@ -29,6 +29,56 @@ fun ThemeAnimatedBackdrop(
         themeOption == AppTheme.RETRO_Y2K
 
     when {
+        themeOption == AppTheme.COLOUR_OS -> {
+            Box(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = if (isLightOverride) {
+                                listOf(Color(0xFFF3F1FA), Color(0xFFEDE8F8), Color(0xFFFBF1EC))
+                            } else {
+                                listOf(Color(0xFF0A0D1B), Color(0xFF13112B), Color(0xFF1B1536))
+                            }
+                        )
+                    )
+                    // Soft warm peach-coral bokeh orb (like the lower-left glow in ColourOS)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFD9846B).copy(alpha = if (isLightOverride) 0.24f else 0.34f),
+                                Color(0xFFA8556F).copy(alpha = if (isLightOverride) 0.12f else 0.16f),
+                                Color.Transparent
+                            ),
+                            center = Offset(260f, 1520f),
+                            radius = 760f
+                        )
+                    )
+                    // Luminous lavender-orchid sweep orb
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF8B7AE6).copy(alpha = if (isLightOverride) 0.22f else 0.32f),
+                                Color(0xFF5B9BFF).copy(alpha = if (isLightOverride) 0.10f else 0.14f),
+                                Color.Transparent
+                            ),
+                            center = Offset(860f, 1780f),
+                            radius = 900f
+                        )
+                    )
+                    // Subtle upper cool twilight veil so header remains crisp and easy on the eyes
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF3B82F6).copy(alpha = if (isLightOverride) 0.10f else 0.14f),
+                                Color.Transparent
+                            ),
+                            center = Offset(540f, 220f),
+                            radius = 780f
+                        )
+                    )
+            )
+        }
         themeOption == AppTheme.ORBIT_HUD -> {
             Box(
                 modifier = modifier

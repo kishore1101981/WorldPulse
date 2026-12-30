@@ -199,6 +199,21 @@ private fun QuickPocketApp(
     }
 
     LaunchedEffect(Unit) {
+        // Silently clear stale cache on fresh install or upgrade & permanently record this version for the Easter Egg timeline
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                com.example.update.DeveloperPreferences.runSilentCacheClearOnInstallIfNeeded(
+                    context = context,
+                    currentVersionCode = com.example.BuildConfig.VERSION_CODE
+                )
+                com.example.update.DeveloperPreferences.enforceStorageBudgetSilently(context = context)
+                com.example.update.DeveloperPreferences.recordCurrentVersionIfNeeded(
+                    context = context,
+                    versionName = com.example.BuildConfig.VERSION_NAME,
+                    versionCode = com.example.BuildConfig.VERSION_CODE
+                )
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
@@ -317,6 +332,7 @@ private fun QuickPocketApp(
                         ThumbModeSwitcher(
                             activeMode = state.activeMode,
                             onSelectMode = viewModel::selectMode,
+                            hiddenSections = state.hiddenSections,
                             modifier = Modifier.widthIn(max = 580.dp)
                         )
                     }
@@ -346,7 +362,8 @@ private fun QuickPocketApp(
                     ) {
                         ThumbModeRail(
                             activeMode = state.activeMode,
-                            onSelectMode = viewModel::selectMode
+                            onSelectMode = viewModel::selectMode,
+                            hiddenSections = state.hiddenSections
                         )
                     }
                 }
@@ -467,7 +484,8 @@ private fun QuickPocketApp(
                                     )
                                 }
                                 viewModel.selectMode(AppMode.FLIGHTS)
-                            }
+                            },
+                            hiddenSections = state.hiddenSections
                         )
 
                         AppMode.FLIGHTS -> FlightModeScreen(
@@ -584,7 +602,8 @@ private fun QuickPocketApp(
             exit = fadeOut(tween(320))
         ) {
             com.example.ui.screens.VersionTimelineEasterEggScreen(
-                onClose = viewModel::dismissOpeningEasterEgg
+                onClose = viewModel::dismissOpeningEasterEgg,
+                onOpenStructureEditor = viewModel::openStructureEditor
             )
         }
     }
@@ -666,7 +685,16 @@ private fun QuickPocketApp(
                 viewModel.dismissDeveloperOptions()
                 showSyncedLoadingDemo = true
             },
+            onOpenStructureEditor = viewModel::openStructureEditor,
             onDismiss = viewModel::dismissDeveloperOptions
+        )
+    }
+
+    if (state.isStructureEditorVisible) {
+        com.example.ui.components.AppStructureEditorDialog(
+            hiddenSections = state.hiddenSections,
+            onUpdateHiddenSections = viewModel::updateHiddenSections,
+            onDismiss = viewModel::dismissStructureEditor
         )
     }
 

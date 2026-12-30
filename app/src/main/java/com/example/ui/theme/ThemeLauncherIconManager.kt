@@ -53,6 +53,7 @@ object ThemeLauncherIconManager {
         AppTheme.CORPORATE_FINTECH -> "com.example.LauncherAqua"
 
         AppTheme.CYBERPUNK_NEON,
+        AppTheme.COLOUR_OS,
         AppTheme.GLASS_ROSE_QUARTZ,
         AppTheme.PASTEL_COZY -> "com.example.LauncherViolet"
 

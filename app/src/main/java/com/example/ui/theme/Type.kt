@@ -82,6 +82,7 @@ fun AppTheme.tabularNumericStyle(
         AppTheme.GLASSMORPHISM,
         AppTheme.GLASS_OBSIDIAN_SMOKE,
         AppTheme.GLASS_EMERALD_AURORA,
+        AppTheme.COLOUR_OS,
         AppTheme.NEUMORPHISM,
         AppTheme.WARM_EARTHY -> PlusJakartaSansFamily
         AppTheme.GLASS_CRYSTAL_MIST,
@@ -273,6 +274,7 @@ fun typographyForTheme(theme: AppTheme): Typography = when (theme) {
     AppTheme.GLASSMORPHISM,
     AppTheme.GLASS_OBSIDIAN_SMOKE,
     AppTheme.GLASS_EMERALD_AURORA,
+    AppTheme.COLOUR_OS,
     AppTheme.NEUMORPHISM,
     AppTheme.WARM_EARTHY -> buildThemeTypography(
         displayFamily = PlusJakartaSansFamily,

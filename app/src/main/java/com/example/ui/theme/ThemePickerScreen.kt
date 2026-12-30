@@ -251,14 +251,14 @@ fun ThemePickerPreviewSection(
         Spacer(modifier = Modifier.height(2.dp))
 
         Text(
-            text = "Themes (${AppTheme.entries.size} · ${AppTheme.entries.count { it.isGlassEffect }} Glass Packs)",
+            text = "Glass Themes (${AppTheme.eyeSafeGlassThemes.size} Eye-Safe Packs)",
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
             color = MaterialTheme.colorScheme.onSurface
         )
 
-        // Vertical scrollable list of all deduplicated themes with visible right-edge scrollbar
+        // Vertical scrollable list of calm glass effect themes only (ColourOS first)
         val orderedThemes = remember {
-            listOf(AppTheme.ORBIT_HUD) + AppTheme.entries.filter { it != AppTheme.ORBIT_HUD }
+            AppTheme.eyeSafeGlassThemes
         }
         val themeListScrollState = rememberScrollState()
 
@@ -451,7 +451,22 @@ private fun ThemeSelectorRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (theme == AppTheme.ORBIT_HUD) {
+                        if (theme == AppTheme.COLOUR_OS) {
+                            Text(
+                                text = "DEFAULT",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.4.sp
+                                ),
+                                color = Color(0xFF5B9BFF),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(Color(0xFF141A28))
+                                    .border(0.6.dp, Color(0xFF5B9BFF).copy(alpha = 0.6f), RoundedCornerShape(percent = 50))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        } else if (theme == AppTheme.ORBIT_HUD) {
                             Text(
                                 text = "HUD",
                                 style = MaterialTheme.typography.labelSmall.copy(

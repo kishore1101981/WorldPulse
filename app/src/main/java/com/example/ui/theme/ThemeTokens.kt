@@ -117,6 +117,7 @@ fun resolveThemeTokens(
         AppTheme.GLASS_ROSE_QUARTZ,
         AppTheme.GLASS_EMERALD_AURORA,
         AppTheme.GLASS_SUNSET_AMBER -> 24.dp
+        AppTheme.COLOUR_OS -> 26.dp
         AppTheme.NEUMORPHISM,
         AppTheme.MINIMALIST_FLAT,
         AppTheme.OLED_DARK -> 20.dp
@@ -151,6 +152,7 @@ fun resolveThemeTokens(
         AppTheme.GLASS_ROSE_QUARTZ,
         AppTheme.GLASS_EMERALD_AURORA,
         AppTheme.GLASS_SUNSET_AMBER,
+        AppTheme.COLOUR_OS,
         AppTheme.MONOCHROME -> 1.05.dp
         AppTheme.MINIMALIST_FLAT -> 0.75.dp
         else -> 0.85.dp

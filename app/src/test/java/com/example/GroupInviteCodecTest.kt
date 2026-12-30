@@ -94,7 +94,7 @@ class GroupInviteCodecTest {
 
     @Test
     fun travelThemeSystem_hasAll21UniqueThemes9GlassPacksAndGlobalAirports() {
-        assertEquals(21, AppTheme.entries.size)
+        assertEquals(22, AppTheme.entries.size)
         assertEquals(7, com.example.ui.theme.AppearanceMode.entries.size)
         assertTrue(
             AppTheme.entries.containsAll(
@@ -119,14 +119,15 @@ class GroupInviteCodecTest {
                     AppTheme.GLASS_ROSE_QUARTZ,
                     AppTheme.GLASS_EMERALD_AURORA,
                     AppTheme.GLASS_SUNSET_AMBER,
-                    AppTheme.ORBIT_HUD
+                    AppTheme.ORBIT_HUD,
+                    AppTheme.COLOUR_OS
                 )
             )
         )
         assertEquals(AppTheme.entries.size, AppTheme.entries.map { it.id }.toSet().size)
         assertEquals(AppTheme.entries.size, AppTheme.entries.map { it.displayName }.toSet().size)
-        assertTrue(AppTheme.entries.count { it.isGlassEffect } >= 8)
-        assertEquals(AppTheme.MATERIAL_YOU, AppTheme.fromId("unknown_theme"))
+        assertTrue(AppTheme.entries.count { it.isGlassEffect } >= 9)
+        assertEquals(AppTheme.COLOUR_OS, AppTheme.fromId("unknown_theme"))
         assertEquals(AppTheme.MINIMALIST_FLAT, AppTheme.fromId("high_contrast"))
         assertEquals(AppTheme.OLED_DARK, AppTheme.fromId("red_eye_cockpit"))
         assertEquals(AppTheme.GLASS_CRYSTAL_MIST, AppTheme.fromId("glass_crystal_mist"))

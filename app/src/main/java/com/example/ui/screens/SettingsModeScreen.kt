@@ -27,14 +27,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CurrencyExchange
 import androidx.compose.material.icons.outlined.Email
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Flight
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
@@ -44,15 +54,18 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UnfoldLess
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -137,20 +150,26 @@ fun SettingsModeScreen(
     var expandUpdates by remember { mutableStateOf(false) }
     var expandFeatures by remember { mutableStateOf(false) }
     var expandChangelog by remember { mutableStateOf(false) }
+    var expandFeedback by remember { mutableStateOf(false) }
     var expandDeveloper by remember { mutableStateOf(false) }
+    var feedbackCategory by remember { mutableStateOf("Improvement") }
+    var feedbackMessage by remember { mutableStateOf("") }
+    var feedbackError by remember { mutableStateOf<String?>(null) }
     val allSettingsExpanded = expandThemes && expandUpdates && expandFeatures &&
-        expandChangelog && expandDeveloper
+        expandChangelog && expandFeedback && expandDeveloper
 
     fun toggleSettingsSection(key: String) {
         val nextThemes = if (key == "themes") !expandThemes else false
         val nextUpdates = if (key == "updates") !expandUpdates else false
         val nextFeatures = if (key == "features") !expandFeatures else false
         val nextChangelog = if (key == "changelog") !expandChangelog else false
+        val nextFeedback = if (key == "feedback") !expandFeedback else false
         val nextDeveloper = if (key == "developer") !expandDeveloper else false
         expandThemes = nextThemes
         expandUpdates = nextUpdates
         expandFeatures = nextFeatures
         expandChangelog = nextChangelog
+        expandFeedback = nextFeedback
         expandDeveloper = nextDeveloper
     }
 
@@ -270,6 +289,7 @@ fun SettingsModeScreen(
                             expandUpdates = target
                             expandFeatures = target
                             expandChangelog = target
+                            expandFeedback = target
                             expandDeveloper = target
                         }
                         .testTag("settings_toggle_all_button")
@@ -539,11 +559,11 @@ fun SettingsModeScreen(
             }
         }
 
-        // 3. App Features Guide (Concise)
+        // 3. App Features Guide (Comprehensive, always up to date)
         item(key = "settings_features") {
             CollapsibleSectionCard(
                 title = "Features Guide",
-                subtitle = "Radar, world time, converter & translator overview",
+                subtitle = "Home, flights, radar, compass, time, FX, translator & tools",
                 icon = Icons.Outlined.Info,
                 expanded = expandFeatures,
                 onToggleExpand = {
@@ -575,15 +595,33 @@ fun SettingsModeScreen(
                 }
 
                 FeatureGuideRow(
+                    icon = Icons.Outlined.Home,
+                    title = "Orbit HUD Home Cockpit",
+                    description = "Single-screen dashboard combining instant search (airports, currencies, cities, languages & compass) with live status tiles."
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                FeatureGuideRow(
                     icon = Icons.Outlined.Flight,
+                    title = "Flights & Route Search",
+                    description = "Direct route search prefilled from Home, live status cards, departures, arrivals, and booking links."
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                FeatureGuideRow(
+                    icon = Icons.Outlined.Map,
                     title = "Live Flight Radar",
-                    description = "Dark open-map radar with real-time aircraft movement, route tracking, and airport search."
+                    description = "Dedicated dark open-map radar with real-time aircraft movement, airport search, and overhead flight alerts."
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                FeatureGuideRow(
+                    icon = Icons.Outlined.Explore,
+                    title = "Live Precision Compass",
+                    description = "Sensor-fused animated compass embedded on Home (tap to expand full screen) with True/Magnetic North declination, 2D bubble level, magnetic interference (µT) monitor, bearing lock, and calibration guide."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Schedule,
                     title = "World Time",
-                    description = "GPS timezone, global city search, and ±12 hr scrubber."
+                    description = "Compact 5-zone default view with GPS timezone, global city search, ±12 hr scrubber, and animated currency/language branch cards."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
@@ -595,7 +633,25 @@ fun SettingsModeScreen(
                 FeatureGuideRow(
                     icon = Icons.Outlined.Translate,
                     title = "Voice Translator",
-                    description = "Tap or hold to speak, translate, and listen across ${LanguageOption.supported.size} languages."
+                    description = "Tap or hold to speak, translate, and listen across ${LanguageOption.supported.size} languages with inline \"Hello\" greeting hints inside the input box and offline language packs."
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                FeatureGuideRow(
+                    icon = Icons.Outlined.Palette,
+                    title = "ColourOS & Eye-Safe Glass Themes",
+                    description = "9 calm frosted-glass themes led by ColourOS smoked obsidian glass with lavender-peach bokeh, a clean pill-free title header, breathing glowing icon, and home-screen widgets."
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                FeatureGuideRow(
+                    icon = Icons.Outlined.AutoAwesome,
+                    title = "Version Reels Easter Egg",
+                    description = "Tap the version badge to swipe through every saved app update as vertical frosted-glass Reels accompanied by smooth synthesized ambient sound."
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                FeatureGuideRow(
+                    icon = Icons.Outlined.Tune,
+                    title = "Feedback, Owner Controls & Auto Cache Clean",
+                    description = "Category-tagged Feedback box in Settings, passcode-protected per-device section editor inside Developer Options/Easter Egg, and silent cache cleanup on fresh installs or updates."
                 )
             }
             }
@@ -638,12 +694,21 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
-                    date = "Home Live Compass, Single-Screen Fit & Interstellar Version Timeline Easter Egg",
+                    date = "ColourOS Glass, Reels Easter Egg, Centered Icon & 10 MB Storage Diet",
                     highlights = listOf(
-                        "Embedded the live sensor-fused animated Compass directly on the Home screen beside a compact Translator card, with tap-to-expand access to the full precision instrument and Back navigation.",
-                        "Compacted Home cards further so search, flights, radar, clocks, currency, compass, and translator all fit cleanly in one screen view without scrolling.",
-                        "Hidden the standalone Compass tab from the bottom navigation dock for a cleaner 6-tab bar.",
-                        "Added an animated cosmic Version Timeline Easter Egg triggered by tapping the version badge (or from Developer Options), accompanied by synthesized Interstellar-inspired ambient pipe-organ and arpeggio music with play/pause, mute/unmute, and close controls."
+                        "Added the new ColourOS smoked-glass theme featuring obsidian translucent cards, specular rims, sky-blue/amber status accents, dotted dividers, and a lavender-peach aurora backdrop.",
+                        "Filtered the theme picker and theme randomizer to 9 calm, eye-safe glass effect themes with ColourOS as the default.",
+                        "Removed the pill-shaped capsule behind the WorldPulse header title across all themes and rebuilt the Version Timeline Easter Egg as vertical snap-scrolling Reels with smooth synthesized ambient sound.",
+                        "Re-centered the adaptive launcher icon inside the safe zone so it renders cleanly without clipping on ColorOS and other launchers.",
+                        "Shrunk bundled media down to 1.7 MB (splash video 4.1 MB → 719 KB plus optimized drawables/mipmaps) and added silent launch cache trimming (1.5 MB cache cap + 30-entry saved history cap)."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.39",
+                    date = "Saved Version Log, Feedback Box, Owner Controls & Inline Hello Hints",
+                    highlights = listOf(
+                        "Added permanent on-device version history recording inside the Easter Egg, expanded the Features Guide to include Live Precision Compass, moved Hello greeting hints inside the Translate input box, added category-tagged Feedback & Improvements, owner 4-digit PIN structure editor, and silent install cache cleanup."
                     )
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
@@ -982,6 +1047,150 @@ fun SettingsModeScreen(
                     )
                 )
             }
+            }
+        }
+
+        // Feedback & Improvements Card
+        item(key = "settings_feedback") {
+            CollapsibleSectionCard(
+                title = "Feedback & Improvements",
+                subtitle = "Send ideas, bugs, or suggestions to the developer",
+                icon = Icons.Outlined.Feedback,
+                expanded = expandFeedback,
+                onToggleExpand = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    toggleSettingsSection("feedback")
+                },
+                isLight = isLight,
+                flowPhase = flowPhase,
+                testTag = "settings_feedback_card"
+            ) {
+                val categories = listOf("Improvement", "Bug", "Idea")
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        categories.forEach { cat ->
+                            FilterChip(
+                                selected = feedbackCategory == cat,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    feedbackCategory = cat
+                                },
+                                label = { Text(cat, maxLines = 1) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("feedback_chip_${cat.lowercase()}")
+                            )
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = feedbackMessage,
+                        onValueChange = { raw ->
+                            feedbackMessage = raw.take(1000)
+                            feedbackError = null
+                        },
+                        label = { Text("Share feedback or improvement ideas") },
+                        placeholder = { Text("Describe what could be better or what feature you want next…") },
+                        minLines = 3,
+                        maxLines = 6,
+                        supportingText = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = feedbackError ?: "To: kishore1101981@gmail.com",
+                                    color = if (feedbackError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text("${feedbackMessage.length}/1000")
+                            }
+                        },
+                        isError = feedbackError != null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_feedback_input")
+                    )
+
+                    Text(
+                        text = "Android does not allow apps to silently send emails from your personal Gmail account without consent. Tapping Send opens your email app with the message pre-filled.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 15.sp
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                val trimmed = feedbackMessage.trim()
+                                if (trimmed.isEmpty()) {
+                                    feedbackError = "Enter feedback before copying."
+                                } else {
+                                    val cm = context.getSystemService(ClipboardManager::class.java)
+                                    val fullText = "[$feedbackCategory] WorldPulse v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n\n$trimmed"
+                                    cm?.setPrimaryClip(ClipData.newPlainText("WorldPulse Feedback", fullText))
+                                    Toast.makeText(context, "Feedback copied to clipboard", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_feedback_copy_button")
+                        ) {
+                            Icon(Icons.Outlined.ContentCopy, contentDescription = "Copy feedback", modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy")
+                        }
+
+                        Button(
+                            onClick = {
+                                val trimmed = feedbackMessage.trim()
+                                if (trimmed.length < 5) {
+                                    feedbackError = "Please enter at least 5 characters."
+                                    return@Button
+                                }
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                val subject = "WorldPulse [$feedbackCategory] Feedback - v${BuildConfig.VERSION_NAME}"
+                                val body = buildString {
+                                    append(trimmed)
+                                    append("\n\n---\n")
+                                    append("App: WorldPulse v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n")
+                                    append("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
+                                }
+                                val mailUri = Uri.parse(
+                                    "mailto:kishore1101981@gmail.com" +
+                                        "?subject=${Uri.encode(subject)}" +
+                                        "&body=${Uri.encode(body)}"
+                                )
+                                val mailIntent = Intent(Intent.ACTION_SENDTO, mailUri)
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(mailIntent, "Send Feedback via Email"))
+                                }.onFailure {
+                                    Toast.makeText(
+                                        context,
+                                        "No email app found. Tap Copy to share manually.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_feedback_send_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Send Feedback")
+                        }
+                    }
+                }
             }
         }
 

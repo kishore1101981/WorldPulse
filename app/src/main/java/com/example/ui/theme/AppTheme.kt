@@ -430,9 +430,40 @@ enum class AppTheme(
         nebulaGlowA = Color(0xFF0EA5E9),
         nebulaGlowB = Color(0xFF1D4ED8),
         nebulaGlowC = Color(0xFFFBBF24)
+    ),
+    COLOUR_OS(
+        id = "colour_os",
+        displayName = "ColourOS",
+        shortTag = "COLOUR OS",
+        subtitle = "Smoked frosted glass cards, soft bokeh aurora, sky blue & amber accents",
+        fontSummary = "Plus Jakarta Sans · Tabular",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFF5B9BFF),
+        swatchSecondary = Color(0xFFFB923C),
+        swatchBg = Color(0xFF0C101A),
+        logoLetterColor = Color(0xFFF8FAFC),
+        logoAccentColor = Color(0xFF5B9BFF),
+        nebulaGlowA = Color(0xFF8B7AE6),
+        nebulaGlowB = Color(0xFFD9846B),
+        nebulaGlowC = Color(0xFF3B82F6)
     );
 
     companion object {
+        /** Curated eye-friendly frosted glass themes shown in the picker & randomizer. */
+        val eyeSafeGlassThemes: List<AppTheme> = listOf(
+            COLOUR_OS,
+            GLASS_OBSIDIAN_SMOKE,
+            GLASSMORPHISM,
+            GLASS_OCEAN_ABYSS,
+            GLASS_EMERALD_AURORA,
+            GLASS_CRYSTAL_MIST,
+            GLASS_ROSE_QUARTZ,
+            GLASS_SUNSET_AMBER,
+            ORBIT_HUD
+        )
+
         fun fromId(id: String?): AppTheme {
             val normalized = id?.trim()?.lowercase().orEmpty()
             return entries.firstOrNull { it.id == normalized } ?: when (normalized) {
@@ -450,8 +481,8 @@ enum class AppTheme(
                 "minimalist_mono", "nothing_os" -> MONOCHROME
                 "samsung_one_ui", "huawei_harmonyos", "sony_xperia" -> CORPORATE_FINTECH
                 "xiaomi_hyperos", "oneplus_oxygenos" -> NEO_BRUTALISM
-                "oppo_coloros", "vivo_funtouch" -> ILLUSTRATED_STORYTELLING
-                else -> MATERIAL_YOU
+                "oppo_coloros", "coloros", "colour_os", "vivo_funtouch" -> COLOUR_OS
+                else -> COLOUR_OS
             }
         }
     }

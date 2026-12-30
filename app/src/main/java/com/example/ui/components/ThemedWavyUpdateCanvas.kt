@@ -263,6 +263,17 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
             waveAmplitudeDp = 5.6f,
             speedMillis = 2_200
         )
+        AppThemeOption.COLOUR_OS -> ThemeUpdateVisuals(
+            backdropColor = Color(0xFF0C101A),
+            waveColor = Color(0xFF5B9BFF),
+            waveSecondaryColor = Color(0xFFFB923C),
+            trackColor = Color(0xFF263042).copy(alpha = 0.55f),
+            particleColor = Color(0xFFA78BFA).copy(alpha = 0.45f),
+            particleStyle = UpdateParticleStyle.SPARKLES,
+            waveCount = 16,
+            waveAmplitudeDp = 5.0f,
+            speedMillis = 2_600
+        )
     }
 }
 
