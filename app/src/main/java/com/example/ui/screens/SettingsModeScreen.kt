@@ -57,6 +57,7 @@ import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UnfoldLess
 import androidx.compose.material.icons.outlined.UnfoldMore
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -132,6 +133,8 @@ fun SettingsModeScreen(
     onCheckUpdates: () -> Unit,
     onOpenUpdateInfo: () -> Unit,
     onRefreshRates: () -> Unit,
+    hapticsEnabled: Boolean = true,
+    onToggleHaptics: (Boolean) -> Unit = {},
     onBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -322,6 +325,77 @@ fun SettingsModeScreen(
             contentPadding = PaddingValues(top = 2.dp, bottom = 28.dp)
         ) {
 
+        // 0. Quick Haptic Feedback Toggle (always visible)
+        item(key = "settings_haptics") {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = if (isLight) 0.85f else 0.78f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(
+                        width = 0.85.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(20.dp)
+                    )
+                    .clickable {
+                        val next = !hapticsEnabled
+                        onToggleHaptics(next)
+                        if (next) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    }
+                    .testTag("settings_haptics_toggle_row")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Vibration,
+                            contentDescription = "Haptic feedback",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Haptic Feedback",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (hapticsEnabled) "Subtle vibration when switching sections"
+                                else "Section vibrations turned off",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = hapticsEnabled,
+                        onCheckedChange = { next ->
+                            onToggleHaptics(next)
+                            if (next) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        },
+                        modifier = Modifier.testTag("settings_haptics_switch")
+                    )
+                }
+            }
+        }
+
         // 1. Theme Switcher & Live Preview
         item(key = "settings_themes") {
             CollapsibleSectionCard(
@@ -330,7 +404,7 @@ fun SettingsModeScreen(
                 icon = Icons.Outlined.Palette,
                 expanded = expandThemes,
                 onToggleExpand = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     toggleSettingsSection("themes")
                 },
                 isLight = isLight,
@@ -596,62 +670,44 @@ fun SettingsModeScreen(
 
                 FeatureGuideRow(
                     icon = Icons.Outlined.Home,
-                    title = "Orbit HUD Home Cockpit",
-                    description = "Single-screen dashboard combining instant search (airports, currencies, cities, languages & compass) with live status tiles."
+                    title = "Home Cockpit",
+                    description = "Search airports, currencies, cities, languages, or compass headings with live status tiles at a glance."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Flight,
                     title = "Flights & Route Search",
-                    description = "Direct route search prefilled from Home, live status cards, departures, arrivals, and booking links."
+                    description = "Search routes directly, compare nearby airports, and inspect departures, arrivals, and booking links."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Map,
                     title = "Live Flight Radar",
-                    description = "Dedicated dark open-map radar with real-time aircraft movement, airport search, and overhead flight alerts."
+                    description = "Real-time aircraft positions on a dark open map with airport search and overhead alerts."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Explore,
-                    title = "Live Precision Compass",
-                    description = "Sensor-fused animated compass embedded on Home (tap to expand full screen) with True/Magnetic North declination, 2D bubble level, magnetic interference (µT) monitor, bearing lock, and calibration guide."
+                    title = "Live Compass",
+                    description = "Sensor-fused heading on Home (tap for full view) with True/Magnetic North, bubble level, and bearing lock."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Schedule,
                     title = "World Time",
-                    description = "Compact 5-zone default view with GPS timezone, global city search, ±12 hr scrubber, and animated currency/language branch cards."
+                    description = "Track global cities with GPS local time, ±12 hr time scrubber, and quick links to currency and language."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.CurrencyExchange,
                     title = "Unit & FX Converter",
-                    description = "Live currency rates plus length, weight, temperature, speed & base converters."
+                    description = "Convert live currencies plus everyday length, weight, temperature, speed, and number bases."
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 FeatureGuideRow(
                     icon = Icons.Outlined.Translate,
                     title = "Voice Translator",
-                    description = "Tap or hold to speak, translate, and listen across ${LanguageOption.supported.size} languages with inline \"Hello\" greeting hints inside the input box and offline language packs."
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                FeatureGuideRow(
-                    icon = Icons.Outlined.Palette,
-                    title = "ColourOS & Eye-Safe Glass Themes",
-                    description = "9 calm frosted-glass themes led by ColourOS smoked obsidian glass with lavender-peach bokeh, a clean pill-free title header, breathing glowing icon, and home-screen widgets."
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                FeatureGuideRow(
-                    icon = Icons.Outlined.AutoAwesome,
-                    title = "Version Reels Easter Egg",
-                    description = "Tap the version badge to swipe through every saved app update as vertical frosted-glass Reels accompanied by smooth synthesized ambient sound."
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                FeatureGuideRow(
-                    icon = Icons.Outlined.Tune,
-                    title = "Feedback, Owner Controls & Auto Cache Clean",
-                    description = "Category-tagged Feedback box in Settings, passcode-protected per-device section editor inside Developer Options/Easter Egg, and silent cache cleanup on fresh installs or updates."
+                    description = "Speak, type, translate, and listen across ${LanguageOption.supported.size} languages with greeting hints built into the input box."
                 )
             }
             }
@@ -694,6 +750,17 @@ fun SettingsModeScreen(
 
                 ChangelogVersionRow(
                     version = "v${BuildConfig.VERSION_NAME} (Current)",
+                    date = "Glowing Sync Ring, Section Haptics & Concise Features Guide",
+                    highlights = listOf(
+                        "Redesigned the App Update screen to match the ColourOS smoked-glass Reels Easter egg with stacked glass cards, dotted dividers, bokeh aurora, and smooth ambient sound.",
+                        "Wrapped the App Update icon in a download-synced glowing circular progress ring hugging its outer edge.",
+                        "Added subtle section-switching haptic feedback with a persisted Haptic Feedback on/off switch at the top of Settings.",
+                        "Streamlined the Features Guide to show only WorldPulse's core features."
+                    )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ChangelogVersionRow(
+                    version = "v3.13.40",
                     date = "ColourOS Glass, Reels Easter Egg, Centered Icon & 10 MB Storage Diet",
                     highlights = listOf(
                         "Added the new ColourOS smoked-glass theme featuring obsidian translucent cards, specular rims, sky-blue/amber status accents, dotted dividers, and a lavender-peach aurora backdrop.",

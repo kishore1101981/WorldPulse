@@ -2,21 +2,26 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,10 +37,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Pause
@@ -43,17 +48,17 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,20 +67,24 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -83,20 +92,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
-import com.example.R
 import com.example.ui.components.AppUpgradeTracker
-import com.example.ui.components.BoeingUpgradeAudioPlayer
-import com.example.ui.components.ThemeAmbientParticleBackdrop
-import com.example.ui.components.UpgradeEffectsBackdropLayer
+import com.example.ui.components.GlowingWorldPulseIcon
+import com.example.ui.components.SmoothReelsAudioPlayer
 import com.example.ui.components.UpgradeFlightPhase
-import com.example.ui.components.WavyCircularUpdateRing
-import com.example.ui.components.resolveThemeUpdateVisuals
 import com.example.ui.components.resolveUpgradeFlightPhase
 import com.example.ui.theme.AppThemeOption
+import com.example.ui.theme.tabular
 import com.example.update.AppUpdateNotifier
 import kotlinx.coroutines.delay
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 sealed interface AppUpdateStage {
     data object ReleasePreview : AppUpdateStage
@@ -114,16 +123,11 @@ sealed interface AppUpdateStage {
 }
 
 /**
- * Full-screen in-app Automatic Update screen featuring pure Jetpack Compose 0%–100% visual
- * effects (with zero video player):
- * - Centered WorldPulse golden-orbit app emblem
- * - Signature theme-adaptive WavyCircularUpdateRing with counter-harmonic glow & leading spark
- * - UpgradeEffectsBackdropLayer: orbital radar sweep, expanding sonar ripple waves, inward
- *   high-speed telemetry data streams, multi-harmonic aurora wave ribbons, trajectory arc +
- *   gliding jet, and 100% completion starburst
- * - ThemeAmbientParticleBackdrop + progress-synced spatial flight audio cues
+ * Full-screen App Update experience matching the ColourOS smoked-glass Reels Easter Egg:
+ * lavender-peach bokeh aurora backdrop, stacked smoked obsidian glass cards with specular
+ * rims, sky-blue & amber status accents, dotted horizontal dividers, bold tabular version
+ * footer, smooth synthesized ambient audio, and complete download/install lifecycle controls.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppUpdateScreen(
     release: AppUpdateNotifier.ReleaseInfo,
@@ -140,45 +144,45 @@ fun AppUpdateScreen(
         onDismiss()
     }
 
-    val visuals = remember(themeOption) { resolveThemeUpdateVisuals(themeOption) }
-    val scheme = MaterialTheme.colorScheme
-    val isLightBg = scheme.background.luminance() > 0.5f
-    val bgColor = scheme.background
-    val bgElevated = scheme.surfaceVariant
-    val primaryText = scheme.onBackground
-    val secondaryText = scheme.onSurfaceVariant
-    val cardColor = scheme.surface.copy(alpha = if (isLightBg) 0.80f else 0.72f)
-    val pillColor = scheme.surface.copy(alpha = if (isLightBg) 0.82f else 0.74f)
-    val borderColor = scheme.outlineVariant.copy(alpha = if (isLightBg) 0.78f else 0.65f)
-    val accentWave = scheme.primary
-    val primaryBtnText = scheme.onPrimary
-    val dotColor = scheme.onBackground.copy(alpha = if (isLightBg) 0.05f else 0.06f)
-    val themedVisuals = remember(visuals, accentWave, isLightBg) {
-        visuals.copy(
-            waveColor = accentWave,
-            trackColor = accentWave.copy(alpha = if (isLightBg) 0.22f else 0.30f)
-        )
-    }
-
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
+
     var isAudioMuted by remember { mutableStateOf(false) }
+    var isLifecyclePaused by remember { mutableStateOf(false) }
     var isFlightDemoActive by remember { mutableStateOf(false) }
     var isPreviewPaused by remember { mutableStateOf(false) }
     var demoProgress by remember { mutableFloatStateOf(0f) }
     var effectRestartSignal by remember { mutableIntStateOf(0) }
 
-    val versionTransitionLabel = remember(stage, release.tagName, context) {
-        val currentVer = "v${BuildConfig.VERSION_NAME}"
-        if (stage !is AppUpdateStage.ReleasePreview) {
-            "$currentVer → ${release.tagName}"
-        } else {
-            val prev = AppUpgradeTracker.getPreviousVersionName(context)
-            if (!prev.isNullOrBlank() && "v$prev" != currentVer) {
-                "v$prev → $currentVer"
-            } else {
-                "$currentVer (Build ${BuildConfig.VERSION_CODE})"
+    val audioPlayer = remember { SmoothReelsAudioPlayer() }
+
+    DisposableEffect(Unit) {
+        audioPlayer.startAmbientLoop(scope)
+        onDispose { audioPlayer.release() }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> isLifecyclePaused = true
+                Lifecycle.Event.ON_RESUME -> isLifecyclePaused = false
+                else -> Unit
             }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(isAudioMuted, isLifecyclePaused) {
+        audioPlayer.setMuted(isAudioMuted || isLifecyclePaused)
+    }
+
+    // Play a soft glass-swoosh chime whenever the update stage changes
+    LaunchedEffect(stage::class) {
+        if (!isAudioMuted && !isLifecyclePaused) {
+            audioPlayer.playReelTransition(scope, stage.hashCode().and(0x7))
         }
     }
 
@@ -192,15 +196,13 @@ fun AppUpdateScreen(
         }
     }
 
-    // Pure-Compose 0% -> 100% animation clock for ReleasePreview & Flight Demo
-    val isSimulatingRun = !isDownloading && (isFlightDemoActive || stage is AppUpdateStage.ReleasePreview)
-    LaunchedEffect(isSimulatingRun, isPreviewPaused, isFlightDemoActive, effectRestartSignal) {
+    val isSimulatingRun = !isDownloading && isFlightDemoActive
+    LaunchedEffect(isSimulatingRun, isPreviewPaused, effectRestartSignal) {
         if (!isSimulatingRun) {
             demoProgress = 0f
             return@LaunchedEffect
         }
-        val durationMs = 10_500f
-        val tickMs = 24L
+        val durationMs = 9_500f
         var lastNs = System.nanoTime()
         while (isSimulatingRun) {
             if (!isPreviewPaused) {
@@ -210,163 +212,82 @@ fun AppUpdateScreen(
                 val next = (demoProgress + dtMs / durationMs).coerceIn(0f, 1f)
                 demoProgress = next
                 if (next >= 1f) {
-                    if (isFlightDemoActive) {
-                        delay(1_800L)
-                        isFlightDemoActive = false
-                        isPreviewPaused = false
-                        demoProgress = 0f
-                        break
-                    } else {
-                        delay(1_400L)
-                        demoProgress = 0f
-                        lastNs = System.nanoTime()
-                    }
+                    delay(1_400L)
+                    isFlightDemoActive = false
+                    isPreviewPaused = false
+                    demoProgress = 0f
+                    break
                 }
             } else {
                 lastNs = System.nanoTime()
             }
-            delay(tickMs)
+            delay(24L)
         }
     }
 
-    // Single source of truth for ring %, trajectory jet, ripples, ribbons & audio
     val effectiveProgress = when {
         isDownloading && !isIndeterminate -> stage.progress
         isFlightDemoActive -> demoProgress
-        stage is AppUpdateStage.ReleasePreview -> demoProgress
         stage is AppUpdateStage.ReadyToInstall -> 1f
         stage is AppUpdateStage.PermissionRequired -> 0.96f
-        stage is AppUpdateStage.Ready -> 0f
+        stage is AppUpdateStage.ReleasePreview -> 1f
         else -> 0f
     }.coerceIn(0f, 1f)
 
-    val isActivelyAnimating = isDownloading || (isSimulatingRun && !isPreviewPaused)
-
-    // Real-time synthesized aviation telemetry soundscape synced 0%–100%
-    val flightAudioPlayer = remember { BoeingUpgradeAudioPlayer() }
-    var isLifecyclePaused by remember { mutableStateOf(false) }
-
-    DisposableEffect(flightAudioPlayer) {
-        flightAudioPlayer.start()
-        onDispose {
-            flightAudioPlayer.release()
-        }
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_PAUSE -> isLifecyclePaused = true
-                Lifecycle.Event.ON_RESUME -> isLifecyclePaused = false
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    LaunchedEffect(effectiveProgress, isActivelyAnimating, isAudioMuted, isLifecyclePaused) {
-        flightAudioPlayer.updateState(
-            progress = effectiveProgress,
-            activePlayback = isActivelyAnimating && !isLifecyclePaused && effectiveProgress < 0.998f,
-            muted = isAudioMuted || isLifecyclePaused,
-            volumeLevel = 0.78f
-        )
-    }
+    val animatedProgress by animateFloatAsState(
+        targetValue = effectiveProgress,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "update_card_progress"
+    )
 
     val activePhase = resolveUpgradeFlightPhase(effectiveProgress)
-    val friendlyMessages = remember {
-        listOf(
-            "Cleared for takeoff · spooling telemetry & streaming your WorldPulse update…",
-            "Cruising altitude · accelerating download packets & orbital sync…",
-            "Final approach · verifying APK integrity & locking in optimizations…",
-            "Taxiing to terminal gate · finalizing package arrival…"
-        )
-    }
-    var quoteIndex by remember { mutableIntStateOf(0) }
-    LaunchedEffect(isDownloading || isFlightDemoActive) {
-        if (isDownloading || isFlightDemoActive) {
-            while (true) {
-                delay(3_200L)
-                quoteIndex = (quoteIndex + 1) % friendlyMessages.size
-            }
-        }
+    val skyBlue = Color(0xFF5B9BFF)
+    val amber = Color(0xFFFB923C)
+    val lavender = Color(0xFF8B7AE6)
+    val peach = Color(0xFFD9846B)
+
+    val isWarningStage = stage is AppUpdateStage.Error || stage is AppUpdateStage.PermissionRequired
+    val accent = if (isWarningStage) amber else skyBlue
+
+    val previousInstalledVersion = remember(context) {
+        AppUpgradeTracker.getPreviousVersionName(context)?.takeIf { it.isNotBlank() }?.let { "v$it" }
     }
 
-    val topSubHeader = when {
-        isFlightDemoActive -> "Effects Demo"
-        stage is AppUpdateStage.Downloading -> "Updating 1 of 1"
-        stage is AppUpdateStage.ReleasePreview -> "Installed Release"
-        stage is AppUpdateStage.Ready -> "Update Available"
-        stage is AppUpdateStage.PermissionRequired -> "Install Permission"
-        stage is AppUpdateStage.ReadyToInstall -> "Download Complete"
-        else -> "Update Paused"
+    val statusTitle = when {
+        isFlightDemoActive -> activePhase.shortTitle
+        stage is AppUpdateStage.Downloading -> "Downloading"
+        stage is AppUpdateStage.Ready -> "Update Ready"
+        stage is AppUpdateStage.PermissionRequired -> "Permission Needed"
+        stage is AppUpdateStage.ReadyToInstall -> "Ready to Install"
+        stage is AppUpdateStage.Error -> "Update Paused"
+        else -> "Up to Date"
     }
 
-    val headline = when {
-        isFlightDemoActive -> when (activePhase) {
-            UpgradeFlightPhase.TAKEOFF -> "0–30%: Takeoff climb & sonar wave spin-up…"
-            UpgradeFlightPhase.LANDING -> "30–65%: High-speed orbital stream & aurora sync…"
-            UpgradeFlightPhase.GATE -> "65–100%: Gate approach & package lock-in…"
-            UpgradeFlightPhase.LANDED -> "Arrived at gate! 100% completion celebration."
-        }
-        stage is AppUpdateStage.Downloading -> friendlyMessages[quoteIndex]
-        stage is AppUpdateStage.ReleasePreview -> "WorldPulse is up to date & cleared for departure."
-        stage is AppUpdateStage.Ready -> "A fresh WorldPulse upgrade is cleared for departure."
-        stage is AppUpdateStage.PermissionRequired -> "Allow app installs so Android can finish applying the update."
-        stage is AppUpdateStage.ReadyToInstall -> "Package verified! Launch the installer to apply the update."
-        stage is AppUpdateStage.Error -> stage.message
-        else -> "WorldPulse Upgrade"
-    }
-
-    val ringPrimaryText = when {
-        isDownloading -> if (!isIndeterminate) "${(effectiveProgress * 100f).toInt().coerceIn(0, 100)}%" else "…"
-        isFlightDemoActive -> "${(effectiveProgress * 100f).roundToInt().coerceIn(0, 100)}%"
-        stage is AppUpdateStage.ReleasePreview -> "${(effectiveProgress * 100f).roundToInt().coerceIn(0, 100)}%"
-        stage is AppUpdateStage.ReadyToInstall -> "100%"
-        stage is AppUpdateStage.PermissionRequired -> "96%"
-        stage is AppUpdateStage.Ready -> "0%"
-        else -> "!"
-    }
-
-    val ringSubText = when {
-        isDownloading -> {
+    val subtitleText = when {
+        isFlightDemoActive -> activePhase.detailCaption
+        isCheckingUpdates -> "Checking latest WorldPulse release…"
+        !statusHint.isNullOrBlank() -> statusHint
+        stage is AppUpdateStage.Downloading -> {
             val dl = AppUpdateNotifier.formatMegabytes(stage.downloadedBytes).ifBlank { "0.0 MB" }
             val tot = AppUpdateNotifier.formatMegabytes(stage.totalBytes)
-            if (tot.isNotEmpty()) "$dl / $tot" else "$dl downloaded"
+            if (tot.isNotEmpty()) "$dl of $tot downloaded" else "$dl downloaded"
         }
-        isFlightDemoActive -> if (effectiveProgress >= 0.995f) {
-            "Complete · $versionTransitionLabel"
-        } else {
-            "Live telemetry · 0–100%"
-        }
-        stage is AppUpdateStage.ReleasePreview -> "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})"
-        stage is AppUpdateStage.Ready -> {
-            val size = AppUpdateNotifier.formatMegabytes(release.assetSizeBytes)
-            if (size.isNotBlank()) "${release.tagName} · $size" else release.tagName
-        }
-        stage is AppUpdateStage.PermissionRequired -> "Enable unknown sources"
-        stage is AppUpdateStage.ReadyToInstall -> "Ready to install"
-        else -> "Tap Retry below"
+        stage is AppUpdateStage.Ready -> "Fresh build ready to download and install."
+        stage is AppUpdateStage.PermissionRequired -> "Allow app installs so Android can finish updating."
+        stage is AppUpdateStage.ReadyToInstall -> "Package verified and cleared for installation."
+        stage is AppUpdateStage.Error -> stage.message
+        else -> "WorldPulse v${BuildConfig.VERSION_NAME} is running the latest build."
     }
 
-    val stageStatusCaption = when {
-        isFlightDemoActive -> activePhase.detailCaption
-        isCheckingUpdates -> "Checking latest release…"
-        !statusHint.isNullOrBlank() -> statusHint
-        stage is AppUpdateStage.Downloading -> if (isIndeterminate) {
-            "Downloading package…"
-        } else {
-            activePhase.detailCaption
-        }
-        stage is AppUpdateStage.ReleasePreview -> "Telemetry preview · ${activePhase.shortTitle}"
-        stage is AppUpdateStage.Ready -> "Ready on runway · tap Update now"
-        stage is AppUpdateStage.PermissionRequired -> "Waiting for install permission"
-        stage is AppUpdateStage.ReadyToInstall -> "Flight landed · verified & ready"
-        stage is AppUpdateStage.Error -> "Connection interrupted"
-        else -> "Up to date"
+    val rightVersionLabel = if (stage is AppUpdateStage.ReleasePreview) {
+        "LATEST"
+    } else {
+        release.tagName.ifBlank { "v${BuildConfig.VERSION_NAME}" }
+    }
+    val rightSubLabel = if (stage is AppUpdateStage.ReleasePreview) {
+        release.publishedDate.ifBlank { "Build ${BuildConfig.VERSION_CODE}" }
+    } else {
+        AppUpdateNotifier.formatMegabytes(release.assetSizeBytes).ifBlank { "Target Release" }
     }
 
     val primaryButtonLabel = when {
@@ -380,539 +301,387 @@ fun AppUpdateScreen(
         else -> "Check for update"
     }
 
-    val changelogLines = release.changelogItems.ifEmpty {
-        listOfNotNull(
-            release.notes.takeIf { it.isNotBlank() },
-            "Performance improvements, stability fixes, and updated release packaging."
-        )
+    val changelogLines = remember(release) {
+        release.changelogItems.ifEmpty {
+            listOfNotNull(
+                release.notes.takeIf { it.isNotBlank() },
+                "ColourOS smoked-glass aesthetic, Reels Easter egg, and performance improvements."
+            )
+        }
     }
 
-    val showPreviewControls = !isDownloading && (isFlightDemoActive || stage is AppUpdateStage.ReleasePreview)
+    val inf = rememberInfiniteTransition(label = "update_aurora_drift")
+    val drift by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(18_000, easing = LinearEasing), RepeatMode.Restart),
+        label = "aurora_phase"
+    )
 
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .testTag("app_update_screen"),
-        color = bgColor,
-        contentColor = primaryText
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Base theme radial gradient + subtle dot matrix
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            bgElevated.copy(alpha = if (isLightBg) 0.55f else 0.42f),
-                            bgColor,
-                            bgColor
-                        ),
-                        center = Offset(size.width * 0.5f, size.height * 0.42f),
-                        radius = size.maxDimension * 0.72f
-                    )
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF0A0D1B), Color(0xFF13112B), Color(0xFF1B1536))
                 )
-                val stepPx = 18.dp.toPx()
-                val dotRadius = 1.2.dp.toPx()
-                var y = stepPx * 0.5f
-                while (y < size.height) {
-                    var x = stepPx * 0.5f
-                    while (x < size.width) {
-                        drawCircle(color = dotColor, radius = dotRadius, center = Offset(x, y))
-                        x += stepPx
-                    }
-                    y += stepPx
-                }
-            }
+            )
+            .testTag("app_update_screen")
+    ) {
+        // Matching ColourOS Bokeh Aurora Backdrop
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
 
-            // Multi-layer pure Compose 0%–100% download & telemetry effects
-            UpgradeEffectsBackdropLayer(
-                progress = effectiveProgress,
-                isActivelyAnimating = isActivelyAnimating,
-                isPaused = isPreviewPaused,
-                visuals = themedVisuals,
-                isLightBackground = isLightBg
+            val peachCenter = Offset(
+                x = w * (0.28f + 0.08f * sin(drift)),
+                y = h * (0.60f + 0.05f * sin(drift + 1.1f))
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(peach.copy(alpha = 0.34f), peach.copy(alpha = 0.11f), Color.Transparent),
+                    center = peachCenter,
+                    radius = w * 0.62f
+                ),
+                radius = w * 0.62f,
+                center = peachCenter
             )
 
-            // Preserved theme-matched ambient particles floating across the backdrop
-            ThemeAmbientParticleBackdrop(visuals = themedVisuals)
+            val lavenderCenter = Offset(
+                x = w * (0.74f + 0.07f * sin(drift + 2.3f)),
+                y = h * (0.34f + 0.06f * sin(drift + 0.5f))
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(lavender.copy(alpha = 0.36f), skyBlue.copy(alpha = 0.12f), Color.Transparent),
+                    center = lavenderCenter,
+                    radius = w * 0.66f
+                ),
+                radius = w * 0.66f,
+                center = lavenderCenter
+            )
 
-            Column(
+            val lowerGlow = Offset(
+                x = w * (0.60f - 0.06f * sin(drift + 3.0f)),
+                y = h * 0.88f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(lavender.copy(alpha = 0.40f), Color.Transparent),
+                    center = lowerGlow,
+                    radius = w * 0.56f
+                ),
+                radius = w * 0.56f,
+                center = lowerGlow
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .displayCutoutPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            // Pill-free Top Bar matching Version Reels Easter Egg
+            Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Top bar: Status pill + Effects Demo toggle + Sound toggle
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 560.dp)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(pillColor)
-                            .border(1.dp, borderColor, RoundedCornerShape(percent = 50))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(accentWave)
+                    DownloadSyncedGlowingIcon(
+                        progress = animatedProgress,
+                        isDownloading = isDownloading || isFlightDemoActive,
+                        isIndeterminate = isIndeterminate && !isFlightDemoActive,
+                        glowColor = accent,
+                        accentGold = amber,
+                        phase = drift,
+                        modifier = Modifier.testTag("update_screen_app_icon")
+                    )
+                    Column {
+                        Text(
+                            text = "App Update",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.2.sp
+                            ),
+                            color = Color.White
                         )
                         Text(
-                            text = topSubHeader.uppercase(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
-                                letterSpacing = 1.0.sp
-                            ),
-                            color = primaryText,
+                            text = if (isAudioMuted) "Sound muted · ${themeOption.displayName}"
+                            else "Smooth audio · ${themeOption.displayName}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFC7D2FE),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (!isDownloading) {
-                            OutlinedButton(
-                                onClick = {
-                                    if (isFlightDemoActive) {
-                                        isFlightDemoActive = false
-                                        isPreviewPaused = false
-                                    } else {
-                                        demoProgress = 0f
-                                        isPreviewPaused = false
-                                        isFlightDemoActive = true
-                                        effectRestartSignal++
-                                    }
-                                },
-                                shape = RoundedCornerShape(percent = 50),
-                                border = BorderStroke(1.dp, accentWave.copy(alpha = 0.55f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = pillColor,
-                                    contentColor = accentWave
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("update_flight_demo_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (isFlightDemoActive) Icons.Rounded.Stop else Icons.Rounded.FlightTakeoff,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isFlightDemoActive) "Stop" else "Flight Demo",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                    if (!isDownloading) {
                         IconButton(
-                            onClick = { isAudioMuted = !isAudioMuted },
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                if (isFlightDemoActive) {
+                                    isFlightDemoActive = false
+                                    isPreviewPaused = false
+                                } else {
+                                    demoProgress = 0f
+                                    isPreviewPaused = false
+                                    isFlightDemoActive = true
+                                    effectRestartSignal++
+                                }
+                            },
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(CircleShape)
-                                .background(pillColor)
-                                .border(1.dp, borderColor, CircleShape)
-                                .testTag("update_sound_toggle_button")
+                                .size(48.dp)
+                                .testTag("update_flight_demo_button")
                         ) {
                             Icon(
-                                imageVector = if (isAudioMuted) {
-                                    Icons.AutoMirrored.Rounded.VolumeOff
-                                } else {
-                                    Icons.AutoMirrored.Rounded.VolumeUp
-                                },
-                                contentDescription = if (isAudioMuted) {
-                                    "Unmute upgrade flight audio"
-                                } else {
-                                    "Mute upgrade flight audio"
-                                },
-                                tint = if (isAudioMuted) secondaryText else accentWave,
-                                modifier = Modifier.size(20.dp)
+                                imageVector = if (isFlightDemoActive) Icons.Rounded.Stop else Icons.Rounded.FlightTakeoff,
+                                contentDescription = if (isFlightDemoActive) "Stop preview" else "Preview progress",
+                                tint = skyBlue
                             )
                         }
                     }
-                }
 
-                // Foreground content centered over the animated Canvas effects
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .widthIn(max = 560.dp)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    // Centered glowing WorldPulse circular emblem badge
-                    com.example.ui.components.GlowingWorldPulseIcon(
-                        size = 60.dp,
-                        glowColor = accentWave,
-                        accentGold = Color(0xFFFBBF24),
-                        contentDescription = "WorldPulse app icon",
-                        modifier = Modifier.testTag("update_screen_app_icon")
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = "WorldPulse",
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 26.sp,
-                            letterSpacing = 0.2.sp
-                        ),
-                        color = primaryText,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = "Track Live. Fly Smarter. Travel Connected.",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.5.sp,
-                            letterSpacing = 0.2.sp
-                        ),
-                        color = accentWave,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.testTag("update_app_motto")
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = headline,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            lineHeight = 23.sp
-                        ),
-                        color = primaryText,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Signature Theme-Adaptive Wavy Progress Ring + harmonic glow & comet tip
-                    WavyCircularUpdateRing(
-                        progress = effectiveProgress,
-                        isIndeterminate = isIndeterminate && !isFlightDemoActive,
-                        visuals = themedVisuals,
-                        centerPrimaryText = ringPrimaryText,
-                        centerSubText = ringSubText,
-                        primaryTextColor = primaryText,
-                        secondaryTextColor = secondaryText,
-                        ringSize = if (isDownloading || isFlightDemoActive) 256.dp else 248.dp,
-                        snapProgress = isDownloading || isSimulatingRun
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    // Compact status caption pill
-                    Box(
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            isAudioMuted = !isAudioMuted
+                        },
                         modifier = Modifier
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(pillColor)
-                            .border(0.8.dp, borderColor, RoundedCornerShape(percent = 50))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .size(48.dp)
+                            .testTag("update_sound_toggle_button")
                     ) {
-                        Text(
-                            text = stageStatusCaption,
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            ),
-                            color = accentWave,
-                            textAlign = TextAlign.Center
+                        Icon(
+                            imageVector = if (isAudioMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                            contentDescription = if (isAudioMuted) "Unmute ambient sound" else "Mute ambient sound",
+                            tint = if (isAudioMuted) Color(0xFF94A3B8) else skyBlue
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    val telemetryLabel = when {
-                        isDownloading && isIndeterminate -> "Connecting telemetry stream"
-                        isDownloading -> "Live 0–100% Telemetry"
-                        isFlightDemoActive -> "0–100% Effects Showcase"
-                        else -> activePhase.shortTitle
-                    }
-
-                    Text(
-                        text = "${themeOption.displayName} · ${visuals.particleStyle.label} · $telemetryLabel",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        color = secondaryText,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Takeoff -> Landing -> Gate progress indicator directly mapped to 0%–100%
-                    FlightPhaseTimelineStrip(
-                        progress = effectiveProgress,
-                        activePhase = activePhase,
-                        accentColor = accentWave,
-                        pillColor = pillColor,
-                        borderColor = borderColor,
-                        textColor = primaryText,
-                        mutedColor = secondaryText
-                    )
-
-                    if (showPreviewControls) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(percent = 50))
-                                .background(pillColor)
-                                .border(0.8.dp, borderColor, RoundedCornerShape(percent = 50))
-                                .padding(horizontal = 4.dp)
-                        ) {
-                            IconButton(
-                                onClick = { isPreviewPaused = !isPreviewPaused },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("upgrade_cinema_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (!isPreviewPaused) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                    contentDescription = if (!isPreviewPaused) "Pause effects preview" else "Play effects preview",
-                                    tint = primaryText,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    demoProgress = 0f
-                                    isPreviewPaused = false
-                                    effectRestartSignal++
-                                },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("upgrade_cinema_replay_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Replay,
-                                    contentDescription = "Replay effects from 0%",
-                                    tint = accentWave,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = !isDownloading && !isFlightDemoActive,
-                        enter = fadeIn(tween(240)),
-                        exit = fadeOut(tween(180))
+                    IconButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onDismiss()
+                        },
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Spacer(modifier = Modifier.height(18.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Close update screen",
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
 
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                UpdateMetaChip(
-                                    text = "Version: $versionTransitionLabel",
-                                    containerColor = accentWave.copy(alpha = if (isLightBg) 0.16f else 0.24f),
-                                    borderColor = accentWave.copy(alpha = 0.72f),
-                                    contentColor = primaryText
-                                )
-                                if (release.publishedDate.isNotBlank()) {
-                                    UpdateMetaChip(
-                                        text = release.publishedDate,
-                                        containerColor = pillColor,
-                                        borderColor = borderColor,
-                                        contentColor = secondaryText
-                                    )
-                                }
-                            }
+            // Scrollable Stacked ColourOS Smoked-Glass Body
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Spacer(modifier = Modifier.height(6.dp))
 
-                            Spacer(modifier = Modifier.height(14.dp))
+                // Stacked Ghost Peek Cards + Hero Active Update Card (identical rhythm to Easter Egg Reels)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    UpdateSmokedPeekCard(
+                        label = previousInstalledVersion?.let { "Previous Build" } ?: "Release Channel",
+                        versionText = previousInstalledVersion ?: "GitHub Stable",
+                        accent = lavender,
+                        widthFraction = 0.86f,
+                        alpha = 0.56f
+                    )
+                    Spacer(modifier = Modifier.height((-18).dp))
+                    UpdateSmokedPeekCard(
+                        label = if (isDownloading || isFlightDemoActive) activePhase.shortTitle else "Current Build",
+                        versionText = "v${BuildConfig.VERSION_NAME}",
+                        accent = amber,
+                        widthFraction = 0.93f,
+                        alpha = 0.72f
+                    )
+                    Spacer(modifier = Modifier.height((-16).dp))
 
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(cardColor)
-                                    .border(1.dp, borderColor, RoundedCornerShape(20.dp))
-                                    .padding(16.dp)
-                            ) {
-                                Text(
-                                    text = "What's new",
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp
-                                    ),
-                                    color = primaryText
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                HorizontalDivider(color = borderColor)
-                                Spacer(modifier = Modifier.height(10.dp))
-                                changelogLines.take(6).forEachIndexed { idx, line ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(bottom = if (idx == changelogLines.lastIndex) 0.dp else 8.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        Text(
-                                            text = "•",
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = accentWave,
-                                            modifier = Modifier.padding(end = 8.dp)
-                                        )
-                                        Text(
-                                            text = line,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontSize = 13.sp,
-                                                lineHeight = 18.sp
-                                            ),
-                                            color = primaryText.copy(alpha = 0.92f),
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
+                    // Hero Smoked-Glass Card with centered download-synced glowing icon
+                    HeroUpdateGlassCard(
+                        statusTitle = statusTitle,
+                        subtitle = subtitleText,
+                        accent = accent,
+                        isCurrentHighlight = stage is AppUpdateStage.ReleasePreview || stage is AppUpdateStage.ReadyToInstall,
+                        isAnimatingProgress = isDownloading || isFlightDemoActive,
+                        isIndeterminate = isIndeterminate && !isFlightDemoActive,
+                        progress = animatedProgress,
+                        leftVersion = "v${BuildConfig.VERSION_NAME}",
+                        leftSubLabel = "Build ${BuildConfig.VERSION_CODE}",
+                        rightVersion = rightVersionLabel,
+                        rightSubLabel = rightSubLabel,
+                        showDemoControls = isFlightDemoActive,
+                        isDemoPaused = isPreviewPaused,
+                        onToggleDemoPause = { isPreviewPaused = !isPreviewPaused },
+                        onReplayDemo = {
+                            demoProgress = 0f
+                            isPreviewPaused = false
+                            effectRestartSignal++
                         }
+                    )
+                }
+
+                // Flight Phase Progress Strip (compact glass strip preserved with testTag)
+                AnimatedVisibility(
+                    visible = isDownloading || isFlightDemoActive,
+                    enter = fadeIn(tween(220)),
+                    exit = fadeOut(tween(180))
+                ) {
+                    UpdatePhaseGlassStrip(
+                        progress = animatedProgress,
+                        activePhase = activePhase,
+                        accentColor = accent
+                    )
+                }
+
+                // Stacked Smoked-Glass "What's New" Release Notes Card
+                AnimatedVisibility(
+                    visible = !isDownloading && !isFlightDemoActive,
+                    enter = fadeIn(tween(240)),
+                    exit = fadeOut(tween(180))
+                ) {
+                    WhatsNewSmokedGlassCard(
+                        lines = changelogLines.take(6),
+                        accent = skyBlue,
+                        publishedDate = release.publishedDate
+                    )
+                }
+            }
+
+            // Bottom ColourOS Pill Action Controls
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 560.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!isDownloading) {
+                    Button(
+                        onClick = onPrimaryAction,
+                        enabled = !isCheckingUpdates,
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accent,
+                            contentColor = Color(0xFF060913),
+                            disabledContainerColor = accent.copy(alpha = 0.55f),
+                            disabledContentColor = Color(0xFF060913).copy(alpha = 0.8f)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .testTag("update_primary_button")
+                    ) {
+                        if (isCheckingUpdates) {
+                            CircularProgressIndicator(
+                                color = Color(0xFF060913),
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = when (stage) {
+                                    is AppUpdateStage.ReadyToInstall -> Icons.Rounded.SystemUpdate
+                                    else -> Icons.Rounded.Download
+                                },
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = primaryButtonLabel,
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        )
                     }
                 }
 
-                // Bottom action pills
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 560.dp)
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (stage !is AppUpdateStage.Downloading) {
-                        Button(
-                            onClick = onPrimaryAction,
-                            enabled = !isCheckingUpdates,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = accentWave,
-                                contentColor = primaryBtnText,
-                                disabledContainerColor = accentWave.copy(alpha = 0.55f),
-                                disabledContentColor = primaryBtnText.copy(alpha = 0.85f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 50.dp)
-                                .testTag("update_primary_button")
-                        ) {
-                            if (isCheckingUpdates) {
-                                CircularProgressIndicator(
-                                    color = primaryBtnText,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = when (stage) {
-                                        is AppUpdateStage.ReadyToInstall -> Icons.Rounded.SystemUpdate
-                                        else -> Icons.Rounded.Download
-                                    },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = primaryButtonLabel,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
-                                )
-                            )
-                        }
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFF141A28).copy(alpha = 0.78f),
+                            contentColor = Color.White
+                        ),
+                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.18f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("update_not_now_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = when (stage) {
+                                is AppUpdateStage.Downloading -> "Hide"
+                                is AppUpdateStage.ReleasePreview -> "Close"
+                                else -> "Cancel"
+                            },
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1
+                        )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    OutlinedButton(
+                        onClick = onDownloadInBrowser,
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color(0xFF141A28).copy(alpha = 0.78f),
+                            contentColor = Color.White
+                        ),
+                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.18f)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("update_browser_button")
                     ) {
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = pillColor,
-                                contentColor = primaryText
-                            ),
-                            border = BorderStroke(1.dp, borderColor),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("update_not_now_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = null,
-                                tint = primaryText,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = when (stage) {
-                                    is AppUpdateStage.Downloading -> "Hide"
-                                    is AppUpdateStage.ReleasePreview -> "Close"
-                                    else -> "Cancel"
-                                },
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = primaryText,
-                                maxLines = 1
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = onDownloadInBrowser,
-                            shape = RoundedCornerShape(percent = 50),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = pillColor,
-                                contentColor = primaryText
-                            ),
-                            border = BorderStroke(1.dp, borderColor),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                                .testTag("update_browser_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.OpenInBrowser,
-                                contentDescription = null,
-                                tint = primaryText,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (stage is AppUpdateStage.ReleasePreview) "Releases" else "Browser",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = primaryText,
-                                maxLines = 1
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInBrowser,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (stage is AppUpdateStage.ReleasePreview) "Releases" else "Browser",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -921,90 +690,521 @@ fun AppUpdateScreen(
 }
 
 @Composable
-private fun FlightPhaseTimelineStrip(
-    progress: Float,
-    activePhase: UpgradeFlightPhase,
-    accentColor: Color,
-    pillColor: Color,
-    borderColor: Color,
-    textColor: Color,
-    mutedColor: Color
+private fun UpdateSmokedPeekCard(
+    label: String,
+    versionText: String,
+    accent: Color,
+    widthFraction: Float,
+    alpha: Float
 ) {
-    val clamped = progress.coerceIn(0f, 1f)
-    Column(
+    val shape = RoundedCornerShape(24.dp)
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(pillColor)
-            .border(0.8.dp, borderColor, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 9.dp)
-            .testTag("update_flight_phase_strip"),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(accentColor.copy(alpha = 0.18f))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(clamped)
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(accentColor)
+            .fillMaxWidth(widthFraction)
+            .height(64.dp)
+            .graphicsLayer { this.alpha = alpha }
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF141A28).copy(alpha = 0.85f), Color(0xFF0C111B).copy(alpha = 0.72f))
+                )
             )
-        }
+            .border(
+                width = 0.9.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f))
+                ),
+                shape = shape
+            )
+            .padding(horizontal = 18.dp, vertical = 12.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Takeoff 0%",
-                fontSize = 10.sp,
-                fontWeight = if (activePhase == UpgradeFlightPhase.TAKEOFF) FontWeight.Bold else FontWeight.Medium,
-                color = if (activePhase == UpgradeFlightPhase.TAKEOFF) accentColor else mutedColor
+                text = label,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "Approach 30%",
-                fontSize = 10.sp,
-                fontWeight = if (activePhase == UpgradeFlightPhase.LANDING) FontWeight.Bold else FontWeight.Medium,
-                color = if (activePhase == UpgradeFlightPhase.LANDING) accentColor else mutedColor
-            )
-            Text(
-                text = "Gate 65–100%",
-                fontSize = 10.sp,
-                fontWeight = if (activePhase == UpgradeFlightPhase.GATE || activePhase == UpgradeFlightPhase.LANDED) FontWeight.Bold else FontWeight.Medium,
-                color = if (activePhase == UpgradeFlightPhase.GATE || activePhase == UpgradeFlightPhase.LANDED) textColor else mutedColor
+                text = versionText,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
+                color = Color.White.copy(alpha = 0.72f)
             )
         }
     }
 }
 
 @Composable
-private fun UpdateMetaChip(
-    text: String,
-    containerColor: Color,
-    borderColor: Color,
-    contentColor: Color
+private fun HeroUpdateGlassCard(
+    statusTitle: String,
+    subtitle: String,
+    accent: Color,
+    isCurrentHighlight: Boolean,
+    isAnimatingProgress: Boolean,
+    isIndeterminate: Boolean,
+    progress: Float,
+    leftVersion: String,
+    leftSubLabel: String,
+    rightVersion: String,
+    rightSubLabel: String,
+    showDemoControls: Boolean,
+    isDemoPaused: Boolean,
+    onToggleDemoPause: () -> Unit,
+    onReplayDemo: () -> Unit
 ) {
+    val shape = RoundedCornerShape(26.dp)
+    val percentText = "${(progress * 100f).roundToInt().coerceIn(0, 100)}%"
+
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .background(containerColor)
-            .border(width = 0.75.dp, color = borderColor, shape = RoundedCornerShape(percent = 50))
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFF141A28).copy(alpha = 0.88f),
+                        Color(0xFF0C111B).copy(alpha = 0.82f)
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.28f),
+                        accent.copy(alpha = 0.24f),
+                        Color.White.copy(alpha = 0.08f)
+                    )
+                ),
+                shape = shape
+            )
+            .padding(22.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = statusTitle,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            letterSpacing = (-0.4).sp
+                        ),
+                        color = accent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                        color = Color(0xFFDCE2F0).copy(alpha = 0.86f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color.Black.copy(alpha = 0.48f),
+                    border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.16f)),
+                    modifier = Modifier.size(38.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isCurrentHighlight) Icons.Rounded.AutoAwesome else Icons.Rounded.Flight,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
+
+            if (isAnimatingProgress) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(Color.White.copy(alpha = 0.12f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(if (isIndeterminate) 0.45f else progress.coerceIn(0f, 1f))
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(Brush.horizontalGradient(listOf(accent, Color(0xFF93C5FD))))
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isIndeterminate) "Connecting…" else percentText,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular(),
+                            color = accent
+                        )
+                        if (showDemoControls) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                                IconButton(
+                                    onClick = onToggleDemoPause,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("upgrade_cinema_toggle_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (!isDemoPaused) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                        contentDescription = if (!isDemoPaused) "Pause preview" else "Resume preview",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onReplayDemo,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("upgrade_cinema_replay_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Replay,
+                                        contentDescription = "Replay preview",
+                                        tint = accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Dotted horizontal divider echoing ColorOS flight card & Reels Easter Egg
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+            ) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.22f),
+                    start = Offset(0f, size.height / 2f),
+                    end = Offset(size.width, size.height / 2f),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 16f), 0f)
+                )
+            }
+
+            // Bold Tabular ETD/ETA-style Version Comparison Footer
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = leftVersion,
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            letterSpacing = (-0.6).sp
+                        ).tabular(),
+                        color = Color.White
+                    )
+                    Text(
+                        text = leftSubLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = percentText,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold).tabular(),
+                        color = accent
+                    )
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = rightVersion,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp
+                        ).tabular(),
+                        color = accent
+                    )
+                    Text(
+                        text = rightSubLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF94A3B8)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UpdatePhaseGlassStrip(
+    progress: Float,
+    activePhase: UpgradeFlightPhase,
+    accentColor: Color
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color(0xFF141A28).copy(alpha = 0.72f))
+            .border(0.9.dp, Color.White.copy(alpha = 0.14f), shape)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .testTag("update_flight_phase_strip"),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp
+            text = "Takeoff 0%",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (activePhase == UpgradeFlightPhase.TAKEOFF) FontWeight.Bold else FontWeight.Medium
             ),
-            color = contentColor,
-            maxLines = 1
+            color = if (activePhase == UpgradeFlightPhase.TAKEOFF) accentColor else Color(0xFF94A3B8)
+        )
+        Text(
+            text = "Approach 30%",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (activePhase == UpgradeFlightPhase.LANDING) FontWeight.Bold else FontWeight.Medium
+            ),
+            color = if (activePhase == UpgradeFlightPhase.LANDING) accentColor else Color(0xFF94A3B8)
+        )
+        Text(
+            text = "${(progress * 100f).roundToInt()}% Gate",
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (activePhase == UpgradeFlightPhase.GATE || activePhase == UpgradeFlightPhase.LANDED) FontWeight.Bold else FontWeight.Medium
+            ).tabular(),
+            color = if (activePhase == UpgradeFlightPhase.GATE || activePhase == UpgradeFlightPhase.LANDED) Color.White else Color(0xFF94A3B8)
         )
     }
 }
+
+@Composable
+private fun WhatsNewSmokedGlassCard(
+    lines: List<String>,
+    accent: Color,
+    publishedDate: String
+) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF141A28).copy(alpha = 0.80f), Color(0xFF0C111B).copy(alpha = 0.74f))
+                )
+            )
+            .border(
+                width = 0.9.dp,
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.06f))
+                ),
+                shape = shape
+            )
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "What's New",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = Color.White
+            )
+            if (publishedDate.isNotBlank()) {
+                Text(
+                    text = publishedDate,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = accent
+                )
+            }
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+        ) {
+            drawLine(
+                color = Color.White.copy(alpha = 0.18f),
+                start = Offset(0f, size.height / 2f),
+                end = Offset(size.width, size.height / 2f),
+                strokeWidth = 1.6.dp.toPx(),
+                cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f, 14f), 0f)
+            )
+        }
+
+        lines.forEach { line ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(accent)
+                )
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    ),
+                    color = Color(0xFFDCE2F0).copy(alpha = 0.88f)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Wraps the WorldPulse emblem in a download-synced glowing circular progress arc
+ * hugging the icon's outer rim with a luminous leading edge spark and pulsing halo.
+ */
+@Composable
+private fun DownloadSyncedGlowingIcon(
+    progress: Float,
+    isDownloading: Boolean,
+    isIndeterminate: Boolean,
+    glowColor: Color,
+    accentGold: Color,
+    phase: Float,
+    modifier: Modifier = Modifier
+) {
+    val boxSize = 52.dp
+    Box(
+        modifier = modifier.size(boxSize),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 2.6.dp.toPx()
+            val inset = strokePx + 2.dp.toPx()
+            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+            val topLeft = Offset(inset, inset)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = arcSize.width / 2f
+            val pulse = 0.55f + 0.45f * sin(phase * 4f)
+
+            // Soft glowing edge aura behind icon rim
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        glowColor.copy(alpha = if (isDownloading) 0.48f * pulse else 0.24f),
+                        accentGold.copy(alpha = if (isDownloading) 0.16f else 0.08f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = size.minDimension * 0.54f
+                ),
+                radius = size.minDimension * 0.54f,
+                center = center
+            )
+
+            // Subtle base rim track
+            drawArc(
+                color = Color.White.copy(alpha = 0.18f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+
+            // Download-synced glowing progress sweep hugging the icon edge
+            val startAngle = if (isIndeterminate) (phase * 180f / PI.toFloat()) % 360f - 90f else -90f
+            val sweepAngle = when {
+                isIndeterminate -> 130f
+                else -> (progress.coerceIn(0f, 1f) * 360f).coerceAtLeast(18f)
+            }
+
+            // Outer soft glow stroke
+            drawArc(
+                brush = Brush.sweepGradient(
+                    colors = listOf(glowColor.copy(alpha = 0.45f), Color(0xFF93C5FD).copy(alpha = 0.55f), accentGold.copy(alpha = 0.45f)),
+                    center = center
+                ),
+                startAngle = startAngle,
+                sweepAngle = sweepAngle,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx * 2.2f, cap = StrokeCap.Round)
+            )
+
+            // Crisp core glowing edge arc
+            drawArc(
+                brush = Brush.sweepGradient(
+                    colors = listOf(glowColor, Color.White, accentGold, glowColor),
+                    center = center
+                ),
+                startAngle = startAngle,
+                sweepAngle = sweepAngle,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+
+            // Luminous leading-edge spark following the sync progress
+            val tipRad = Math.toRadians((startAngle + sweepAngle).toDouble())
+            val tipX = center.x + (radius * cos(tipRad)).toFloat()
+            val tipY = center.y + (radius * sin(tipRad)).toFloat()
+            drawCircle(
+                color = Color.White.copy(alpha = 0.92f),
+                radius = 2.6.dp.toPx(),
+                center = Offset(tipX, tipY)
+            )
+            drawCircle(
+                color = glowColor.copy(alpha = 0.55f),
+                radius = 5.dp.toPx(),
+                center = Offset(tipX, tipY)
+            )
+        }
+
+        GlowingWorldPulseIcon(
+            size = 38.dp,
+            glowColor = glowColor,
+            accentGold = accentGold,
+            contentDescription = "WorldPulse download progress emblem"
+        )
+    }
+}
+

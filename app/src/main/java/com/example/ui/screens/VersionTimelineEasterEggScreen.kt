@@ -101,11 +101,20 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
-        title = "ColourOS Glass, Reels, Centered Icon & 10 MB Diet",
-        summary = "ColourOS smoked-glass theme with lavender-peach bokeh, 9 eye-safe glass packs, pill-free title header, vertical snap-scrolling Reels with smooth ambient sound, centered adaptive launcher icon, and silent 1.5 MB cache guard with media shrunk to 1.7 MB.",
+        title = "Glowing Sync Ring, Section Haptics & Clean Guide",
+        summary = "App Update screen styled to match ColourOS Reels with a download-synced glowing edge ring around the icon, persisted section haptic feedback with a Settings toggle, and a concise core-only Features Guide.",
         dateLabel = "CURRENT",
         accentHex = 0xFF5B9BFF,
         isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.40",
+        buildLabel = "BUILD 100",
+        statusLabel = "Previous Release",
+        title = "ColourOS Glass, Reels, Centered Icon & 10 MB Diet",
+        summary = "ColourOS smoked-glass theme with lavender-peach bokeh, 9 eye-safe glass packs, pill-free title header, vertical snap-scrolling Reels with smooth ambient sound, centered adaptive launcher icon, and silent 1.5 MB cache guard with media shrunk to 1.7 MB.",
+        dateLabel = "SAVED",
+        accentHex = 0xFFFB923C
     ),
     TimelineReleaseMilestone(
         version = "v3.13.39",

@@ -16,6 +16,7 @@ data class AppStorageDiagnostics(
 object DeveloperPreferences {
     private const val PREFS_NAME = "worldpulse_developer_options"
     private const val KEY_FONT_ID = "selected_font_id"
+    private const val KEY_HAPTICS_ENABLED = "section_haptics_enabled"
     const val MAX_TOTAL_STORAGE_BYTES: Long = 10L * 1024L * 1024L // 10 MB combined budget target
     const val MAX_CACHE_BYTES: Long = 1536L * 1024L             // 1.5 MB transient cache cap
     private const val MAX_SAVED_VERSION_ENTRIES: Int = 30
@@ -30,6 +31,20 @@ object DeveloperPreferences {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_FONT_ID, fontId)
+            .apply()
+    }
+
+    fun isHapticsEnabled(context: Context): Boolean {
+        return context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_HAPTICS_ENABLED, true)
+    }
+
+    fun setHapticsEnabled(context: Context, enabled: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_HAPTICS_ENABLED, enabled)
             .apply()
     }
 

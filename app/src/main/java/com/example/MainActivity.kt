@@ -186,6 +186,15 @@ private fun QuickPocketApp(
     var showSplash by rememberSaveable { mutableStateOf(true) }
     var showSyncedLoadingDemo by rememberSaveable { mutableStateOf(false) }
     var showWidgetsDialog by rememberSaveable { mutableStateOf(false) }
+    var hapticsEnabled by remember {
+        mutableStateOf(com.example.update.DeveloperPreferences.isHapticsEnabled(context))
+    }
+    val selectModeWithHaptic: (AppMode) -> Unit = { targetMode ->
+        if (hapticsEnabled && targetMode != state.activeMode) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        viewModel.selectMode(targetMode)
+    }
     var recentUpgradeSummary by remember {
         mutableStateOf<AppUpgradeSummary?>(AppUpgradeTracker.checkForRecentUpgrade(context))
     }
@@ -331,7 +340,7 @@ private fun QuickPocketApp(
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         ThumbModeSwitcher(
                             activeMode = state.activeMode,
-                            onSelectMode = viewModel::selectMode,
+                            onSelectMode = selectModeWithHaptic,
                             hiddenSections = state.hiddenSections,
                             modifier = Modifier.widthIn(max = 580.dp)
                         )
@@ -362,7 +371,7 @@ private fun QuickPocketApp(
                     ) {
                         ThumbModeRail(
                             activeMode = state.activeMode,
-                            onSelectMode = viewModel::selectMode,
+                            onSelectMode = selectModeWithHaptic,
                             hiddenSections = state.hiddenSections
                         )
                     }
@@ -381,11 +390,10 @@ private fun QuickPocketApp(
                         compactLandscape = isLandscapeCompact,
                         onOpenWidgets = { showWidgetsDialog = true },
                         onOpenSettings = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             if (state.activeMode == AppMode.SETTINGS) {
-                                viewModel.selectMode(AppMode.HOME)
+                                selectModeWithHaptic(AppMode.HOME)
                             } else {
-                                viewModel.selectMode(AppMode.SETTINGS)
+                                selectModeWithHaptic(AppMode.SETTINGS)
                             }
                         },
                         onAppNameTap = viewModel::onAppNameTap,
@@ -464,7 +472,7 @@ private fun QuickPocketApp(
                             isSyncingRates = state.isSyncingRates,
                             sourceLang = state.sourceLang,
                             targetLang = state.targetLang,
-                            onSelectMode = viewModel::selectMode,
+                            onSelectMode = selectModeWithHaptic,
                             onSwapCurrencies = viewModel::swapCurrencies,
                             onRefreshRates = viewModel::manualRefreshRates,
                             onOpenCurrency = branchToConvert,
@@ -578,7 +586,12 @@ private fun QuickPocketApp(
                             onCheckUpdates = viewModel::checkForUpdatesManually,
                             onOpenUpdateInfo = viewModel::openUpdateInfoScreen,
                             onRefreshRates = viewModel::manualRefreshRates,
-                            onBack = { viewModel.selectMode(AppMode.HOME) }
+                            hapticsEnabled = hapticsEnabled,
+                            onToggleHaptics = { enabled ->
+                                hapticsEnabled = enabled
+                                com.example.update.DeveloperPreferences.setHapticsEnabled(context, enabled)
+                            },
+                            onBack = { selectModeWithHaptic(AppMode.HOME) }
                         )
                     }
                 }
