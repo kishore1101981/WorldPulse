@@ -16,6 +16,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +61,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +96,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.ui.components.AppUpgradeTracker
+import com.example.ui.components.AuroraFlowGlowCanvas
 import com.example.ui.components.GlowingWorldPulseIcon
 import com.example.ui.components.SmoothReelsAudioPlayer
 import com.example.ui.components.UpgradeFlightPhase
@@ -138,6 +142,7 @@ fun AppUpdateScreen(
     onPrimaryAction: () -> Unit,
     onDismiss: () -> Unit,
     onDownloadInBrowser: () -> Unit,
+    onGoHome: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = stage !is AppUpdateStage.Downloading) {
@@ -154,7 +159,9 @@ fun AppUpdateScreen(
     var isFlightDemoActive by remember { mutableStateOf(false) }
     var isPreviewPaused by remember { mutableStateOf(false) }
     var demoProgress by remember { mutableFloatStateOf(0f) }
+    var hasReachedCurrentVersion by remember { mutableStateOf(false) }
     var effectRestartSignal by remember { mutableIntStateOf(0) }
+    val appIconTapTimestamps = remember { mutableListOf<Long>() }
 
     val audioPlayer = remember { SmoothReelsAudioPlayer() }
 
@@ -179,13 +186,6 @@ fun AppUpdateScreen(
         audioPlayer.setMuted(isAudioMuted || isLifecyclePaused)
     }
 
-    // Play a soft glass-swoosh chime whenever the update stage changes
-    LaunchedEffect(stage::class) {
-        if (!isAudioMuted && !isLifecyclePaused) {
-            audioPlayer.playReelTransition(scope, stage.hashCode().and(0x7))
-        }
-    }
-
     val isDownloading = stage is AppUpdateStage.Downloading
     val isIndeterminate = stage is AppUpdateStage.Downloading && stage.totalBytes <= 0L
 
@@ -199,7 +199,7 @@ fun AppUpdateScreen(
     val isSimulatingRun = !isDownloading && isFlightDemoActive
     LaunchedEffect(isSimulatingRun, isPreviewPaused, effectRestartSignal) {
         if (!isSimulatingRun) {
-            demoProgress = 0f
+            if (!hasReachedCurrentVersion) demoProgress = 0f
             return@LaunchedEffect
         }
         val durationMs = 9_500f
@@ -212,10 +212,11 @@ fun AppUpdateScreen(
                 val next = (demoProgress + dtMs / durationMs).coerceIn(0f, 1f)
                 demoProgress = next
                 if (next >= 1f) {
-                    delay(1_400L)
+                    // End cleanly at the current version — never loop back to 0%
+                    hasReachedCurrentVersion = true
                     isFlightDemoActive = false
                     isPreviewPaused = false
-                    demoProgress = 0f
+                    demoProgress = 1f
                     break
                 }
             } else {
@@ -228,6 +229,7 @@ fun AppUpdateScreen(
     val effectiveProgress = when {
         isDownloading && !isIndeterminate -> stage.progress
         isFlightDemoActive -> demoProgress
+        hasReachedCurrentVersion -> 1f
         stage is AppUpdateStage.ReadyToInstall -> 1f
         stage is AppUpdateStage.PermissionRequired -> 0.96f
         stage is AppUpdateStage.ReleasePreview -> 1f
@@ -265,6 +267,7 @@ fun AppUpdateScreen(
 
     val subtitleText = when {
         isFlightDemoActive -> activePhase.detailCaption
+        hasReachedCurrentVersion -> "Reached current version v${BuildConfig.VERSION_NAME}."
         isCheckingUpdates -> "Checking latest WorldPulse release…"
         !statusHint.isNullOrBlank() -> statusHint
         stage is AppUpdateStage.Downloading -> {
@@ -328,53 +331,13 @@ fun AppUpdateScreen(
             )
             .testTag("app_update_screen")
     ) {
-        // Matching ColourOS Bokeh Aurora Backdrop
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            val peachCenter = Offset(
-                x = w * (0.28f + 0.08f * sin(drift)),
-                y = h * (0.60f + 0.05f * sin(drift + 1.1f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(peach.copy(alpha = 0.34f), peach.copy(alpha = 0.11f), Color.Transparent),
-                    center = peachCenter,
-                    radius = w * 0.62f
-                ),
-                radius = w * 0.62f,
-                center = peachCenter
-            )
-
-            val lavenderCenter = Offset(
-                x = w * (0.74f + 0.07f * sin(drift + 2.3f)),
-                y = h * (0.34f + 0.06f * sin(drift + 0.5f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(lavender.copy(alpha = 0.36f), skyBlue.copy(alpha = 0.12f), Color.Transparent),
-                    center = lavenderCenter,
-                    radius = w * 0.66f
-                ),
-                radius = w * 0.66f,
-                center = lavenderCenter
-            )
-
-            val lowerGlow = Offset(
-                x = w * (0.60f - 0.06f * sin(drift + 3.0f)),
-                y = h * 0.88f
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(lavender.copy(alpha = 0.40f), Color.Transparent),
-                    center = lowerGlow,
-                    radius = w * 0.56f
-                ),
-                radius = w * 0.56f,
-                center = lowerGlow
-            )
-        }
+        // Shared silky Flow & Glow Aurora Backdrop (matches all sections & Aurora Flow theme)
+        AuroraFlowGlowCanvas(
+            primaryGlow = lavender,
+            secondaryGlow = peach,
+            tertiaryGlow = skyBlue,
+            isLight = false
+        )
 
         Column(
             modifier = Modifier
@@ -397,15 +360,35 @@ fun AppUpdateScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    DownloadSyncedGlowingIcon(
-                        progress = animatedProgress,
-                        isDownloading = isDownloading || isFlightDemoActive,
-                        isIndeterminate = isIndeterminate && !isFlightDemoActive,
-                        glowColor = accent,
-                        accentGold = amber,
-                        phase = drift,
-                        modifier = Modifier.testTag("update_screen_app_icon")
-                    )
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                val now = System.currentTimeMillis()
+                                appIconTapTimestamps.removeAll { now - it > 1_400L }
+                                appIconTapTimestamps.add(now)
+                                if (appIconTapTimestamps.size >= 3) {
+                                    appIconTapTimestamps.clear()
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onGoHome()
+                                }
+                            }
+                            .testTag("update_screen_app_icon_tap_target"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DownloadSyncedGlowingIcon(
+                            progress = animatedProgress,
+                            isDownloading = isDownloading || isFlightDemoActive,
+                            isIndeterminate = isIndeterminate && !isFlightDemoActive,
+                            glowColor = accent,
+                            accentGold = amber,
+                            phase = drift,
+                            modifier = Modifier.testTag("update_screen_app_icon")
+                        )
+                    }
                     Column {
                         Text(
                             text = "App Update",
@@ -434,7 +417,10 @@ fun AppUpdateScreen(
                                 if (isFlightDemoActive) {
                                     isFlightDemoActive = false
                                     isPreviewPaused = false
+                                    hasReachedCurrentVersion = true
+                                    demoProgress = 1f
                                 } else {
+                                    hasReachedCurrentVersion = false
                                     demoProgress = 0f
                                     isPreviewPaused = false
                                     isFlightDemoActive = true
@@ -537,6 +523,7 @@ fun AppUpdateScreen(
                         isDemoPaused = isPreviewPaused,
                         onToggleDemoPause = { isPreviewPaused = !isPreviewPaused },
                         onReplayDemo = {
+                            hasReachedCurrentVersion = false
                             demoProgress = 0f
                             isPreviewPaused = false
                             effectRestartSignal++
@@ -706,7 +693,7 @@ private fun UpdateSmokedPeekCard(
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF141A28).copy(alpha = 0.85f), Color(0xFF0C111B).copy(alpha = 0.72f))
+                    colors = listOf(Color(0xFF111829).copy(alpha = 0.68f), Color(0xFF0A0F1D).copy(alpha = 0.56f))
                 )
             )
             .border(
@@ -767,8 +754,8 @@ private fun HeroUpdateGlassCard(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF141A28).copy(alpha = 0.88f),
-                        Color(0xFF0C111B).copy(alpha = 0.82f)
+                        Color(0xFF111829).copy(alpha = 0.74f),
+                        Color(0xFF0A0F1D).copy(alpha = 0.66f)
                     )
                 )
             )
@@ -1021,7 +1008,7 @@ private fun WhatsNewSmokedGlassCard(
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF141A28).copy(alpha = 0.80f), Color(0xFF0C111B).copy(alpha = 0.74f))
+                    colors = listOf(Color(0xFF111829).copy(alpha = 0.66f), Color(0xFF0A0F1D).copy(alpha = 0.58f))
                 )
             )
             .border(

@@ -451,7 +451,22 @@ private fun ThemeSelectorRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        if (theme == AppTheme.COLOUR_OS) {
+                        if (theme == AppTheme.AURORA_FLOW) {
+                            Text(
+                                text = "FLOW",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.4.sp
+                                ),
+                                color = Color(0xFF93C5FD),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(Color(0xFF111829))
+                                    .border(0.6.dp, Color(0xFFA78BFA).copy(alpha = 0.65f), RoundedCornerShape(percent = 50))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        } else if (theme == AppTheme.COLOUR_OS) {
                             Text(
                                 text = "DEFAULT",
                                 style = MaterialTheme.typography.labelSmall.copy(

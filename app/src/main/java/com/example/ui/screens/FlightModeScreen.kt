@@ -1488,44 +1488,59 @@ private fun LiveRadarHero(
                         }
                     }
 
-                    // Prominent ORIGIN ──→ DEST row
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = originCode,
-                            style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
-                            color = primaryText
-                        )
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            LinearProgressIndicator(
-                                progress = { progressFraction },
-                                color = primaryText,
-                                trackColor = borderStroke,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Rounded.AirplanemodeActive,
-                                contentDescription = null,
-                                tint = primaryText,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Text(
-                            text = destCode,
-                            style = MaterialTheme.typography.headlineSmall.tabular().copy(fontWeight = FontWeight.Bold),
-                            color = primaryText
-                        )
+                    val originCity = featured.route?.originCity?.takeIf { it.isNotBlank() } ?: airport.city
+                    val destCity = featured.route?.destinationCity?.takeIf { it.isNotBlank() } ?: destCode
+                    val oLat = featured.route?.originLat ?: airport.lat
+                    val oLon = featured.route?.originLon ?: airport.lon
+                    val dLat = featured.route?.destinationLat ?: featured.latitude ?: airport.lat
+                    val dLon = featured.route?.destinationLon ?: featured.longitude ?: airport.lon
+                    val oZone = remember(oLat, oLon, originCity) {
+                        com.example.util.LocationTimeZoneResolver.fromCoordinates(oLat, oLon, originCity).zoneId
                     }
+                    val dZone = remember(dLat, dLon, destCity) {
+                        com.example.util.LocationTimeZoneResolver.fromCoordinates(dLat, dLon, destCity).zoneId
+                    }
+                    val dtFmt = remember { java.time.format.DateTimeFormatter.ofPattern("EEE, h:mm a", Locale.US) }
+                    val instant = remember(nowMillis) { java.time.Instant.ofEpochMilli(nowMillis) }
+                    val originDt = remember(instant, oZone) { instant.atZone(oZone).format(dtFmt).uppercase(Locale.US) }
+                    val destDt = remember(instant, dZone) { instant.atZone(dZone).format(dtFmt).uppercase(Locale.US) }
+                    val remainingCompact = remember(times.remainingDurationLabel, featured.status) {
+                        val raw = times.remainingDurationLabel
+                        when {
+                            featured.status == LiveFlightStatus.ARRIVED -> "ARRIVED"
+                            raw.contains("h") -> {
+                                val h = raw.substringBefore("h").trim()
+                                val m = raw.substringAfter("h").substringBefore("m").trim().padStart(2, '0')
+                                "-${h}H ${m}M"
+                            }
+                            raw.contains("m") -> {
+                                val m = raw.substringBefore("m").trim().padStart(2, '0')
+                                "-0H ${m}M"
+                            }
+                            else -> realProgress?.let { "${distanceUnit.formatDistance(it.remainingKm)} LEFT" } ?: "TRACK"
+                        }
+                    }
+                    val hudTone = when (featured.status) {
+                        LiveFlightStatus.IN_AIR -> com.example.ui.components.FlightHudTone.LIME
+                        LiveFlightStatus.ARRIVED -> com.example.ui.components.FlightHudTone.LIME
+                        LiveFlightStatus.SCHEDULED -> com.example.ui.components.FlightHudTone.ORANGE
+                    }
+                    val etaClean = times.estimatedArrivalCompact.substringBefore(" (").trim()
+                    com.example.ui.components.FlightProgressHudCard(
+                        originIata = originCode,
+                        originCity = originCity,
+                        originDateTime = originDt,
+                        destIata = destCode,
+                        destCity = destCity,
+                        destDateTime = destDt,
+                        etaLabel = if (etaClean.isNotBlank() && etaClean != "—") "ETA $etaClean" else "ETA —",
+                        destTimezoneLabel = "$destCity Time",
+                        statusHighlightText = "${featured.status.label.uppercase(Locale.US)} · ${featured.phaseDetail.uppercase(Locale.US)}",
+                        remainingLabel = remainingCompact,
+                        progressFraction = progressFraction,
+                        tone = hudTone,
+                        compact = true
+                    )
 
                     HorizontalDivider(color = borderStroke)
 

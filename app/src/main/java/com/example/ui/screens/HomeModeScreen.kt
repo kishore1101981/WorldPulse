@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -85,6 +85,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.AppMode
 import com.example.data.model.CurrencyMeta
@@ -96,8 +97,17 @@ import com.example.data.remote.LiveAircraftFlight
 import com.example.data.remote.LiveFlightRadarService
 import com.example.data.remote.LiveFlightStatus
 import com.example.data.remote.LiveRadarSession
+import com.example.data.remote.WorldPulseSeverity
+import com.example.data.remote.WorldPulseWeatherService
+import com.example.data.remote.WorldPulseWeatherState
+import com.example.ui.components.FlightHudTone
+import com.example.ui.components.FlightProgressHudCard
+import com.example.ui.components.WorldPulseDetailDialog
+import com.example.ui.components.WorldPulseStrip
 import com.example.ui.theme.tabular
+import com.example.util.LocationTimeZoneResolver
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -274,186 +284,259 @@ fun HomeModeScreen(
         radarSnap.flights.firstOrNull { it.callsign == radarSnap.featuredCallsign }
             ?: radarSnap.flights.firstOrNull()
     }
+    val activeOriginIata = featuredFlight?.route?.originIata?.takeIf { it.isNotBlank() }
+        ?: radarSnap.searchOriginIata
+    val activeDestIata = featuredFlight?.route?.destinationIata?.takeIf { it.isNotBlank() }
+        ?: radarSnap.searchDestIata
+    val activeOriginAirport = remember(activeOriginIata) {
+        LiveFlightRadarService.knownAirports.firstOrNull { it.iata.equals(activeOriginIata, true) }
+    }
+    val activeDestAirport = remember(activeDestIata) {
+        LiveFlightRadarService.knownAirports.firstOrNull { it.iata.equals(activeDestIata, true) }
+    }
+    val activeDestCity = featuredFlight?.route?.destinationCity?.takeIf { it.isNotBlank() }
+        ?: activeDestAirport?.city
+        ?: activeDestIata
+
+    val coroutineScope = rememberCoroutineScope()
+    var worldPulseState by remember { mutableStateOf<WorldPulseWeatherState>(WorldPulseWeatherState.Loading) }
+    var showWorldPulseDialog by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(activeDestIata) {
+        val cached = WorldPulseWeatherService.cached(activeDestIata)
+        if (cached != null) {
+            worldPulseState = WorldPulseWeatherState.Live(cached)
+        } else {
+            worldPulseState = WorldPulseWeatherState.Loading
+        }
+        worldPulseState = WorldPulseWeatherService.fetchDestinationWeather(
+            iata = activeDestIata,
+            fallbackLat = featuredFlight?.route?.destinationLat ?: activeDestAirport?.lat,
+            fallbackLon = featuredFlight?.route?.destinationLon ?: activeDestAirport?.lon,
+            fallbackCity = activeDestCity,
+            fallbackCountry = featuredFlight?.route?.destinationCountry ?: activeDestAirport?.country
+        )
+    }
+
     val srcLangMeta = remember(sourceLang) { LanguageOption.byCode(sourceLang) }
     val dstLangMeta = remember(targetLang) { LanguageOption.byCode(targetLang) }
 
-    LazyColumn(
+    Box(
         modifier = modifier
             .fillMaxSize()
-            .testTag("home_mode_screen"),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .testTag("home_mode_screen")
     ) {
-        // 1. Unified Cockpit Search Bar + Quick Filters Shortcut
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            // 1. Unified Cockpit Search Bar + Quick Filters Shortcut
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, cardBorder),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = cardBg,
-                        border = BorderStroke(1.dp, cardBorder),
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = "Search flights, currencies, cities, languages",
+                            tint = hudCyan,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = "Search flights, currencies, cities, languages",
-                                tint = hudCyan,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                if (searchQuery.isEmpty()) {
-                                    Text(
-                                        text = "Search airport, city, FX or language…",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                BasicTextField(
-                                    value = searchQuery,
-                                    onValueChange = { searchQuery = it },
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                        color = scheme.onSurface,
-                                        fontWeight = FontWeight.Medium
-                                    ),
-                                    cursorBrush = SolidColor(hudCyan),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                    keyboardActions = KeyboardActions(
-                                        onSearch = {
-                                            quickJumps.firstOrNull()?.action?.invoke()
-                                        }
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("home_search_field")
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = "Search airport, city, FX or language…",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { searchQuery = "" },
-                                    modifier = Modifier.minimumInteractiveComponentSize()
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Close,
-                                        contentDescription = "Clear search",
-                                        tint = scheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = scheme.onSurface,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                cursorBrush = SolidColor(hudCyan),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = {
+                                        quickJumps.firstOrNull()?.action?.invoke()
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_search_field")
+                            )
+                        }
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Clear search",
+                                    tint = scheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
-
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = cardBg,
-                        border = BorderStroke(1.dp, cardBorder),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(role = Role.Button) { onSelectMode(AppMode.SETTINGS) }
-                            .testTag("home_quick_settings_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Tune,
-                                contentDescription = "Open Settings & Themes",
-                                tint = hudCyan,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                    }
                 }
 
-                AnimatedVisibility(visible = quickJumps.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        quickJumps.forEach { jump ->
-                            AssistChip(
-                                onClick = jump.action,
-                                label = {
-                                    Text(
-                                        text = "${jump.label} · ${jump.detail}",
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = null,
-                                        tint = hudGold,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                },
-                                colors = AssistChipDefaults.assistChipColors(
-                                    containerColor = cardBg,
-                                    labelColor = scheme.onSurface
-                                ),
-                                border = BorderStroke(0.9.dp, hudCyan.copy(alpha = 0.45f)),
-                                modifier = Modifier.minimumInteractiveComponentSize()
-                            )
-                        }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = cardBg,
+                    border = BorderStroke(1.dp, cardBorder),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button) { onSelectMode(AppMode.SETTINGS) }
+                        .testTag("home_quick_settings_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Open Settings & Themes",
+                            tint = hudCyan,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             }
-        }
 
-        // 2. Hero Global Route Canvas Card (Orbital map + glowing arc + route telemetry)
-        if (AppMode.FLIGHTS.name !in hiddenSections) {
-            item {
-                HeroRouteCard(
-                    originIata = featuredFlight?.route?.originIata?.takeIf { it.isNotBlank() }
-                        ?: radarSnap.searchOriginIata,
-                    destIata = featuredFlight?.route?.destinationIata?.takeIf { it.isNotBlank() }
-                        ?: radarSnap.searchDestIata,
-                    nearestAirportCode = radarSnap.nearestAirport.iata,
-                    nearestCity = radarSnap.nearestAirport.city,
-                    callsign = featuredFlight?.callsign ?: "${radarSnap.searchOriginIata}→${radarSnap.searchDestIata}",
-                    flightsCount = radarSnap.flights.size,
-                    flightArcProgress = flightArcProgress,
-                    beaconPulse = beaconPulse,
-                    hudCyan = hudCyan,
-                    hudGold = hudGold,
-                    cardBg = cardBg,
-                    cardBorder = cardBorder,
-                    onClick = { onSelectMode(AppMode.FLIGHTS) }
+            // 2. Hero Flight Radar HUD Card (natural compact height, zero scroll)
+            if (AppMode.FLIGHTS.name !in hiddenSections) {
+                val originCity = featuredFlight?.route?.originCity?.takeIf { it.isNotBlank() }
+                    ?: activeOriginAirport?.city
+                    ?: radarSnap.nearestAirport.city
+                val originLat = featuredFlight?.route?.originLat ?: activeOriginAirport?.lat ?: radarSnap.nearestAirport.lat
+                val originLon = featuredFlight?.route?.originLon ?: activeOriginAirport?.lon ?: radarSnap.nearestAirport.lon
+                val destLat = featuredFlight?.route?.destinationLat ?: activeDestAirport?.lat ?: radarSnap.nearestAirport.lat
+                val destLon = featuredFlight?.route?.destinationLon ?: activeDestAirport?.lon ?: radarSnap.nearestAirport.lon
+                val originZone = remember(originLat, originLon, originCity) {
+                    LocationTimeZoneResolver.fromCoordinates(originLat, originLon, originCity).zoneId
+                }
+                val destZone = remember(destLat, destLon, activeDestCity) {
+                    LocationTimeZoneResolver.fromCoordinates(destLat, destLon, activeDestCity).zoneId
+                }
+                val dtFmt = remember { DateTimeFormatter.ofPattern("EEE, h:mm a", Locale.US) }
+                val etaFmt = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.US) }
+                val instant = remember(currentMillis) { Instant.ofEpochMilli(currentMillis) }
+                val originDt = remember(instant, originZone) { instant.atZone(originZone).format(dtFmt).uppercase(Locale.US) }
+                val destDt = remember(instant, destZone) { instant.atZone(destZone).format(dtFmt).uppercase(Locale.US) }
+
+                val progress = featuredFlight?.routeProgress()
+                val progressFraction = (progress?.fraction ?: when (featuredFlight?.status) {
+                    LiveFlightStatus.IN_AIR -> 0.56f
+                    LiveFlightStatus.ARRIVED -> 0.96f
+                    LiveFlightStatus.SCHEDULED -> 0.22f
+                    null -> 0.42f
+                }).coerceIn(0.18f, 0.96f)
+
+                val scheduleTimes = remember(featuredFlight?.hex, featuredFlight?.route, currentMillis / 60_000L, radarSnap.distanceUnit) {
+                    featuredFlight?.computeScheduleTimes(
+                        nowMillis = currentMillis,
+                        fallbackAirport = radarSnap.nearestAirport,
+                        distanceUnit = radarSnap.distanceUnit
+                    )
+                }
+
+                val etaDisplay = when {
+                    scheduleTimes != null -> {
+                        val compact = scheduleTimes.estimatedArrivalCompact
+                            .substringBefore(" (")
+                            .trim()
+                        if (compact.isNotBlank() && compact != "—") "ETA $compact" else "ETA ${instant.atZone(destZone).format(etaFmt)}"
+                    }
+                    else -> "${instant.atZone(destZone).format(etaFmt)} LOCAL"
+                }
+
+                val remainingCompact = remember(scheduleTimes, featuredFlight?.status) {
+                    val raw = scheduleTimes?.remainingDurationLabel.orEmpty()
+                    when {
+                        featuredFlight?.status == LiveFlightStatus.ARRIVED -> "ARRIVED"
+                        raw.contains("h") -> {
+                            val h = raw.substringBefore("h").trim()
+                            val m = raw.substringAfter("h").substringBefore("m").trim().padStart(2, '0')
+                            "-${h}H ${m}M"
+                        }
+                        raw.contains("m") -> {
+                            val m = raw.substringBefore("m").trim().padStart(2, '0')
+                            "-0H ${m}M"
+                        }
+                        else -> if (radarSnap.flights.isNotEmpty()) "${radarSnap.flights.size} LIVE" else "TRACK"
+                    }
+                }
+
+                val liveWeatherSeverity = (worldPulseState as? WorldPulseWeatherState.Live)?.data?.severity
+                val hudTone = when {
+                    liveWeatherSeverity == WorldPulseSeverity.ADVISORY || liveWeatherSeverity == WorldPulseSeverity.DISRUPTION -> FlightHudTone.ORANGE
+                    featuredFlight?.status == LiveFlightStatus.SCHEDULED -> FlightHudTone.ORANGE
+                    else -> FlightHudTone.LIME
+                }
+
+                val statusHighlight = when {
+                    liveWeatherSeverity == WorldPulseSeverity.DISRUPTION -> "WEATHER DISRUPTION"
+                    liveWeatherSeverity == WorldPulseSeverity.ADVISORY -> "WEATHER ADVISORY"
+                    featuredFlight?.status == LiveFlightStatus.ARRIVED -> "LANDED · TAXIING"
+                    featuredFlight?.status == LiveFlightStatus.SCHEDULED -> "DEPARTING SOON"
+                    featuredFlight != null -> "${featuredFlight.callsign} · IN AIR"
+                    else -> "LIVE RADAR READY"
+                }
+
+                FlightProgressHudCard(
+                    originIata = activeOriginIata,
+                    originCity = originCity,
+                    originDateTime = originDt,
+                    destIata = activeDestIata,
+                    destCity = activeDestCity,
+                    destDateTime = destDt,
+                    etaLabel = etaDisplay,
+                    destTimezoneLabel = "$activeDestCity Time",
+                    statusHighlightText = statusHighlight,
+                    remainingLabel = remainingCompact,
+                    progressFraction = progressFraction,
+                    tone = hudTone,
+                    compact = true,
+                    onClick = { onSelectMode(AppMode.FLIGHTS) },
+                    modifier = Modifier.testTag("home_route_hero_card")
                 )
             }
-        }
 
-        // 3. Bento Row 1: Flights Area Telemetry Card + Live Radar Dual-Dial Card
-        val showFlightsCard = AppMode.FLIGHTS.name !in hiddenSections
-        val showRadarCard = AppMode.LIVE_MAP.name !in hiddenSections
-        if (showFlightsCard || showRadarCard) {
-            item {
+            // 3. Bento Row 1: Flights Area Telemetry Card + Live Radar Dual-Dial Card
+            val showFlightsCard = AppMode.FLIGHTS.name !in hiddenSections
+            val showRadarCard = AppMode.LIVE_MAP.name !in hiddenSections
+            if (showFlightsCard || showRadarCard) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .weight(1.06f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (showFlightsCard) {
                         FlightsTelemetryBentoCard(
@@ -490,18 +573,16 @@ fun HomeModeScreen(
                     }
                 }
             }
-        }
 
-        // 4. Bento Row 2: World Clocks Waveform Card + Live Currency Chart Card
-        val showTimeCard = AppMode.TIME.name !in hiddenSections
-        val showCurrencyCard = AppMode.CONVERT.name !in hiddenSections
-        if (showTimeCard || showCurrencyCard) {
-            item {
+            // 4. Bento Row 2: World Clocks Waveform Card + Live Currency Chart Card
+            val showTimeCard = AppMode.TIME.name !in hiddenSections
+            val showCurrencyCard = AppMode.CONVERT.name !in hiddenSections
+            if (showTimeCard || showCurrencyCard) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .weight(1.08f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (showTimeCard) {
                         WorldClocksBentoCard(
@@ -538,18 +619,16 @@ fun HomeModeScreen(
                     }
                 }
             }
-        }
 
-        // 5. Bento Row 3: Live Animated Compass + Compact Translator (fits cleanly on one page)
-        val showCompassCard = AppMode.COMPASS.name !in hiddenSections
-        val showTranslateCard = AppMode.TRANSLATE.name !in hiddenSections
-        if (showCompassCard || showTranslateCard) {
-            item {
+            // 5. Bento Row 3: Live Animated Compass + Compact Translator
+            val showCompassCard = AppMode.COMPASS.name !in hiddenSections
+            val showTranslateCard = AppMode.TRANSLATE.name !in hiddenSections
+            if (showCompassCard || showTranslateCard) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(106.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .weight(0.86f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (showCompassCard) {
                         com.example.ui.components.LiveCompassBentoCard(
@@ -580,11 +659,104 @@ fun HomeModeScreen(
                     }
                 }
             }
+
+            // 6. Compact WORLD PULSE live destination weather & travel status strip
+            WorldPulseStrip(
+                destinationIata = activeDestIata,
+                destinationCity = activeDestCity,
+                state = worldPulseState,
+                onClick = {
+                    if (worldPulseState is WorldPulseWeatherState.Unavailable) {
+                        worldPulseState = WorldPulseWeatherState.Loading
+                        coroutineScope.launch {
+                            worldPulseState = WorldPulseWeatherService.fetchDestinationWeather(
+                                iata = activeDestIata,
+                                fallbackLat = featuredFlight?.route?.destinationLat ?: activeDestAirport?.lat,
+                                fallbackLon = featuredFlight?.route?.destinationLon ?: activeDestAirport?.lon,
+                                fallbackCity = activeDestCity,
+                                fallbackCountry = featuredFlight?.route?.destinationCountry ?: activeDestAirport?.country,
+                                forceRefresh = true
+                            )
+                        }
+                    }
+                    showWorldPulseDialog = true
+                }
+            )
         }
 
-        item {
-            Spacer(modifier = Modifier.height(4.dp))
+        // Floating quick-jump suggestions overlay when typing so the dashboard never scrolls or shifts
+        AnimatedVisibility(
+            visible = quickJumps.isNotEmpty(),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 54.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = if (isLight) scheme.surface.copy(alpha = 0.96f) else Color(0xFF0C1422).copy(alpha = 0.96f),
+                border = BorderStroke(1.dp, hudCyan.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp)
+                ) {
+                    quickJumps.forEach { jump ->
+                        AssistChip(
+                            onClick = jump.action,
+                            label = {
+                                Text(
+                                    text = "${jump.label} · ${jump.detail}",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = hudGold,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = cardBg,
+                                labelColor = scheme.onSurface
+                            ),
+                            border = BorderStroke(0.9.dp, hudCyan.copy(alpha = 0.45f)),
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    if (showWorldPulseDialog) {
+        WorldPulseDetailDialog(
+            destinationIata = activeDestIata,
+            destinationCity = activeDestCity,
+            state = worldPulseState,
+            onRefresh = {
+                worldPulseState = WorldPulseWeatherState.Loading
+                coroutineScope.launch {
+                    worldPulseState = WorldPulseWeatherService.fetchDestinationWeather(
+                        iata = activeDestIata,
+                        fallbackLat = featuredFlight?.route?.destinationLat ?: activeDestAirport?.lat,
+                        fallbackLon = featuredFlight?.route?.destinationLon ?: activeDestAirport?.lon,
+                        fallbackCity = activeDestCity,
+                        fallbackCountry = featuredFlight?.route?.destinationCountry ?: activeDestAirport?.country,
+                        forceRefresh = true
+                    )
+                }
+            },
+            onDismiss = { showWorldPulseDialog = false }
+        )
     }
 }
 
@@ -862,13 +1034,14 @@ private fun FlightsTelemetryBentoCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            // Glowing Gold -> Cyan altitude/flight activity curve
+            // Glowing Gold -> Cyan altitude/flight activity curve (flexible height)
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(42.dp)
+                    .weight(1f)
+                    .heightIn(min = 24.dp)
             ) {
                 val w = size.width
                 val h = size.height
@@ -913,7 +1086,7 @@ private fun FlightsTelemetryBentoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -999,10 +1172,12 @@ private fun LiveRadarDualClockBentoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1014,17 +1189,17 @@ private fun LiveRadarDualClockBentoCard(
                         ringColor = hudCyan,
                         handColor = Color.White,
                         secondColor = hudGold,
-                        modifier = Modifier.size(54.dp)
+                        modifier = Modifier.size(44.dp)
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = localZdt.format(fmt),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp).tabular(),
                         color = scheme.onSurface
                     )
                     Text(
                         text = "Local",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = scheme.onSurfaceVariant
                     )
                 }
@@ -1037,23 +1212,23 @@ private fun LiveRadarDualClockBentoCard(
                         ringColor = hudGold.copy(alpha = 0.78f),
                         handColor = Color.White,
                         secondColor = hudCyan,
-                        modifier = Modifier.size(54.dp)
+                        modifier = Modifier.size(44.dp)
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = utcZdt.format(fmt),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold).tabular(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp).tabular(),
                         color = scheme.onSurface
                     )
                     Text(
                         text = "UTC",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
                         color = scheme.onSurfaceVariant
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Text(
                 text = if (totalCount > 0) "$airborneCount/$totalCount near $nearestCity" else "Open Sky Radar · $nearestCity",
@@ -1201,14 +1376,15 @@ private fun WorldClocksBentoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            // Glowing cyan time-zone solar activity curve
+            // Glowing cyan time-zone solar activity curve (flexible height)
             val wave = remember { listOf(0.24f, 0.36f, 0.62f, 0.48f, 0.88f, 0.64f, 0.72f, 0.42f, 0.56f) }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(36.dp)
+                    .weight(1f)
+                    .heightIn(min = 20.dp)
             ) {
                 val w = size.width
                 val h = size.height
@@ -1242,7 +1418,7 @@ private fun WorldClocksBentoCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 WorldClockMiniRow(city = "LDN", time = londonTime, accent = hudCyan)
@@ -1336,77 +1512,101 @@ private fun CurrencyPulseBentoCard(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
                 Text(
                     text = "1 $foreignCurrency → $homeCurrency",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                     color = scheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = rateStr,
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 17.sp
+                        fontSize = 16.sp
                     ).tabular(),
                     color = hudGold,
                     maxLines = 1
                 )
             }
 
-            Canvas(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(28.dp)
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
             ) {
-                val w = size.width
-                val h = size.height
-                val step = w / (fxTrend.size - 1)
-                val line = Path()
-                fxTrend.forEachIndexed { idx, v ->
-                    val x = idx * step
-                    val y = h - (v * h * 0.8f) - h * 0.1f
-                    if (idx == 0) line.moveTo(x, y) else line.lineTo(x, y)
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(vertical = 8.dp)
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    val step = w / (fxTrend.size - 1)
+                    val line = Path()
+                    fxTrend.forEachIndexed { idx, v ->
+                        val x = idx * step
+                        val y = h - (v * h * 0.8f) - h * 0.1f
+                        if (idx == 0) line.moveTo(x, y) else line.lineTo(x, y)
+                    }
+                    drawPath(
+                        path = line,
+                        brush = Brush.horizontalGradient(listOf(hudCyan, hudGold)),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                    val endY = h - (fxTrend.last() * h * 0.8f) - h * 0.1f
+                    drawCircle(color = hudGold, radius = 3.5.dp.toPx(), center = Offset(w, endY))
                 }
-                drawPath(
-                    path = line,
-                    brush = Brush.horizontalGradient(listOf(hudCyan, hudGold)),
-                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
-                val endY = h - (fxTrend.last() * h * 0.8f) - h * 0.1f
-                drawCircle(color = hudGold, radius = 3.8.dp.toPx(), center = Offset(w, endY))
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 IconButton(
                     onClick = onSwap,
                     modifier = Modifier
+                        .align(Alignment.BottomStart)
                         .minimumInteractiveComponentSize()
                         .testTag("home_currency_swap_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SwapHoriz,
-                        contentDescription = "Swap currencies",
-                        tint = hudCyan,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = cardBg.copy(alpha = 0.86f),
+                        border = BorderStroke(0.7.dp, hudCyan.copy(alpha = 0.4f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwapHoriz,
+                            contentDescription = "Swap currencies",
+                            tint = hudCyan,
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .size(16.dp)
+                        )
+                    }
                 }
+
                 IconButton(
                     onClick = onRefresh,
                     modifier = Modifier
+                        .align(Alignment.BottomEnd)
                         .minimumInteractiveComponentSize()
                         .testTag("home_currency_refresh_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Refresh,
-                        contentDescription = "Refresh exchange rates",
-                        tint = hudGold,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = cardBg.copy(alpha = 0.86f),
+                        border = BorderStroke(0.7.dp, hudGold.copy(alpha = 0.4f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh exchange rates",
+                            tint = hudGold,
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .size(15.dp)
+                        )
+                    }
                 }
             }
         }

@@ -54,6 +54,7 @@ object ThemeLauncherIconManager {
 
         AppTheme.CYBERPUNK_NEON,
         AppTheme.COLOUR_OS,
+        AppTheme.AURORA_FLOW,
         AppTheme.GLASS_ROSE_QUARTZ,
         AppTheme.PASTEL_COZY -> "com.example.LauncherViolet"
 

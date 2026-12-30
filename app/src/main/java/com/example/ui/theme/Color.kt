@@ -549,6 +549,30 @@ private val ColourOsLight = lightColorScheme(
     surfaceContainerHigh = Color(0xFFE4E0F2), outline = Color(0xFF94A3B8), outlineVariant = Color(0xFFCBD5E1)
 )
 
+private val AuroraFlowDark = darkColorScheme(
+    primary = Color(0xFF60A5FA), onPrimary = Color(0xFF061124),
+    primaryContainer = Color(0xFF1A2B4C), onPrimaryContainer = Color(0xFFDBEAFE),
+    secondary = Color(0xFFF59E72), onSecondary = Color(0xFF281104),
+    secondaryContainer = Color(0xFF3E2216), onSecondaryContainer = Color(0xFFFFE5D5),
+    tertiary = Color(0xFFA78BFA), onTertiary = Color(0xFF1E1042),
+    background = Color(0xFF070B18), onBackground = Color(0xFFF8FAFC),
+    surface = Color(0xFF111829), onSurface = Color(0xFFF8FAFC),
+    surfaceVariant = Color(0xFF1B2338), onSurfaceVariant = Color(0xFFCBD5E1),
+    surfaceContainerHigh = Color(0xFF161E32), outline = Color(0xFF475569), outlineVariant = Color(0xFF2B354D)
+)
+
+private val AuroraFlowLight = lightColorScheme(
+    primary = Color(0xFF2563EB), onPrimary = Color.White,
+    primaryContainer = Color(0xFFDBEAFE), onPrimaryContainer = Color(0xFF0E2A5C),
+    secondary = Color(0xFFEA580C), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFFFEDD5), onSecondaryContainer = Color(0xFF4C1D05),
+    tertiary = Color(0xFF7C3AED), onTertiary = Color.White,
+    background = Color(0xFFF1F4FC), onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFF9FAFE), onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFE5EAF8), onSurfaceVariant = Color(0xFF475569),
+    surfaceContainerHigh = Color(0xFFDEE4F5), outline = Color(0xFF94A3B8), outlineVariant = Color(0xFFCBD5E1)
+)
+
 fun resolveColorScheme(
     theme: AppTheme,
     darkTheme: Boolean,
@@ -583,6 +607,7 @@ fun resolveColorScheme(
     AppTheme.GLASS_SUNSET_AMBER -> if (darkTheme) SunsetAmberGlassDark else SunsetAmberGlassLight
     AppTheme.ORBIT_HUD -> if (darkTheme) OrbitHudDark else OrbitHudLight
     AppTheme.COLOUR_OS -> if (darkTheme) ColourOsDark else ColourOsLight
+    AppTheme.AURORA_FLOW -> if (darkTheme) AuroraFlowDark else AuroraFlowLight
 }
 
 /**

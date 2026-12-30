@@ -397,6 +397,10 @@ private fun QuickPocketApp(
                             }
                         },
                         onAppNameTap = viewModel::onAppNameTap,
+                        onAppIconTripleTap = {
+                            showSplash = true
+                            selectModeWithHaptic(AppMode.HOME)
+                        },
                         onVersionBadgeTap = viewModel::triggerOpeningEasterEgg,
                         modifier = Modifier.widthIn(max = maxContentWidth)
                     )
@@ -616,7 +620,11 @@ private fun QuickPocketApp(
         ) {
             com.example.ui.screens.VersionTimelineEasterEggScreen(
                 onClose = viewModel::dismissOpeningEasterEgg,
-                onOpenStructureEditor = viewModel::openStructureEditor
+                onOpenStructureEditor = viewModel::openStructureEditor,
+                onGoHome = {
+                    viewModel.dismissOpeningEasterEgg()
+                    selectModeWithHaptic(AppMode.HOME)
+                }
             )
         }
     }
@@ -845,7 +853,11 @@ private fun QuickPocketApp(
             statusHint = state.updateStatusHint,
             onPrimaryAction = viewModel::onUpdatePrimaryAction,
             onDismiss = viewModel::dismissUpdateScreen,
-            onDownloadInBrowser = viewModel::openUpdateInBrowser
+            onDownloadInBrowser = viewModel::openUpdateInBrowser,
+            onGoHome = {
+                viewModel.dismissUpdateScreen()
+                selectModeWithHaptic(AppMode.HOME)
+            }
         )
     }
 

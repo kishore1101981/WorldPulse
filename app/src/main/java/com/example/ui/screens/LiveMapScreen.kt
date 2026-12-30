@@ -811,43 +811,59 @@ fun LiveMapScreen(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = originCode,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold).tabular(),
-                    color = monoPrimary
-                )
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LinearProgressIndicator(
-                        progress = { progressFraction },
-                        color = monoPrimary,
-                        trackColor = monoBorder,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(3.5.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.Rounded.AirplanemodeActive,
-                        contentDescription = null,
-                        tint = monoPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Text(
-                    text = destCode,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold).tabular(),
-                    color = monoPrimary
-                )
+            val originCity = route?.originCity?.takeIf { it.isNotBlank() } ?: nearestAirport.city
+            val destCity = route?.destinationCity?.takeIf { it.isNotBlank() } ?: destCode
+            val oLat = route?.originLat ?: nearestAirport.lat
+            val oLon = route?.originLon ?: nearestAirport.lon
+            val dLat = route?.destinationLat ?: active.latitude ?: nearestAirport.lat
+            val dLon = route?.destinationLon ?: active.longitude ?: nearestAirport.lon
+            val oZone = remember(oLat, oLon, originCity) {
+                com.example.util.LocationTimeZoneResolver.fromCoordinates(oLat, oLon, originCity).zoneId
             }
+            val dZone = remember(dLat, dLon, destCity) {
+                com.example.util.LocationTimeZoneResolver.fromCoordinates(dLat, dLon, destCity).zoneId
+            }
+            val dtFmt = remember { java.time.format.DateTimeFormatter.ofPattern("EEE, h:mm a", Locale.US) }
+            val instant = remember(nowMillis) { java.time.Instant.ofEpochMilli(nowMillis) }
+            val originDt = remember(instant, oZone) { instant.atZone(oZone).format(dtFmt).uppercase(Locale.US) }
+            val destDt = remember(instant, dZone) { instant.atZone(dZone).format(dtFmt).uppercase(Locale.US) }
+            val remainingCompact = remember(times.remainingDurationLabel, active.status) {
+                val raw = times.remainingDurationLabel
+                when {
+                    active.status == LiveFlightStatus.ARRIVED -> "ARRIVED"
+                    raw.contains("h") -> {
+                        val h = raw.substringBefore("h").trim()
+                        val m = raw.substringAfter("h").substringBefore("m").trim().padStart(2, '0')
+                        "-${h}H ${m}M"
+                    }
+                    raw.contains("m") -> {
+                        val m = raw.substringBefore("m").trim().padStart(2, '0')
+                        "-0H ${m}M"
+                    }
+                    else -> remainingText
+                }
+            }
+            val hudTone = when (active.status) {
+                LiveFlightStatus.IN_AIR -> com.example.ui.components.FlightHudTone.LIME
+                LiveFlightStatus.ARRIVED -> com.example.ui.components.FlightHudTone.LIME
+                LiveFlightStatus.SCHEDULED -> com.example.ui.components.FlightHudTone.ORANGE
+            }
+            val etaClean = times.estimatedArrivalCompact.substringBefore(" (").trim()
+            com.example.ui.components.FlightProgressHudCard(
+                originIata = originCode,
+                originCity = originCity,
+                originDateTime = originDt,
+                destIata = destCode,
+                destCity = destCity,
+                destDateTime = destDt,
+                etaLabel = if (etaClean.isNotBlank() && etaClean != "—") "ETA $etaClean" else "ETA —",
+                destTimezoneLabel = "$destCity Time",
+                statusHighlightText = "${active.status.label.uppercase(Locale.US)} · ${active.phaseDetail.uppercase(Locale.US)}",
+                remainingLabel = remainingCompact,
+                progressFraction = progressFraction,
+                tone = hudTone,
+                compact = true
+            )
 
             HorizontalDivider(color = monoBorder)
 

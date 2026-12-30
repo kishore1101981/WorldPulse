@@ -300,6 +300,22 @@ object DeveloperPreferences {
         return digest
     }
 
+    private const val FEEDBACK_CACHE_PREFS = "worldpulse_feedback_cache"
+    private const val KEY_FEEDBACK_JSON = "saved_feedback_entries_json"
+
+    fun saveFeedbackCache(context: Context, rating: Int, category: String, message: String) {
+        val prefs = context.applicationContext.getSharedPreferences(FEEDBACK_CACHE_PREFS, Context.MODE_PRIVATE)
+        val existing = prefs.getString(KEY_FEEDBACK_JSON, "[]") ?: "[]"
+        val array = runCatching { org.json.JSONArray(existing) }.getOrElse { org.json.JSONArray() }
+        val obj = org.json.JSONObject()
+            .put("rating", rating)
+            .put("category", category)
+            .put("message", message)
+            .put("timestamp", System.currentTimeMillis())
+        array.put(obj)
+        prefs.edit().putString(KEY_FEEDBACK_JSON, array.toString()).apply()
+    }
+
     private fun dirSize(dir: File?): Long {
         if (dir == null || !dir.exists()) return 0L
         if (dir.isFile) return dir.length()

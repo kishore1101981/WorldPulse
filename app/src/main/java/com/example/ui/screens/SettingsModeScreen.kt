@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -58,6 +60,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UnfoldLess
 import androidx.compose.material.icons.outlined.UnfoldMore
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -70,7 +73,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -1117,11 +1123,11 @@ fun SettingsModeScreen(
             }
         }
 
-        // Feedback & Improvements Card
+        // Feedback & Improvements Card with Star Rating, Cache Storage & Owner Email Draft Popup
         item(key = "settings_feedback") {
             CollapsibleSectionCard(
                 title = "Feedback & Improvements",
-                subtitle = "Send ideas, bugs, or suggestions to the developer",
+                subtitle = "Rate app, send ideas or bugs to developer",
                 icon = Icons.Outlined.Feedback,
                 expanded = expandFeedback,
                 onToggleExpand = {
@@ -1133,10 +1139,64 @@ fun SettingsModeScreen(
                 testTag = "settings_feedback_card"
             ) {
                 val categories = listOf("Improvement", "Bug", "Idea")
+                var starRating by remember { mutableStateOf(5) }
+                var showEmailPopupDraft by remember { mutableStateOf(false) }
+                var savedSuccessNotice by remember { mutableStateOf(false) }
+
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    // Star Rating Picker
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "Rate your WorldPulse experience:",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            for (star in 1..5) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (star <= starRating) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .minimumInteractiveComponentSize()
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            starRating = star
+                                        }
+                                        .testTag("feedback_star_$star"),
+                                    contentColor = if (star <= starRating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = androidx.compose.material.icons.Icons.Rounded.Star,
+                                            contentDescription = "$star star rating",
+                                            modifier = Modifier.size(20.dp),
+                                            tint = if (star <= starRating) Color(0xFFFBBF24) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "$starRating / 5 Stars",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1161,6 +1221,7 @@ fun SettingsModeScreen(
                         onValueChange = { raw ->
                             feedbackMessage = raw.take(1000)
                             feedbackError = null
+                            savedSuccessNotice = false
                         },
                         label = { Text("Share feedback or improvement ideas") },
                         placeholder = { Text("Describe what could be better or what feature you want next…") },
@@ -1172,8 +1233,8 @@ fun SettingsModeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = feedbackError ?: "To: kishore1101981@gmail.com",
-                                    color = if (feedbackError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = feedbackError ?: if (savedSuccessNotice) "Saved to backend cache & ready!" else "To: kishore1101981@gmail.com",
+                                    color = if (feedbackError != null) MaterialTheme.colorScheme.error else if (savedSuccessNotice) Color(0xFF4ADE80) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text("${feedbackMessage.length}/1000")
                             }
@@ -1182,13 +1243,6 @@ fun SettingsModeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("settings_feedback_input")
-                    )
-
-                    Text(
-                        text = "Android does not allow apps to silently send emails from your personal Gmail account without consent. Tapping Send opens your email app with the message pre-filled.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 15.sp
                     )
 
                     Row(
@@ -1202,7 +1256,7 @@ fun SettingsModeScreen(
                                     feedbackError = "Enter feedback before copying."
                                 } else {
                                     val cm = context.getSystemService(ClipboardManager::class.java)
-                                    val fullText = "[$feedbackCategory] WorldPulse v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n\n$trimmed"
+                                    val fullText = "[$feedbackCategory] Rating: $starRating/5 Stars\nWorldPulse v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n\n$trimmed"
                                     cm?.setPrimaryClip(ClipData.newPlainText("WorldPulse Feedback", fullText))
                                     Toast.makeText(context, "Feedback copied to clipboard", Toast.LENGTH_SHORT).show()
                                 }
@@ -1219,33 +1273,20 @@ fun SettingsModeScreen(
                         Button(
                             onClick = {
                                 val trimmed = feedbackMessage.trim()
-                                if (trimmed.length < 5) {
-                                    feedbackError = "Please enter at least 5 characters."
+                                if (trimmed.length < 3) {
+                                    feedbackError = "Please enter at least 3 characters."
                                     return@Button
                                 }
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                val subject = "WorldPulse [$feedbackCategory] Feedback - v${BuildConfig.VERSION_NAME}"
-                                val body = buildString {
-                                    append(trimmed)
-                                    append("\n\n---\n")
-                                    append("App: WorldPulse v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n")
-                                    append("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE})")
-                                }
-                                val mailUri = Uri.parse(
-                                    "mailto:kishore1101981@gmail.com" +
-                                        "?subject=${Uri.encode(subject)}" +
-                                        "&body=${Uri.encode(body)}"
+                                // Save feedback data in cache backend via DeveloperPreferences
+                                com.example.update.DeveloperPreferences.saveFeedbackCache(
+                                    context,
+                                    starRating,
+                                    feedbackCategory,
+                                    trimmed
                                 )
-                                val mailIntent = Intent(Intent.ACTION_SENDTO, mailUri)
-                                runCatching {
-                                    context.startActivity(Intent.createChooser(mailIntent, "Send Feedback via Email"))
-                                }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        "No email app found. Tap Copy to share manually.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
+                                savedSuccessNotice = true
+                                showEmailPopupDraft = true
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -1254,9 +1295,90 @@ fun SettingsModeScreen(
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Send Feedback")
+                            Text("Save & Email Owner")
                         }
                     }
+                }
+
+                // Owner Email Popup Draft Dialog
+                if (showEmailPopupDraft) {
+                    AlertDialog(
+                        onDismissRequest = { showEmailPopupDraft = false },
+                        title = {
+                            Text(
+                                text = "App Owner Email Popup Draft",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        },
+                        text = {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "To: kishore1101981@gmail.com",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.primary
+                                );
+                                Text(
+                                    text = "Subject: WorldPulse [$feedbackCategory] Feedback ($starRating/5 Stars)",
+                                    style = MaterialTheme.typography.bodySmall
+                                );
+                                HorizontalDivider()
+                                Text(
+                                    text = buildString {
+                                        append("Rating: $starRating / 5 Stars\n")
+                                        append("Category: $feedbackCategory\n\n")
+                                        append(feedbackMessage.trim())
+                                        append("\n\n---\n")
+                                        append("App: WorldPulse v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})\n")
+                                        append("Developer: Kishore Kumar <kishore1101981@gmail.com>")
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    showEmailPopupDraft = false
+                                    val subject = "WorldPulse [$feedbackCategory] Feedback ($starRating/5 Stars)"
+                                    val body = buildString {
+                                        append("Rating: $starRating / 5 Stars\n")
+                                        append("Category: $feedbackCategory\n\n")
+                                        append(feedbackMessage.trim())
+                                        append("\n\n---\n")
+                                        append("App: WorldPulse v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})")
+                                    }
+                                    val mailUri = Uri.parse(
+                                        "mailto:kishore1101981@gmail.com" +
+                                            "?subject=${Uri.encode(subject)}" +
+                                            "&body=${Uri.encode(body)}"
+                                    )
+                                    val mailIntent = Intent(Intent.ACTION_SENDTO, mailUri)
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(mailIntent, "Send Owner Email Draft"))
+                                    }.onFailure {
+                                        Toast.makeText(context, "Draft cached successfully", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                modifier = Modifier.testTag("owner_email_popup_send")
+                            ) {
+                                Text("Open in Gmail")
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = { showEmailPopupDraft = false },
+                                modifier = Modifier.testTag("owner_email_popup_dismiss")
+                            ) {
+                                Text("Close")
+                            }
+                        }
+                    )
                 }
             }
         }

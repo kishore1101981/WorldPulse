@@ -73,11 +73,13 @@ fun BrandHeaderBar(
     onOpenWidgets: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onAppNameTap: () -> Unit = {},
+    onAppIconTripleTap: () -> Unit = {},
     onVersionBadgeTap: () -> Unit = {},
     logoModel: BrandLogoModel = BrandLogoModel.MODEL_4_KINETIC_HALO,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val logoTapTimestamps = remember { mutableListOf<Long>() }
     val seasonalEvent = androidx.compose.runtime.remember { GlobalSeasonalCalendar.currentEvent() }
     val eventWish = androidx.compose.runtime.remember(seasonalEvent.id) { GlobalSeasonalCalendar.wishFor(seasonalEvent) }
     val isMono = themeOption == AppThemeOption.MONOCHROME ||
@@ -105,15 +107,35 @@ fun BrandHeaderBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Animated glowing golden orbit-jet app emblem
+            // Animated glowing golden orbit-jet app emblem (tap 3x to return Home)
             val logoSize = if (compactLandscape) 36.dp else 44.dp
-            GlowingWorldPulseIcon(
-                size = logoSize,
-                glowColor = if (isMono) MaterialTheme.colorScheme.primary else Color(0xFF38BDF8),
-                accentGold = if (isMono) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f) else Color(0xFFFBBF24),
-                contentDescription = "WorldPulse emblem",
-                modifier = Modifier.testTag("brand_header_app_logo")
-            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        val now = System.currentTimeMillis()
+                        logoTapTimestamps.removeAll { now - it > 1_400L }
+                        logoTapTimestamps.add(now)
+                        if (logoTapTimestamps.size >= 3) {
+                            logoTapTimestamps.clear()
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onAppIconTripleTap()
+                        }
+                    }
+                    .testTag("brand_header_app_logo_tap_target"),
+                contentAlignment = Alignment.Center
+            ) {
+                GlowingWorldPulseIcon(
+                    size = logoSize,
+                    glowColor = if (isMono) MaterialTheme.colorScheme.primary else Color(0xFF60A5FA),
+                    accentGold = if (isMono) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f) else Color(0xFFF59E72),
+                    contentDescription = "WorldPulse emblem (tap 3 times for Home)",
+                    modifier = Modifier.testTag("brand_header_app_logo")
+                )
+            }
             Spacer(modifier = Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {

@@ -274,6 +274,17 @@ fun resolveThemeUpdateVisuals(theme: AppThemeOption): ThemeUpdateVisuals {
             waveAmplitudeDp = 5.0f,
             speedMillis = 2_600
         )
+        AppThemeOption.AURORA_FLOW -> ThemeUpdateVisuals(
+            backdropColor = Color(0xFF070B18),
+            waveColor = Color(0xFF60A5FA),
+            waveSecondaryColor = Color(0xFFF59E72),
+            trackColor = Color(0xFF1F2B47).copy(alpha = 0.58f),
+            particleColor = Color(0xFFA78BFA).copy(alpha = 0.58f),
+            particleStyle = UpdateParticleStyle.SPARKLES,
+            waveCount = 18,
+            waveAmplitudeDp = 5.6f,
+            speedMillis = 2_400
+        )
     }
 }
 

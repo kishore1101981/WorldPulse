@@ -12,6 +12,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +48,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import com.example.BuildConfig
+import com.example.ui.components.AuroraFlowGlowCanvas
 import com.example.ui.components.GlowingWorldPulseIcon
 import com.example.ui.components.SmoothReelsAudioPlayer
 import com.example.ui.theme.tabular
@@ -101,18 +105,36 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
-        title = "Glowing Sync Ring, Section Haptics & Clean Guide",
-        summary = "App Update screen styled to match ColourOS Reels with a download-synced glowing edge ring around the icon, persisted section haptic feedback with a Settings toggle, and a concise core-only Features Guide.",
+        title = "World Pulse Live Strip, Glowing Radar Cards & Single-Page Cockpit",
+        summary = "Added live Open-Meteo World Pulse weather and travel status strip with detail view, glowing obsidian flight progress HUD cards across Home and Live Radar, and a responsive no-scroll cockpit layout.",
         dateLabel = "CURRENT",
         accentHex = 0xFF5B9BFF,
         isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.42",
+        buildLabel = "BUILD 102",
+        statusLabel = "Previous Release",
+        title = "Glowing Sync Ring, Feedback Star Ratings & Email Draft Popup",
+        summary = "App Update screen styled with ColourOS Reels, download-synced glowing icon rim, star ratings with cached backend feedback storage, owner email popup draft, and 3-tap opening page shortcut.",
+        dateLabel = "SAVED",
+        accentHex = 0xFFFB923C
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.41",
+        buildLabel = "BUILD 101",
+        statusLabel = "Previous Release",
+        title = "Aurora Flow Theme, Glowing Ring & Section Haptics",
+        summary = "Added the Aurora Flow glass theme and backdrop across every section, download-synced glowing edge ring on App Update, section haptics toggle, and concise core-only Features Guide.",
+        dateLabel = "SAVED",
+        accentHex = 0xFF8B7AE6
     ),
     TimelineReleaseMilestone(
         version = "v3.13.40",
         buildLabel = "BUILD 100",
         statusLabel = "Previous Release",
         title = "ColourOS Glass, Reels, Centered Icon & 10 MB Diet",
-        summary = "ColourOS smoked-glass theme with lavender-peach bokeh, 9 eye-safe glass packs, pill-free title header, vertical snap-scrolling Reels with smooth ambient sound, centered adaptive launcher icon, and silent 1.5 MB cache guard with media shrunk to 1.7 MB.",
+        summary = "ColourOS smoked-glass theme with lavender-peach bokeh, 9 eye-safe glass packs, vertical snap-scrolling Reels, centered adaptive launcher icon, and silent 1.5 MB cache guard.",
         dateLabel = "SAVED",
         accentHex = 0xFFFB923C
     ),
@@ -121,7 +143,7 @@ private val WorldPulseMilestones = listOf(
         buildLabel = "BUILD 99",
         statusLabel = "Previous Release",
         title = "Saved Versions, Feedback & Owner Controls",
-        summary = "Added persistent Easter Egg version logging, category-tagged Feedback & Improvements, owner PIN-protected structure editor, inline Hello hints, expanded Features Guide, and silent install cache cleanup.",
+        summary = "Added persistent Easter Egg version logging, category-tagged Feedback, and owner PIN-protected structure editor.",
         dateLabel = "SAVED",
         accentHex = 0xFF8B7AE6
     ),
@@ -130,7 +152,7 @@ private val WorldPulseMilestones = listOf(
         buildLabel = "BUILD 98",
         statusLabel = "Feature Update",
         title = "Precision Compass, Glowing Icon & Hello Tooltips",
-        summary = "Sensor-fused live compass, glowing animated WorldPulse icon, stacked top-right Widgets/Settings, Flight Search prefill fix, 5-zone compact World Time, and Hello hints across 45 languages.",
+        summary = "Sensor-fused live compass, glowing animated WorldPulse icon, stacked top-right Widgets/Settings, and Flight Search prefill fix.",
         dateLabel = "STABLE",
         accentHex = 0xFFFB923C
     ),
@@ -148,7 +170,7 @@ private val WorldPulseMilestones = listOf(
         buildLabel = "BUILD 96",
         statusLabel = "Visual Engine",
         title = "Centered Icon & 0%–100% Pure-Canvas FX",
-        summary = "Re-centered WorldPulse emblem across adaptive safe zones and layered orbital radar, sonar ripples, aurora ribbons, and trajectory jet bursts.",
+        summary = "Re-centered WorldPulse emblem across adaptive safe zones and layered orbital radar, sonar ripples, and aurora ribbons.",
         dateLabel = "ARCHIVED",
         accentHex = 0xFF8B7AE6
     ),
@@ -166,7 +188,7 @@ private val WorldPulseMilestones = listOf(
         buildLabel = "BUILD 94",
         statusLabel = "Route Logic",
         title = "Route Detour Filter & Metro Hub Compare",
-        summary = "Removed extreme backward codeshare detours and introduced 1-tap same-city airport comparison (DMK ↔ BKK).",
+        summary = "Removed extreme backward codeshare detours and introduced 1-tap same-city airport comparison.",
         dateLabel = "ARCHIVED",
         accentHex = 0xFFFB923C
     ),
@@ -175,7 +197,7 @@ private val WorldPulseMilestones = listOf(
         buildLabel = "BUILD 88",
         statusLabel = "Radar Maps",
         title = "Keyless Live Maps & Glass Themes",
-        summary = "Migrated radar maps to keyless ArcGIS/OSM tiles, expanded glass theme packs, and refined runway landing physics.",
+        summary = "Migrated radar maps to keyless ArcGIS/OSM tiles and expanded glass theme packs.",
         dateLabel = "ARCHIVED",
         accentHex = 0xFF8B7AE6
     ),
@@ -214,6 +236,60 @@ private val WorldPulseMilestones = listOf(
         summary = "Live callsign, route, altitude, heading, and radius alerts passing overhead.",
         dateLabel = "ARCHIVED",
         accentHex = 0xFFFB923C
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.20",
+        buildLabel = "BUILD 80",
+        statusLabel = "Milestone",
+        title = "Multi-City Hub & Currency Sync",
+        summary = "Added multi-city currency comparison and offline currency rate synchronization tables.",
+        dateLabel = "ARCHIVED",
+        accentHex = 0xFF5B9BFF
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.10",
+        buildLabel = "BUILD 70",
+        statusLabel = "Milestone",
+        title = "Flight Tracker & Live Radar Core",
+        summary = "Introduced live aircraft position tracking and airport arrivals/departures schedule boards.",
+        dateLabel = "ARCHIVED",
+        accentHex = 0xFF8B7AE6
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.12.0",
+        buildLabel = "BUILD 60",
+        statusLabel = "Milestone",
+        title = "Global Travel Hub & Voice Translator",
+        summary = "Live Flight Radar map with telemetry, route progress, and voice/fullscreen translator across 55+ languages.",
+        dateLabel = "ARCHIVED",
+        accentHex = 0xFFFB923C
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.11.0",
+        buildLabel = "BUILD 50",
+        statusLabel = "Milestone",
+        title = "Material 3 Frosted Glass Engine",
+        summary = "Initial rollout of frosted Liquid Glass themes and dynamic M3 color palettes.",
+        dateLabel = "ARCHIVED",
+        accentHex = 0xFF5B9BFF
+    ),
+    TimelineReleaseMilestone(
+        version = "v2.0",
+        buildLabel = "BUILD 20",
+        statusLabel = "Major Release",
+        title = "Offline Currency & Unit Converter Hub",
+        summary = "Offline-first FX currency converter and 10-category unit converter hub.",
+        dateLabel = "ARCHIVED",
+        accentHex = 0xFF8B7AE6
+    ),
+    TimelineReleaseMilestone(
+        version = "v1.0",
+        buildLabel = "BUILD 10",
+        statusLabel = "Initial Release",
+        title = "WorldPulse Foundation",
+        summary = "Initial release with offline travel tools, lightweight local caching, and zero-ads architecture.",
+        dateLabel = "ORIGIN",
+        accentHex = 0xFF4ADE80
     )
 )
 
@@ -226,11 +302,13 @@ private val WorldPulseMilestones = listOf(
 fun VersionTimelineEasterEggScreen(
     onClose: () -> Unit,
     onOpenStructureEditor: () -> Unit = {},
+    onGoHome: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val logoTapTimestamps = remember { mutableListOf<Long>() }
 
     val mergedMilestones = remember(context) {
         DeveloperPreferences.recordCurrentVersionIfNeeded(
@@ -245,9 +323,13 @@ fun VersionTimelineEasterEggScreen(
         val merged = mutableListOf<TimelineReleaseMilestone>()
         val seenNorm = mutableSetOf<String>()
 
-        val currentEntry = WorldPulseMilestones.first()
-        merged += currentEntry
-        seenNorm += currentEntry.version.removePrefix("v")
+        // Ensure all curated milestones from v1.0 to current are included
+        WorldPulseMilestones.forEach { curated ->
+            val norm = curated.version.removePrefix("v")
+            if (seenNorm.add(norm)) {
+                merged += curated
+            }
+        }
 
         saved.forEachIndexed { idx, entry ->
             val norm = entry.versionName.removePrefix("v")
@@ -274,13 +356,16 @@ fun VersionTimelineEasterEggScreen(
             }
         }
 
-        WorldPulseMilestones.forEach { curated ->
-            val norm = curated.version.removePrefix("v")
-            if (seenNorm.add(norm)) {
-                merged += curated.copy(isCurrent = false)
-            }
-        }
-        merged
+        // Sort all merged milestones strictly ascending by semantic version (major.minor.patch) then build code
+        // so Reel 1 is always v1.0 and swiping up / auto-scrolling progresses chronologically to the current release
+        merged.sortedWith(
+            compareBy<TimelineReleaseMilestone>(
+                { parseVersionPart(it.version, 0) },
+                { parseVersionPart(it.version, 1) },
+                { parseVersionPart(it.version, 2) },
+                { it.buildLabel.filter { ch -> ch.isDigit() }.toIntOrNull() ?: 0 }
+            )
+        )
     }
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { mergedMilestones.size })
@@ -300,21 +385,28 @@ fun VersionTimelineEasterEggScreen(
         }
     }
 
-    // Play silky glass-swoosh chime whenever a Reel settles into view
-    LaunchedEffect(pagerState.settledPage) {
-        audioPlayer.playReelTransition(scope, pagerState.settledPage)
-    }
+    // Keep only the smooth ambient chord pad during scrolling (no chime/beep transition sound)
 
-    // Smooth Reels auto-advance when playing
+    // Smooth Reels auto-scroll: starts at v1.0, scrolls sequentially to current version, holds briefly, then exits to Home
     LaunchedEffect(isAutoPlaying, pagerState.settledPage, mergedMilestones.size) {
-        if (!isAutoPlaying || mergedMilestones.size <= 1) return@LaunchedEffect
-        delay(4200L)
-        if (isAutoPlaying) {
-            val nextPage = (pagerState.settledPage + 1) % mergedMilestones.size
+        if (!isAutoPlaying || mergedMilestones.isEmpty()) return@LaunchedEffect
+        val currentIdx = pagerState.settledPage
+        if (currentIdx >= mergedMilestones.lastIndex) {
+            delay(2_000L)
+            if (isAutoPlaying) {
+                isAutoPlaying = false
+                audioPlayer.release()
+                onGoHome()
+            }
+            return@LaunchedEffect
+        }
+        delay(1_550L)
+        if (isAutoPlaying && pagerState.settledPage < mergedMilestones.lastIndex) {
+            val nextPage = pagerState.settledPage + 1
             runCatching {
                 pagerState.animateScrollToPage(
                     page = nextPage,
-                    animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing)
                 )
             }
         }
@@ -349,53 +441,13 @@ fun VersionTimelineEasterEggScreen(
             )
             .testTag("version_timeline_easter_egg")
     ) {
-        // ColourOS Bokeh Aurora Backdrop
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            val peachCenter = Offset(
-                x = w * (0.28f + 0.08f * sin(drift)),
-                y = h * (0.62f + 0.05f * sin(drift + 1.2f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(peach.copy(alpha = 0.36f), peach.copy(alpha = 0.12f), Color.Transparent),
-                    center = peachCenter,
-                    radius = w * 0.62f
-                ),
-                radius = w * 0.62f,
-                center = peachCenter
-            )
-
-            val lavenderCenter = Offset(
-                x = w * (0.74f + 0.07f * sin(drift + 2.4f)),
-                y = h * (0.36f + 0.06f * sin(drift + 0.5f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(lavender.copy(alpha = 0.38f), skyBlue.copy(alpha = 0.12f), Color.Transparent),
-                    center = lavenderCenter,
-                    radius = w * 0.68f
-                ),
-                radius = w * 0.68f,
-                center = lavenderCenter
-            )
-
-            val lowerGlow = Offset(
-                x = w * (0.62f - 0.06f * sin(drift + 3.1f)),
-                y = h * 0.88f
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(lavender.copy(alpha = 0.42f), Color.Transparent),
-                    center = lowerGlow,
-                    radius = w * 0.58f
-                ),
-                radius = w * 0.58f,
-                center = lowerGlow
-            )
-        }
+        // Shared silky Flow & Glow Aurora Backdrop (matches App Updater & Aurora Flow theme)
+        AuroraFlowGlowCanvas(
+            primaryGlow = lavender,
+            secondaryGlow = peach,
+            tertiaryGlow = skyBlue,
+            isLight = false
+        )
 
         Column(
             modifier = Modifier
@@ -416,12 +468,33 @@ fun VersionTimelineEasterEggScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    GlowingWorldPulseIcon(
-                        size = 34.dp,
-                        glowColor = skyBlue,
-                        accentGold = amber,
-                        contentDescription = "WorldPulse Reels emblem"
-                    )
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                val now = System.currentTimeMillis()
+                                logoTapTimestamps.removeAll { now - it > 1_400L }
+                                logoTapTimestamps.add(now)
+                                if (logoTapTimestamps.size >= 3) {
+                                    logoTapTimestamps.clear()
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    audioPlayer.release()
+                                    onGoHome()
+                                }
+                            }
+                            .testTag("easter_egg_app_logo_tap_target"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlowingWorldPulseIcon(
+                            size = 34.dp,
+                            glowColor = skyBlue,
+                            accentGold = amber,
+                            contentDescription = "WorldPulse Reels emblem (tap 3 times for Home)"
+                        )
+                    }
                     Column {
                         Text(
                             text = "Version Reels",
@@ -520,8 +593,8 @@ fun VersionTimelineEasterEggScreen(
                     beyondViewportPageCount = 1
                 ) { page ->
                     val milestone = mergedMilestones[page]
-                    val prevMilestone = mergedMilestones.getOrNull(page - 1)
                     val nextMilestone = mergedMilestones.getOrNull(page + 1)
+                    val upcomingMilestone = mergedMilestones.getOrNull(page + 2)
                     val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue
 
                     Box(
@@ -540,24 +613,24 @@ fun VersionTimelineEasterEggScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Stacked ColourOS Ghost Card 1 (previous/archive peek)
-                            if (prevMilestone != null) {
+                            // Stacked ColourOS Ghost Card 1 (upcoming release +2, strictly monotonic order)
+                            if (upcomingMilestone != null) {
                                 SmokedGlassPeekCard(
-                                    statusLabel = prevMilestone.statusLabel,
-                                    version = prevMilestone.version,
-                                    accent = Color(prevMilestone.accentHex),
+                                    statusLabel = upcomingMilestone.statusLabel,
+                                    version = upcomingMilestone.version,
+                                    accent = Color(upcomingMilestone.accentHex),
                                     widthFraction = 0.86f,
-                                    alpha = 0.56f
+                                    alpha = 0.54f
                                 )
                                 Spacer(modifier = Modifier.height((-18).dp))
                             }
 
-                            // Stacked ColourOS Ghost Card 2 (next release peek)
+                            // Stacked ColourOS Ghost Card 2 (next release +1, strictly monotonic order)
                             if (nextMilestone != null) {
                                 SmokedGlassPeekCard(
                                     statusLabel = nextMilestone.statusLabel,
                                     version = nextMilestone.version,
-                                    accent = amber,
+                                    accent = Color(nextMilestone.accentHex),
                                     widthFraction = 0.93f,
                                     alpha = 0.72f
                                 )
@@ -615,9 +688,11 @@ fun VersionTimelineEasterEggScreen(
                     )
                     Text(
                         text = if (pagerState.settledPage < mergedMilestones.lastIndex) {
-                            "Swipe up for next release"
+                            if (isAutoPlaying) "Scrolling v1.0 → current · Swipe anytime"
+                            else "Swipe up for newer release"
                         } else {
-                            "Swipe down to revisit latest"
+                            if (isAutoPlaying) "Reached current version · Returning Home…"
+                            else "Reached current version · Swipe down for history"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.72f)
@@ -645,7 +720,7 @@ private fun SmokedGlassPeekCard(
             .clip(shape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF141A28).copy(alpha = 0.85f), Color(0xFF0C111B).copy(alpha = 0.72f))
+                    colors = listOf(Color(0xFF111829).copy(alpha = 0.68f), Color(0xFF0A0F1D).copy(alpha = 0.56f))
                 )
             )
             .border(
@@ -694,8 +769,8 @@ private fun HeroVersionReelCard(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF141A28).copy(alpha = 0.88f),
-                        Color(0xFF0C111B).copy(alpha = 0.82f)
+                        Color(0xFF111829).copy(alpha = 0.74f),
+                        Color(0xFF0A0F1D).copy(alpha = 0.66f)
                     )
                 )
             )
@@ -837,4 +912,9 @@ private fun HeroVersionReelCard(
             }
         }
     }
+}
+
+private fun parseVersionPart(version: String, index: Int): Int {
+    val parts = version.removePrefix("v").removePrefix("V").trim().split('.')
+    return parts.getOrNull(index)?.filter { it.isDigit() }?.toIntOrNull() ?: 0
 }

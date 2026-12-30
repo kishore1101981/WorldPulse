@@ -448,11 +448,30 @@ enum class AppTheme(
         nebulaGlowA = Color(0xFF8B7AE6),
         nebulaGlowB = Color(0xFFD9846B),
         nebulaGlowC = Color(0xFF3B82F6)
+    ),
+    AURORA_FLOW(
+        id = "aurora_flow",
+        displayName = "Aurora Flow",
+        shortTag = "AURORA FLOW",
+        subtitle = "Updater flow-and-glow aurora waves, luminous bokeh & frosted smoked glass",
+        fontSummary = "Outfit · Luminous",
+        isLight = false,
+        isDarkPreferred = true,
+        isGlassEffect = true,
+        swatchPrimary = Color(0xFF60A5FA),
+        swatchSecondary = Color(0xFFF59E72),
+        swatchBg = Color(0xFF070B18),
+        logoLetterColor = Color(0xFFF8FAFC),
+        logoAccentColor = Color(0xFF60A5FA),
+        nebulaGlowA = Color(0xFF8B7AE6),
+        nebulaGlowB = Color(0xFFD9846B),
+        nebulaGlowC = Color(0xFF5B9BFF)
     );
 
     companion object {
         /** Curated eye-friendly frosted glass themes shown in the picker & randomizer. */
         val eyeSafeGlassThemes: List<AppTheme> = listOf(
+            AURORA_FLOW,
             COLOUR_OS,
             GLASS_OBSIDIAN_SMOKE,
             GLASSMORPHISM,
@@ -482,6 +501,7 @@ enum class AppTheme(
                 "samsung_one_ui", "huawei_harmonyos", "sony_xperia" -> CORPORATE_FINTECH
                 "xiaomi_hyperos", "oneplus_oxygenos" -> NEO_BRUTALISM
                 "oppo_coloros", "coloros", "colour_os", "vivo_funtouch" -> COLOUR_OS
+                "aurora", "aurora_flow", "updater_flow" -> AURORA_FLOW
                 else -> COLOUR_OS
             }
         }

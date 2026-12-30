@@ -77,14 +77,15 @@ fun Modifier.livingFluidGlass(
 
     val tokens = com.example.ui.theme.LocalTravelThemeTokens.current
     val isOrbitHud = tokens.theme == com.example.ui.theme.AppTheme.ORBIT_HUD
-    val isColourOs = tokens.theme == com.example.ui.theme.AppTheme.COLOUR_OS
+    val isColourOs = tokens.theme == com.example.ui.theme.AppTheme.COLOUR_OS ||
+        tokens.theme == com.example.ui.theme.AppTheme.AURORA_FLOW
     val effectiveBorderWidth = if (isOrbitHud) 1.25.dp else if (isColourOs) 0.9.dp else borderWidth
 
     val glassTop = if (isColourOs && !isLight) {
-        Color(0xFF141A28).copy(alpha = 0.80f)
+        Color(0xFF111829).copy(alpha = 0.72f)
     } else baseTop
     val glassBottom = if (isColourOs && !isLight) {
-        Color(0xFF0C111B).copy(alpha = 0.72f)
+        Color(0xFF0A0F1D).copy(alpha = 0.64f)
     } else baseBottom
 
     val borderBrush = if (isOrbitHud) {
@@ -99,8 +100,8 @@ fun Modifier.livingFluidGlass(
         Brush.linearGradient(
             colors = listOf(
                 Color.White.copy(alpha = 0.24f),
-                Color(0xFF93C5FD).copy(alpha = 0.14f),
-                Color.White.copy(alpha = 0.08f)
+                Color(0xFF93C5FD).copy(alpha = 0.16f),
+                Color(0xFFA78BFA).copy(alpha = 0.10f)
             )
         )
     } else if (highlightBorder) {
