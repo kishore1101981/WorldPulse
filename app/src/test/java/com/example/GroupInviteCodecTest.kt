@@ -215,17 +215,48 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun curatedFlightLookup_returnsNullForUnknownAndComputesMandatoryTimes() {
-        assertNull(LiveFlightRadarService.generateCuratedFlight("ZZ9999", 12.9941, 80.1709))
-
-        val sq529 = LiveFlightRadarService.generateCuratedFlight("SQ529", 12.9941, 80.1709)
-        assertNotNull(sq529)
-        assertTrue(sq529!!.isInternational())
-        val times = sq529.computeScheduleTimes(nowMillis = 1_735_000_000_000L)
+    fun flightScheduleTimes_labelsKinematicEstimatesHonestlyAndComputesDistance() {
+        val sample = LiveAircraftFlight(
+            hex = "test_sq529",
+            callsign = "SIA529",
+            iataCode = "SQ529",
+            airline = "Singapore Airlines",
+            aircraftType = "Airbus A350-900",
+            registration = "9V-SHM",
+            altitudeFeet = 38000,
+            groundSpeedKmh = 875,
+            headingDeg = 305,
+            verticalRateFpm = 0,
+            distanceKm = 420,
+            latitude = 8.1,
+            longitude = 90.2,
+            status = LiveFlightStatus.IN_AIR,
+            phaseDetail = "Cruising",
+            isCargo = false,
+            squawk = "2201",
+            route = FlightRoute(
+                originIata = "SIN",
+                originCity = "Singapore",
+                originName = "Singapore Changi Airport",
+                destinationIata = "MAA",
+                destinationCity = "Chennai",
+                destinationName = "Chennai International",
+                originLat = 1.3644,
+                originLon = 103.9915,
+                destinationLat = 12.9941,
+                destinationLon = 80.1709,
+                originCountry = "Singapore",
+                destinationCountry = "India"
+            )
+        )
+        assertTrue(sample.isInternational())
+        val times = sample.computeScheduleTimes(nowMillis = 1_735_000_000_000L)
         assertTrue(times.gateDepartureDisplay.isNotBlank())
         assertTrue(times.takeoffDisplay.isNotBlank())
         assertTrue(times.landingDisplay.isNotBlank())
         assertTrue(times.gateArrivalDisplay.isNotBlank())
+        assertTrue(times.scheduledGateDepartureDisplay.startsWith("Est."))
+        assertTrue(times.scheduledLandingDisplay.startsWith("Est."))
         assertTrue(times.directDistanceLabel.contains("km"))
     }
 
@@ -379,56 +410,30 @@ class GroupInviteCodecTest {
     }
 
     @Test
-    fun liveGoogleFlights_thailandRouteCalibrationRejectsImpossibleDetoursAndUpdatesByDate() {
+    fun liveGoogleFlights_unavailableQuoteEmitsZeroFabricatedFlightsForMaaToDen() {
         val maa = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
-        val dmk = LiveFlightRadarService.knownAirports.first { it.iata == "DMK" }
-        val bkk = LiveFlightRadarService.knownAirports.first { it.iata == "BKK" }
+        val den = LiveFlightRadarService.knownAirports.first { it.iata == "DEN" }
 
-        val peakSoon = com.example.data.remote.LiveGoogleFlightsService.buildCalibratedCorridorQuote(
+        val unavailable = com.example.data.remote.LiveGoogleFlightsService.buildUnavailableQuote(
             origin = maa,
-            dest = dmk,
-            departureDate = java.time.LocalDate.now().plusDays(2),
-            returnDate = java.time.LocalDate.now().plusDays(7),
-            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
-            passengers = 1,
-            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY
-        )
-        val advanceFeb = com.example.data.remote.LiveGoogleFlightsService.buildCalibratedCorridorQuote(
-            origin = maa,
-            dest = dmk,
-            departureDate = java.time.LocalDate.now().plusDays(35),
-            returnDate = java.time.LocalDate.now().plusDays(40),
+            dest = den,
+            departureDate = java.time.LocalDate.of(2027, 5, 13),
+            returnDate = java.time.LocalDate.of(2027, 5, 24),
             tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
             passengers = 1,
             cabin = com.example.data.remote.ServiceCabinClass.ECONOMY
         )
 
-        // Different booking dates must dynamically update fares
-        assertTrue(
-            "Expected near-term departure fare (${peakSoon.lowestPriceLocal}) > 35-day advance (${advanceFeb.lowestPriceLocal})",
-            peakSoon.lowestPriceLocal > advanceFeb.lowestPriceLocal
-        )
-
-        // Real MAA -> DMK nonstop carrier is Thai AirAsia (FD), never Singapore Airlines nonstop or IST/DXB/DOH detours
-        assertTrue(peakSoon.offers.any { it.carrierCode == "FD" && it.isNonstop })
-        assertTrue(peakSoon.offers.none { it.transitHubIata in setOf("IST", "DXB", "DOH", "FRA") })
-        assertTrue(peakSoon.offers.all { offer ->
-            offer.isNonstop || offer.durationMinutes >= 340
-        })
-
-        // MAA -> BKK should surface real nonstop operators (6E / AI / TG)
-        val bkkQuote = com.example.data.remote.LiveGoogleFlightsService.buildCalibratedCorridorQuote(
-            origin = maa,
-            dest = bkk,
-            departureDate = java.time.LocalDate.now().plusDays(15),
-            returnDate = java.time.LocalDate.now().plusDays(20),
-            tripType = com.example.data.remote.ServiceTripType.ROUND_TRIP,
-            passengers = 1,
-            cabin = com.example.data.remote.ServiceCabinClass.ECONOMY
-        )
-        assertTrue(bkkQuote.offers.any { it.isNonstop && it.carrierCode in setOf("6E", "AI", "TG") })
-        assertTrue(peakSoon.googleFlightsUrl.startsWith("https://www.google.com/travel/flights?tfs="))
-        assertTrue(peakSoon.googleFlightsUrl.contains("curr=INR"))
+        assertEquals(com.example.data.remote.FareDataSource.UNAVAILABLE, unavailable.dataSource)
+        assertTrue(unavailable.offers.isEmpty())
+        assertEquals(0, unavailable.lowestPriceLocal)
+        assertEquals(0, unavailable.lowestPriceUsd)
+        assertTrue(unavailable.cabinTotalsLocal.isEmpty())
+        assertTrue(unavailable.aggregatorComparison.isEmpty())
+        assertTrue(unavailable.distanceKm > 14_000)
+        assertFalse(unavailable.isDomestic)
+        assertTrue(unavailable.googleFlightsUrl.startsWith("https://www.google.com/travel/flights?tfs="))
+        assertTrue(unavailable.googleFlightsUrl.contains("curr=INR"))
     }
 
     @Test

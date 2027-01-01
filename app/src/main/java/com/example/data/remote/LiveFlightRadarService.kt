@@ -355,14 +355,14 @@ data class LiveAircraftFlight(
 
         return FlightScheduleTimes(
             gateDepartureDisplay = formatOrigin(gateDepMillis),
-            scheduledGateDepartureDisplay = "Scheduled ${formatOrigin(scheduledGateDepMillis)}",
+            scheduledGateDepartureDisplay = "Est. (~${taxiOutMins}m taxi out)",
             takeoffDisplay = formatOrigin(takeoffMillis),
-            scheduledTakeoffDisplay = "Scheduled ${formatOrigin(scheduledTakeoffMillis)}",
+            scheduledTakeoffDisplay = "Est. from distance flown",
             taxiOutMinutes = taxiOutMins,
             landingDisplay = formatDest(landingMillis),
-            scheduledLandingDisplay = "Scheduled ${formatDest(scheduledLandingMillis)}",
+            scheduledLandingDisplay = "Est. at ${cruiseKmh.roundToInt()} km/h",
             gateArrivalDisplay = formatDest(gateArrMillis),
-            scheduledGateArrivalDisplay = "Scheduled ${formatDest(scheduledGateArrMillis)}",
+            scheduledGateArrivalDisplay = "Est. (~${taxiInMins}m taxi in)",
             taxiInMinutes = taxiInMins,
             etaRemainingLabel = resolvedEtaLabel,
             directDistanceLabel = distanceDisplay,
@@ -1207,156 +1207,6 @@ object LiveFlightRadarService {
                 fetchedAtMillis = System.currentTimeMillis()
             )
         }
-    }
-
-    internal fun generateCuratedFlight(
-        query: String,
-        originLat: Double,
-        originLon: Double
-    ): LiveAircraftFlight? {
-        val q = query.trim().uppercase(Locale.ROOT).replace(" ", "").replace("-", "")
-        if (q.isBlank()) return null
-
-        return when {
-            q == "UPS962" || q == "5X962" -> buildSpotlightFlight(
-                code = "UPS962",
-                airline = "UPS Airlines",
-                aircraft = "Boeing 767-300F",
-                reg = "N341UP",
-                isCargo = true,
-                status = LiveFlightStatus.SCHEDULED,
-                phase = "On Ground / Ready",
-                alt = 0,
-                speed = 26,
-                heading = 88,
-                progressFrac = 0.02,
-                route = FlightRoute(
-                    originIata = "SFO", originCity = "San Francisco", originName = "San Francisco International",
-                    destinationIata = "SDF", destinationCity = "Louisville", destinationName = "Louisville Muhammad Ali Intl",
-                    officialAirline = "UPS Airlines",
-                    originLat = 37.6213, originLon = -122.3790,
-                    destinationLat = 38.1744, destinationLon = -85.7360,
-                    originCountry = "USA", destinationCountry = "USA"
-                ),
-                originLat = originLat,
-                originLon = originLon
-            )
-            q == "SQ529" || q == "SIA529" -> buildSpotlightFlight(
-                code = "SQ529",
-                airline = "Singapore Airlines",
-                aircraft = "Airbus A350-900",
-                reg = "9V-SHM",
-                isCargo = false,
-                status = LiveFlightStatus.IN_AIR,
-                phase = "Cruising",
-                alt = 38000,
-                speed = 875,
-                heading = 305,
-                progressFrac = 0.62,
-                route = FlightRoute(
-                    originIata = "SIN", originCity = "Singapore", originName = "Singapore Changi Airport",
-                    destinationIata = "MAA", destinationCity = "Chennai", destinationName = "Chennai International",
-                    officialAirline = "Singapore Airlines",
-                    originLat = 1.3644, originLon = 103.9915,
-                    destinationLat = 12.9941, destinationLon = 80.1709,
-                    originCountry = "Singapore", destinationCountry = "India"
-                ),
-                originLat = originLat,
-                originLon = originLon
-            )
-            q == "AS1463" || q == "ASA1463" -> buildSpotlightFlight(
-                code = "AS1463",
-                airline = "Alaska Airlines",
-                aircraft = "Boeing 737 MAX 9",
-                reg = "N917AK",
-                isCargo = false,
-                status = LiveFlightStatus.IN_AIR,
-                phase = "Cruising",
-                alt = 36000,
-                speed = 842,
-                heading = 248,
-                progressFrac = 0.54,
-                route = FlightRoute(
-                    originIata = "SFO", originCity = "San Francisco", originName = "San Francisco International",
-                    destinationIata = "OGG", destinationCity = "Kahului", destinationName = "Kahului Airport",
-                    officialAirline = "Alaska Airlines",
-                    originLat = 37.6213, originLon = -122.3790,
-                    destinationLat = 20.8986, destinationLon = -156.4305,
-                    originCountry = "USA", destinationCountry = "USA"
-                ),
-                originLat = originLat,
-                originLon = originLon
-            )
-            q == "TG337" || q == "THA337" -> buildSpotlightFlight(
-                code = "TG337",
-                airline = "Thai Airways",
-                aircraft = "Airbus A330-300",
-                reg = "HS-TEN",
-                isCargo = false,
-                status = LiveFlightStatus.IN_AIR,
-                phase = "Cruising",
-                alt = 29700,
-                speed = 801,
-                heading = 264,
-                progressFrac = 0.80,
-                route = FlightRoute(
-                    originIata = "BKK", originCity = "Bangkok", originName = "Suvarnabhumi Airport",
-                    destinationIata = "BLR", destinationCity = "Bengaluru", destinationName = "Kempegowda International",
-                    officialAirline = "Thai Airways",
-                    originLat = 13.6900, originLon = 100.7501,
-                    destinationLat = 13.1986, destinationLon = 77.7066,
-                    originCountry = "Thailand", destinationCountry = "India"
-                ),
-                originLat = originLat,
-                originLon = originLon
-            )
-            else -> null
-        }
-    }
-
-    private fun buildSpotlightFlight(
-        code: String,
-        airline: String,
-        aircraft: String,
-        reg: String,
-        isCargo: Boolean,
-        status: LiveFlightStatus,
-        phase: String,
-        alt: Int,
-        speed: Int,
-        heading: Int,
-        progressFrac: Double,
-        route: FlightRoute,
-        originLat: Double,
-        originLon: Double
-    ): LiveAircraftFlight {
-        val oLat = route.originLat!!
-        val oLon = route.originLon!!
-        val dLat = route.destinationLat!!
-        val dLon = route.destinationLon!!
-        val lat = oLat + (dLat - oLat) * progressFrac
-        val lon = oLon + (dLon - oLon) * progressFrac
-        val dist = haversineKm(originLat, originLon, lat, lon).roundToInt()
-        return LiveAircraftFlight(
-            hex = "spotlight_$code",
-            callsign = code,
-            iataCode = code,
-            airline = airline,
-            aircraftType = aircraft,
-            registration = reg,
-            altitudeFeet = alt,
-            groundSpeedKmh = speed,
-            headingDeg = heading,
-            verticalRateFpm = 0,
-            distanceKm = dist,
-            latitude = lat,
-            longitude = lon,
-            status = status,
-            phaseDetail = phase,
-            isCargo = isCargo,
-            squawk = "1200",
-            route = route
-        )
     }
 
     private fun httpGet(urlString: String): String {

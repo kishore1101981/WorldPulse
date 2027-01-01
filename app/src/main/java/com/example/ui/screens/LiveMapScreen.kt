@@ -856,7 +856,7 @@ fun LiveMapScreen(
                 destIata = destCode,
                 destCity = destCity,
                 destDateTime = destDt,
-                etaLabel = if (etaClean.isNotBlank() && etaClean != "—") "ETA $etaClean" else "ETA —",
+                etaLabel = if (etaClean.isNotBlank() && etaClean != "—") "EST. $etaClean" else "EST. —",
                 destTimezoneLabel = "$destCity Time",
                 statusHighlightText = "${active.status.label.uppercase(Locale.US)} · ${active.phaseDetail.uppercase(Locale.US)}",
                 remainingLabel = remainingCompact,
@@ -879,7 +879,7 @@ fun LiveMapScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("DURATION", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.sp), color = monoSecondary)
                     Text(times.totalDurationLabel, style = MaterialTheme.typography.labelLarge.tabular().copy(fontWeight = FontWeight.Bold), color = monoPrimary)
-                    Text("ETA ${times.estimatedArrivalCompact}", style = MaterialTheme.typography.labelSmall.tabular().copy(fontSize = 9.5.sp), color = monoSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Est. ETA ${times.estimatedArrivalCompact}", style = MaterialTheme.typography.labelSmall.tabular().copy(fontSize = 9.5.sp), color = monoSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text("ALT / SPEED", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, letterSpacing = 1.sp), color = monoSecondary)

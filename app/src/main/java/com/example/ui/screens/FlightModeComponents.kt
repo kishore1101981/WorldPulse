@@ -1058,7 +1058,7 @@ fun FlightTimesAndAircraftCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Departure Times",
+                    text = "Departure Times (ADS-B Est.)",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1112,7 +1112,7 @@ fun FlightTimesAndAircraftCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = "Arrival Times",
+                    text = "Arrival Times (ADS-B Est.)",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -1170,7 +1170,7 @@ fun FlightTimesAndAircraftCard(
             AircraftDetailRow("Registration", flight.registration)
             AircraftDetailRow("Airline", flight.airline)
             AircraftDetailRow("Travel Duration", "${times.totalDurationLabel} (Est.) · Elapsed ${times.elapsedDurationLabel}")
-            AircraftDetailRow("Estimated Arrival", times.estimatedArrivalCompact)
+            AircraftDetailRow("Estimated Arrival (ADS-B)", times.estimatedArrivalCompact)
             AircraftDetailRow(
                 "Speed",
                 if (flight.groundSpeedKmh != null && speedMph != null) {

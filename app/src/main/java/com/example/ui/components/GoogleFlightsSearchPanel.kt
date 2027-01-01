@@ -328,7 +328,6 @@ fun GoogleFlightsSearchPanel(
     )
 
     val longDateFmt = remember { DateTimeFormatter.ofPattern("dd MMMM", Locale.ENGLISH) }
-    val chartDateFmt = remember { DateTimeFormatter.ofPattern("MMM dd", Locale.ENGLISH) }
     val isoDateFmt = remember { DateTimeFormatter.ISO_LOCAL_DATE }
 
     val matchingLiveFlights = remember(liveFlights, sourceAirport.iata, destinationAirport?.iata) {
@@ -885,27 +884,6 @@ fun GoogleFlightsSearchPanel(
             ) {
                 val dst = destinationAirport
                 val effectiveReturnDate = if (tripType == FlightTripType.ROUND_TRIP) returnDate else null
-                val fallbackQuote = remember(
-                    sourceAirport.iata,
-                    dst?.iata,
-                    departureDate,
-                    effectiveReturnDate,
-                    tripType,
-                    passengerCount,
-                    cabinClass
-                ) {
-                    dst?.let { target ->
-                        LiveGoogleFlightsService.buildCalibratedCorridorQuote(
-                            origin = sourceAirport,
-                            dest = target,
-                            departureDate = departureDate,
-                            returnDate = effectiveReturnDate,
-                            tripType = tripType.toServiceType(),
-                            passengers = passengerCount,
-                            cabin = cabinClass.toServiceCabin()
-                        )
-                    }
-                }
                 val activeQuote = liveQuote?.takeIf {
                     dst != null &&
                         it.originIata == sourceAirport.iata &&
@@ -915,7 +893,7 @@ fun GoogleFlightsSearchPanel(
                         it.tripType == tripType.toServiceType() &&
                         it.passengers == passengerCount &&
                         it.cabin == cabinClass.toServiceCabin()
-                } ?: fallbackQuote
+                }
 
                 val currencyMeta = remember(sourceAirport.country, activeQuote?.currencySymbol, activeQuote?.usdToLocalRate) {
                     val desc = LiveGoogleFlightsService.currencyForCountry(sourceAirport.country)
@@ -942,7 +920,7 @@ fun GoogleFlightsSearchPanel(
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Route Prices & Trends Header + Refresh Fares control
+                    // Route Live Fares Header + Refresh Fares control
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -950,9 +928,9 @@ fun GoogleFlightsSearchPanel(
                     ) {
                         Text(
                             text = if (dst != null) {
-                                "${sourceAirport.iata} → ${dst.iata} · PRICES & TRENDS"
+                                "${sourceAirport.iata} → ${dst.iata} · LIVE FARES"
                             } else {
-                                "${sourceAirport.iata} · PICK DESTINATION FOR FORECAST"
+                                "${sourceAirport.iata} · PICK DESTINATION FOR FARES"
                             },
                             style = MaterialTheme.typography.labelLarge.copy(
                                 fontWeight = FontWeight.Bold,
@@ -1003,217 +981,183 @@ fun GoogleFlightsSearchPanel(
                         }
                     }
 
-                    if (dst != null && routeDistanceKm != null && activeQuote != null) {
-                        val isLiveGoogle = activeQuote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS
-                        // Current Fare Banner synced to Google Flights & Live FX
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(surface.copy(alpha = 0.85f))
-                                .border(0.75.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "${if (isLiveGoogle) "GOOGLE FLIGHTS" else "FROM"} ${formatCurrencyAmount(selectedTotalLocal, currencyMeta.symbol)} ($${formatPlainNumber(selectedTotalUsd)})",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular(),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                    if (dst != null && routeDistanceKm != null) {
+                        val isLiveGoogle = activeQuote?.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS &&
+                            activeQuote.offers.isNotEmpty()
+                        if (isFetchingFares && !isLiveGoogle) {
                             Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(surface.copy(alpha = 0.85f))
+                                    .border(0.75.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                    .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Star,
-                                    contentDescription = null,
-                                    tint = if (isLiveGoogle) Color(0xFF34C759) else primary,
-                                    modifier = Modifier.size(13.dp)
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp),
+                                    color = primary
                                 )
-                                val statusBadge = when {
-                                    isFetchingFares -> "UPDATING LIVE FARES..."
-                                    isLiveGoogle -> "LIVE GOOGLE FLIGHTS · ${activeQuote.fetchedClockText}"
-                                    else -> "${activeQuote.sourceLabel.uppercase(Locale.ROOT)} · ${activeQuote.fetchedClockText}"
-                                }
                                 Text(
-                                    text = "$statusBadge · ${cabinClass.label.uppercase(Locale.ROOT)} · ~$routeDistanceKm KM",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (isLiveGoogle) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "Checking live Google Flights fares for ${sourceAirport.iata} → ${dst.iata}…",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-
-                        // Economy, Premium Eco, Business, First Class Cost Cards
-                        val fareCards = remember(activeQuote, passengerCount) {
-                            FlightCabinClass.entries.map { cabin ->
-                                val totalLocal = activeQuote.cabinTotalsLocal[cabin.toServiceCabin()]
-                                    ?: selectedTotalLocal
-                                val perPaxLocal = (totalLocal.toDouble() / passengerCount.coerceAtLeast(1))
-                                    .roundToInt().coerceAtLeast(1)
-                                Triple(cabin, totalLocal, perPaxLocal)
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            fareCards.take(2).forEach { (cabin, totalLocal, perPaxLocal) ->
-                                CabinFareCard(
-                                    cabin = cabin,
-                                    totalFormatted = formatCurrencyAmount(totalLocal, currencyMeta.symbol),
-                                    perPaxFormatted = if (passengerCount > 1) "${formatCurrencyAmount(perPaxLocal, currencyMeta.symbol)}/pax" else tripType.label,
-                                    selected = cabin == cabinClass,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        cabinClass = cabin
-                                        showInAppResults = true
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            fareCards.drop(2).forEach { (cabin, totalLocal, perPaxLocal) ->
-                                CabinFareCard(
-                                    cabin = cabin,
-                                    totalFormatted = formatCurrencyAmount(totalLocal, currencyMeta.symbol),
-                                    perPaxFormatted = if (passengerCount > 1) "${formatCurrencyAmount(perPaxLocal, currencyMeta.symbol)}/pax" else tripType.label,
-                                    selected = cabin == cabinClass,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        cabinClass = cabin
-                                        showInAppResults = true
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-
-                        // Upcoming 14-Day Forecast Dotted Bar Chart calibrated to selected quote & dates
-                        val forecastDays = remember(activeQuote, departureDate, effectiveReturnDate, tripType) {
-                            build14DayForecast(
-                                basePriceLocal = selectedTotalLocal,
-                                startDate = departureDate,
-                                returnDate = effectiveReturnDate,
-                                tripType = tripType,
-                                formatter = chartDateFmt
-                            )
-                        }
-                        val cheapestDay = remember(forecastDays) { forecastDays.minByOrNull { it.priceLocal } ?: forecastDays.first() }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(surface.copy(alpha = 0.85f))
-                                .border(0.75.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        } else if (isLiveGoogle && activeQuote != null) {
+                            // Verified Live Google Flights Fare Banner
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(surface.copy(alpha = 0.85f))
+                                    .border(0.75.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    text = "UPCOMING 14-DAY FORECAST",
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.4.sp
-                                    ),
+                                    text = "GOOGLE FLIGHTS ${formatCurrencyAmount(selectedTotalLocal, currencyMeta.symbol)} ($${formatPlainNumber(selectedTotalUsd)})",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular(),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = primary.copy(alpha = 0.14f)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Star,
+                                        contentDescription = null,
+                                        tint = Color(0xFF34C759),
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    val statusBadge = if (isFetchingFares) {
+                                        "UPDATING LIVE FARES..."
+                                    } else {
+                                        "LIVE GOOGLE FLIGHTS · ${activeQuote.fetchedClockText}"
+                                    }
                                     Text(
-                                        text = "CHEAPEST: ${cheapestDay.dateLabel.uppercase(Locale.ROOT)} · ${formatCurrencyAmount(cheapestDay.priceLocal, currencyMeta.symbol)}",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 9.5.sp
-                                        ).tabular(),
-                                        color = primary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        text = "$statusBadge · ${cabinClass.label.uppercase(Locale.ROOT)} · ~$routeDistanceKm KM",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color(0xFF22C55E),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
 
-                            FourteenDayForecastChart(
-                                days = forecastDays,
-                                cheapestDateLabel = cheapestDay.dateLabel,
-                                primary = primary,
-                                muted = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(112.dp)
-                            )
-                        }
-
-                        // Real Verified Airlines & Schedules synced with Google Flights / Corridor Engine
-                        activeQuote.offers.take(4).forEach { offer ->
-                            val firstLegCode = offer.legs.firstOrNull()?.flightNumber ?: offer.carrierCode
-                            val routeText = if (offer.transitHubIata != null) {
-                                "${offer.originIata} → ${offer.transitHubIata} → ${offer.destIata}"
-                            } else {
-                                "${offer.originIata} → ${offer.destIata}"
+                            // Verified Live Offers parsed from Google Flights
+                            activeQuote.offers.take(4).forEach { offer ->
+                                val firstLegCode = offer.legs.firstOrNull()?.flightNumber ?: offer.carrierCode
+                                val routeText = if (offer.transitHubIata != null) {
+                                    "${offer.originIata} → ${offer.transitHubIata} → ${offer.destIata}"
+                                } else {
+                                    "${offer.originIata} → ${offer.destIata}"
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(surface.copy(alpha = 0.88f))
+                                        .border(0.75.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            showInAppResults = true
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "${offer.airlineSummary.uppercase(Locale.ROOT)} · $firstLegCode",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "$routeText · ${offer.stopSummary} · ${offer.durationLabel}",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${offer.departTime} – ${offer.arriveTime}${offer.transitLayoverText?.let { " · $it" } ?: ""}",
+                                            style = MaterialTheme.typography.labelSmall.tabular(),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        Text(
+                                            text = formatCurrencyAmount(offer.priceLocal, currencyMeta.symbol),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular(),
+                                            color = primary
+                                        )
+                                        Text(
+                                            text = "Google Live",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
-                            Row(
+                        } else {
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(surface.copy(alpha = 0.88f))
                                     .border(0.75.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        showInAppResults = true
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                Text(
+                                    text = "Live In-App Fares Unavailable",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Great-circle distance: ~$routeDistanceKm km · Interactive Google Flights lookup required for live carrier schedules and pricing.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Button(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        openGoogleFlights(
+                                            context = context,
+                                            origin = sourceAirport,
+                                            destination = dst,
+                                            departureDate = departureDate.format(isoDateFmt),
+                                            returnDate = effectiveReturnDate?.format(isoDateFmt),
+                                            tripType = tripType,
+                                            passengers = passengerCount,
+                                            cabinClass = cabinClass
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("flight_panel_open_external_google_button")
                                 ) {
                                     Text(
-                                        text = "${offer.airlineSummary.uppercase(Locale.ROOT)} · $firstLegCode",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = "Check Real Fares on Google Flights",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                                     )
-                                    Text(
-                                        text = "$routeText · ${offer.stopSummary} · ${offer.durationLabel}",
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${offer.departTime} – ${offer.arriveTime}${offer.transitLayoverText?.let { " · $it" } ?: ""}",
-                                        style = MaterialTheme.typography.labelSmall.tabular(),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = formatCurrencyAmount(offer.priceLocal, currencyMeta.symbol),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).tabular(),
-                                        color = primary
-                                    )
-                                    Text(
-                                        text = if (offer.isLiveGoogleData) "Google Live" else offer.tripLabel,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
                             }
@@ -1663,130 +1607,6 @@ private fun BentoSelectorBox(
     }
 }
 
-private data class ForecastDayPoint(
-    val dateLabel: String,
-    val priceLocal: Int
-)
-
-private fun build14DayForecast(
-    basePriceLocal: Int,
-    startDate: LocalDate,
-    returnDate: LocalDate?,
-    tripType: FlightTripType,
-    formatter: DateTimeFormatter
-): List<ForecastDayPoint> {
-    val svcTrip = tripType.toServiceType()
-    val tripLengthDays = if (svcTrip == ServiceTripType.ROUND_TRIP && returnDate != null) {
-        java.time.temporal.ChronoUnit.DAYS.between(startDate, returnDate).coerceAtLeast(1L)
-    } else 4L
-    val anchorMult = LiveGoogleFlightsService.computeDateDemandMultiplier(
-        departureDate = startDate,
-        returnDate = returnDate,
-        tripType = svcTrip
-    ).coerceAtLeast(0.5)
-
-    return (0 until 14).map { idx ->
-        val day = startDate.plusDays(idx.toLong())
-        val dayReturn = if (svcTrip == ServiceTripType.ROUND_TRIP) day.plusDays(tripLengthDays) else null
-        val dayMult = LiveGoogleFlightsService.computeDateDemandMultiplier(
-            departureDate = day,
-            returnDate = dayReturn,
-            tripType = svcTrip
-        )
-        val relative = (dayMult / anchorMult).coerceIn(0.76, 1.38)
-        ForecastDayPoint(
-            dateLabel = day.format(formatter),
-            priceLocal = (basePriceLocal * relative).roundToInt().coerceAtLeast(1)
-        )
-    }
-}
-
-@Composable
-private fun FourteenDayForecastChart(
-    days: List<ForecastDayPoint>,
-    cheapestDateLabel: String,
-    primary: Color,
-    muted: Color,
-    modifier: Modifier = Modifier
-) {
-    val textMeasurer = rememberTextMeasurer()
-    val minPrice = remember(days) { days.minOfOrNull { it.priceLocal } ?: 1 }
-    val maxPrice = remember(days) { (days.maxOfOrNull { it.priceLocal } ?: minPrice + 1).coerceAtLeast(minPrice + 1) }
-
-    Canvas(modifier = modifier) {
-        if (days.isEmpty()) return@Canvas
-        val w = size.width
-        val labelZoneH = 18.dp.toPx()
-        val chartH = (size.height - labelZoneH).coerceAtLeast(24f)
-        val colW = w / days.size
-        val barW = (colW * 0.56f).coerceAtLeast(6f)
-        val dotGap = 4.dp.toPx()
-        val dotH = 3.dp.toPx()
-
-        val trendPoints = mutableListOf<Offset>()
-
-        days.forEachIndexed { idx, day ->
-            val norm = ((day.priceLocal - minPrice).toFloat() / (maxPrice - minPrice).toFloat()).coerceIn(0.20f, 1f)
-            val colH = (chartH * (0.28f + norm * 0.64f)).coerceAtLeast(12f)
-            val isCheapest = day.dateLabel == cheapestDateLabel
-            val cx = idx * colW + colW / 2f
-            val x = cx - barW / 2f
-            val topY = chartH - colH
-            trendPoints += Offset(cx, topY)
-
-            val dotColor = if (isCheapest) primary else muted.copy(alpha = 0.48f)
-            var y = chartH - dotH
-            while (y >= topY) {
-                drawRoundRect(
-                    color = dotColor,
-                    topLeft = Offset(x, y),
-                    size = androidx.compose.ui.geometry.Size(barW, dotH),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx(), 2.dp.toPx())
-                )
-                y -= (dotH + dotGap * 0.55f)
-            }
-
-            if (isCheapest) {
-                drawCircle(color = primary, radius = 4.dp.toPx(), center = Offset(cx, topY - 4.dp.toPx()))
-            }
-
-            if (idx % 2 == 0) {
-                val measured = textMeasurer.measure(
-                    day.dateLabel,
-                    style = TextStyle(
-                        color = if (isCheapest) primary else muted,
-                        fontSize = 8.5.sp,
-                        fontWeight = if (isCheapest) FontWeight.Bold else FontWeight.Medium
-                    )
-                )
-                drawText(
-                    measured,
-                    topLeft = Offset(
-                        (cx - measured.size.width / 2f).coerceIn(0f, (w - measured.size.width).coerceAtLeast(0f)),
-                        chartH + 3.dp.toPx()
-                    )
-                )
-            }
-        }
-
-        if (trendPoints.size >= 2) {
-            val linePath = Path().apply {
-                moveTo(trendPoints.first().x, trendPoints.first().y)
-                for (i in 1 until trendPoints.size) {
-                    lineTo(trendPoints[i].x, trendPoints[i].y)
-                }
-            }
-            drawPath(
-                path = linePath,
-                color = muted.copy(alpha = 0.65f),
-                style = Stroke(
-                    width = 1.6.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                )
-            )
-        }
-    }
-}
 
 internal fun FlightTripType.toServiceType(): ServiceTripType = when (this) {
     FlightTripType.ROUND_TRIP -> ServiceTripType.ROUND_TRIP
@@ -2221,108 +2041,4 @@ private fun formatCurrencyAmount(amount: Int, symbol: String): String {
 private fun formatPlainNumber(amount: Int): String =
     java.text.NumberFormat.getIntegerInstance(Locale.US).format(amount)
 
-@Composable
-private fun CabinFareCard(
-    cabin: FlightCabinClass,
-    totalFormatted: String,
-    perPaxFormatted: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val surface = MaterialTheme.colorScheme.surface
-    val outline = MaterialTheme.colorScheme.outlineVariant
-    val label = cabin.label
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (selected) primary.copy(alpha = 0.14f) else surface.copy(alpha = 0.88f),
-        modifier = modifier
-            .border(
-                width = if (selected) 1.5.dp else 1.dp,
-                color = if (selected) primary else outline.copy(alpha = 0.7f),
-                shape = RoundedCornerShape(18.dp)
-            )
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp)
-            .testTag("flight_fare_card_${cabin.name.lowercase(Locale.ROOT)}")
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // Top row: spacious pill label + fixed trailing icon container with zero clipping or collapse
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(percent = 50),
-                    color = if (selected) primary.copy(alpha = 0.18f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f),
-                    modifier = Modifier
-                        .weight(1f)
-                        .border(
-                            width = 0.85.dp,
-                            color = if (selected) primary.copy(alpha = 0.60f) else outline.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(percent = 50)
-                        )
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                            fontSize = 11.5.sp,
-                            lineHeight = 14.sp
-                        ),
-                        color = if (selected) primary else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .background(
-                            color = if (selected) primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Check $label fare",
-                        tint = if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f),
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-            }
-
-            // Price row with auto-sizing to handle large fares gracefully
-            AutoSizeSingleLineText(
-                text = "≈ $totalFormatted",
-                style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight.Bold
-                ).tabular(),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxFontSize = 14.sp,
-                minFontSize = 10.sp,
-                step = 0.5.sp
-            )
-
-            // Subtitle row (per pax / trip type)
-            Text(
-                text = perPaxFormatted,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}

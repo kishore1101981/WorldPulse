@@ -49,8 +49,11 @@ import androidx.compose.material.icons.rounded.ConnectingAirports
 import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,6 +93,8 @@ import com.example.data.remote.LiveFlightRadarService
 import com.example.data.remote.LiveGoogleFlightsService
 import com.example.data.remote.LiveRouteQuote
 import com.example.ui.theme.tabular
+import com.example.util.LocationTimeZoneResolver
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -211,17 +216,7 @@ fun InAppFlightResultsDialog(
                 it.passengers == passengers &&
                 it.cabin == cabinClass.toServiceCabin()
         }
-        mutableStateOf(
-            matchingInitial ?: LiveGoogleFlightsService.buildCalibratedCorridorQuote(
-                origin = origin,
-                dest = destination,
-                departureDate = departureDate,
-                returnDate = effectiveReturnDate,
-                tripType = tripType.toServiceType(),
-                passengers = passengers,
-                cabin = cabinClass.toServiceCabin()
-            )
-        )
+        mutableStateOf<LiveRouteQuote?>(matchingInitial)
     }
 
     LaunchedEffect(
@@ -235,13 +230,13 @@ fun InAppFlightResultsDialog(
         refreshNonce
     ) {
         val alreadyLiveMatches = refreshNonce == 0 &&
-            quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS &&
-            quote.originIata == origin.iata &&
-            quote.destIata == destination.iata &&
-            quote.departureDate == departureDate &&
-            quote.returnDate == effectiveReturnDate &&
-            quote.passengers == passengers &&
-            quote.cabin == cabinClass.toServiceCabin()
+            quote?.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS &&
+            quote?.originIata == origin.iata &&
+            quote?.destIata == destination.iata &&
+            quote?.departureDate == departureDate &&
+            quote?.returnDate == effectiveReturnDate &&
+            quote?.passengers == passengers &&
+            quote?.cabin == cabinClass.toServiceCabin()
 
         if (!alreadyLiveMatches) {
             isRefreshing = true
@@ -264,55 +259,67 @@ fun InAppFlightResultsDialog(
         }
     }
 
-    val currencyMeta = remember(quote.currencySymbol, quote.usdToLocalRate) {
-        FlightCurrencyInfo(symbol = quote.currencySymbol, ratePerUsd = quote.usdToLocalRate)
+    val defaultCurrency = remember(origin.country) {
+        LiveGoogleFlightsService.currencyForCountry(origin.country)
+    }
+    val currencyMeta = remember(quote?.currencySymbol, quote?.usdToLocalRate, defaultCurrency) {
+        FlightCurrencyInfo(
+            symbol = quote?.currencySymbol ?: defaultCurrency.symbol,
+            ratePerUsd = quote?.usdToLocalRate ?: defaultCurrency.fallbackRatePerUsd
+        )
     }
 
+    val isLiveGoogleData = quote?.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS
     val itineraries = remember(quote) {
-        quote.offers.map { offer ->
-            InAppFlightItinerary(
-                id = offer.id,
-                airline = offer.airline,
-                airlineSummary = offer.airlineSummary,
-                carrierCode = offer.carrierCode,
-                badgeBg = Color(offer.badgeBgArgb),
-                badgeText = Color(offer.badgeTextArgb),
-                departTime = offer.departTime,
-                arriveTime = offer.arriveTime,
-                originIata = offer.originIata,
-                destIata = offer.destIata,
-                isNonstop = offer.isNonstop,
-                stopSummary = offer.stopSummary,
-                durationMinutes = offer.durationMinutes,
-                durationLabel = offer.durationLabel,
-                emissionsDeltaPct = offer.emissionsDeltaPct,
-                priceLocal = offer.priceLocal,
-                currencySymbol = offer.currencySymbol,
-                tripLabel = offer.tripLabel,
-                ecoTreesAbsorbed = offer.ecoTreesAbsorbed,
-                transitHubIata = offer.transitHubIata,
-                transitLayoverText = offer.transitLayoverText,
-                legs = offer.legs.map { leg ->
-                    FlightLegSummary(
-                        flightNumber = leg.flightNumber,
-                        airline = leg.airline,
-                        fromIata = leg.fromIata,
-                        toIata = leg.toIata,
-                        departTime = leg.departTime,
-                        arriveTime = leg.arriveTime,
-                        durationText = leg.durationText,
-                        aircraft = leg.aircraft
-                    )
-                }
-            )
+        val activeQuote = quote
+        if (activeQuote == null || activeQuote.dataSource != FareDataSource.LIVE_GOOGLE_FLIGHTS) {
+            emptyList()
+        } else {
+            activeQuote.offers.map { offer ->
+                InAppFlightItinerary(
+                    id = offer.id,
+                    airline = offer.airline,
+                    airlineSummary = offer.airlineSummary,
+                    carrierCode = offer.carrierCode,
+                    badgeBg = Color(offer.badgeBgArgb),
+                    badgeText = Color(offer.badgeTextArgb),
+                    departTime = offer.departTime,
+                    arriveTime = offer.arriveTime,
+                    originIata = offer.originIata,
+                    destIata = offer.destIata,
+                    isNonstop = offer.isNonstop,
+                    stopSummary = offer.stopSummary,
+                    durationMinutes = offer.durationMinutes,
+                    durationLabel = offer.durationLabel,
+                    emissionsDeltaPct = offer.emissionsDeltaPct,
+                    priceLocal = offer.priceLocal,
+                    currencySymbol = offer.currencySymbol,
+                    tripLabel = offer.tripLabel,
+                    ecoTreesAbsorbed = offer.ecoTreesAbsorbed,
+                    transitHubIata = offer.transitHubIata,
+                    transitLayoverText = offer.transitLayoverText,
+                    legs = offer.legs.map { leg ->
+                        FlightLegSummary(
+                            flightNumber = leg.flightNumber,
+                            airline = leg.airline,
+                            fromIata = leg.fromIata,
+                            toIata = leg.toIata,
+                            departTime = leg.departTime,
+                            arriveTime = leg.arriveTime,
+                            durationText = leg.durationText,
+                            aircraft = leg.aircraft
+                        )
+                    }
+                )
+            }
         }
     }
 
-    val lowestPrice = quote.lowestPriceLocal
-    val highestPrice = remember(itineraries) { itineraries.maxOfOrNull { it.priceLocal } ?: lowestPrice }
-    val typicalFloor = quote.typicalLowLocal
-    val typicalCeil = quote.typicalHighLocal
-    val priceTier = quote.priceTier
+    val lowestPrice = if (isLiveGoogleData) (quote?.lowestPriceLocal ?: 0) else 0
+    val highestPrice = remember(itineraries, lowestPrice) { itineraries.maxOfOrNull { it.priceLocal } ?: lowestPrice }
+    val typicalFloor = if (isLiveGoogleData) (quote?.typicalLowLocal ?: 0) else 0
+    val typicalCeil = if (isLiveGoogleData) (quote?.typicalHighLocal ?: 0) else 0
+    val priceTier = quote?.priceTier ?: "unavailable"
 
     var sortModeName by rememberSaveable { mutableStateOf(ResultsSortMode.TOP.name) }
     var stopFilterName by rememberSaveable { mutableStateOf(ResultsStopFilter.ALL.name) }
@@ -495,6 +502,24 @@ fun InAppFlightResultsDialog(
                     ) {
                         if (selectedSectionTab == 1) {
                             item(key = "route_transit_guide") {
+                                val distMiles = (distanceKm * 0.621371).roundToInt()
+                                val originZone = remember(origin.iata) {
+                                    LocationTimeZoneResolver.fromCoordinates(origin.lat, origin.lon, origin.city)
+                                }
+                                val destZone = remember(destination.iata) {
+                                    LocationTimeZoneResolver.fromCoordinates(destination.lat, destination.lon, destination.city)
+                                }
+                                val timeDiffText = remember(originZone.zoneId, destZone.zoneId) {
+                                    val now = Instant.now()
+                                    val oOff = originZone.zoneId.rules.getOffset(now).totalSeconds
+                                    val dOff = destZone.zoneId.rules.getOffset(now).totalSeconds
+                                    val diffMins = (dOff - oOff) / 60
+                                    val sign = if (diffMins >= 0) "+" else "-"
+                                    val absM = abs(diffMins)
+                                    val h = absM / 60
+                                    val m = absM % 60
+                                    if (m == 0) "$sign${h}h vs ${origin.iata}" else "$sign${h}h ${m}m vs ${origin.iata}"
+                                }
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
@@ -507,7 +532,7 @@ fun InAppFlightResultsDialog(
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         Text(
-                                            text = if (isDomestic) "Domestic Corridor Overview" else "International & Transit Corridor",
+                                            text = if (isDomestic) "Domestic Corridor Overview" else "International Corridor Facts",
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
@@ -516,19 +541,32 @@ fun InAppFlightResultsDialog(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
+                                        Text(
+                                            text = "Great-circle distance: ~$distanceKm km (~$distMiles mi) · Time zone: $timeDiffText",
+                                            style = MaterialTheme.typography.labelMedium.tabular(),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
                                         val transitStops = itineraries.mapNotNull { it.transitHubIata }.distinct()
                                         if (transitStops.isNotEmpty()) {
                                             Text(
-                                                text = "Common connecting hubs: ${transitStops.joinToString(" · ")}",
+                                                text = "Live Google Flights transit hubs: ${transitStops.joinToString(" · ")}",
                                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                         }
-                                        Text(
-                                            text = "Estimated range: ${formatMoney(lowestPrice, currencyMeta.symbol)} – ${formatMoney(highestPrice, currencyMeta.symbol)} (${tripType.label.lowercase()})",
-                                            style = MaterialTheme.typography.bodySmall.tabular(),
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
+                                        if (isLiveGoogleData && lowestPrice > 0) {
+                                            Text(
+                                                text = "Verified range: ${formatMoney(lowestPrice, currencyMeta.symbol)} – ${formatMoney(highestPrice, currencyMeta.symbol)} (${tripType.label.lowercase()})",
+                                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "Live carrier pricing and nonstop/connecting schedules require opening Google Flights directly.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         DestinationBranchConnectorCard(
                                             queryNodeLabel = "Trip Tools: ${destination.city}, ${destination.country}",
                                             countryName = destination.country,
@@ -545,13 +583,252 @@ fun InAppFlightResultsDialog(
                                     }
                                 }
                             }
+                        } else if (isRefreshing && !isLiveGoogleData) {
+                            item(key = "live_flights_loading") {
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.80f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(24.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        CircularProgressIndicator(strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
+                                        Text(
+                                            text = "Checking live Google Flights fares for ${origin.iata} → ${destination.iata}…",
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "Only verified live schedules and prices are displayed.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (!isLiveGoogleData || itineraries.isEmpty()) {
+                            item(key = "live_fares_unavailable_card") {
+                                val distMiles = (distanceKm * 0.621371).roundToInt()
+                                val activeQuote = quote
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.40f), RoundedCornerShape(18.dp))
+                                        .testTag("flight_live_unavailable_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                                modifier = Modifier.size(40.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Public,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Live Fares Unavailable In-App",
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "We never show estimated fares or unverified airline schedules.",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+
+                                        Text(
+                                            text = "Google Flights requires interactive browser rendering for ${origin.city} (${origin.iata}) → ${destination.city} (${destination.iata}) on these dates, so live carrier inventory is not available directly inside the dialog.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = "VERIFIED ROUTE FACTS",
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.Bold,
+                                                        letterSpacing = 0.6.sp
+                                                    ),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                                Text(
+                                                    text = "Great-circle distance: ~$distanceKm km (~$distMiles mi)",
+                                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Corridor: ${if (isDomestic) "Domestic (${origin.country})" else "International (${origin.country} → ${destination.country})"}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Search currency: ${activeQuote?.currencyCode ?: defaultCurrency.code} (${if (activeQuote?.isLiveFxRate == true) "Live USD FX synced" else "Standard baseline"})",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+
+                                        Button(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                openExternalGoogleFlights(
+                                                    context = context,
+                                                    origin = origin,
+                                                    destination = destination,
+                                                    departureDate = departureDate.format(isoFmt),
+                                                    returnDate = if (tripType == FlightTripType.ROUND_TRIP) returnDate?.format(isoFmt) else null,
+                                                    tripType = tripType,
+                                                    passengers = passengers,
+                                                    cabinClass = cabinClass
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                                .testTag("flight_open_external_google_button")
+                                        ) {
+                                            Text(
+                                                text = "View Real Fares on Google Flights",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                refreshNonce++
+                                            },
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Refresh,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Retry In-App Live Check")
+                                        }
+                                    }
+                                }
+                            }
+                            if (sameCityAlternatives.isNotEmpty()) {
+                                item(key = "same_city_airport_switcher_unavailable") {
+                                    val alt = sameCityAlternatives.first()
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .border(
+                                                1.dp,
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                RoundedCornerShape(16.dp)
+                                            )
+                                            .testTag("flight_results_alt_airport_card")
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Other ${destination.city} airport",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "Switch to ${alt.name} (${alt.iata}).",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    onChangeDestination(alt)
+                                                },
+                                                shape = RoundedCornerShape(50),
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .testTag("flight_results_switch_alt_airport")
+                                            ) {
+                                                Text(
+                                                    text = "Check ${alt.iata}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         } else {
-                            // 1. Price Forecast Card ("Prices are unlikely to drop below ..." + "Prices are currently low/typical/high")
+                            // 1. Live Google Flights Price Card
                             item(key = "price_advisory_card") {
+                                val activeQuote = quote!!
+                                val hasTypicalRange = typicalFloor > 0 && typicalCeil > typicalFloor
                                 val tierColor = when (priceTier) {
                                     "low" -> Color(0xFF34C759)
                                     "typical" -> Color(0xFFFACC15)
-                                    else -> Color(0xFFFF7A59)
+                                    "high" -> Color(0xFFFF7A59)
+                                    else -> Color(0xFF34C759)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(18.dp),
@@ -595,10 +872,11 @@ fun InAppFlightResultsDialog(
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                                 Text(
-                                                    text = when (priceTier) {
-                                                        "low" -> "Prices are unlikely to drop below ${formatMoney(lowestPrice, currencyMeta.symbol)}"
-                                                        "typical" -> "Typical fares hover around ${formatMoney((lowestPrice * 1.12).roundToInt(), currencyMeta.symbol)}"
-                                                        else -> "Fares are trending upward above ${formatMoney(lowestPrice, currencyMeta.symbol)}"
+                                                    text = when {
+                                                        !hasTypicalRange -> "Lowest verified fare from ${formatMoney(lowestPrice, currencyMeta.symbol)}"
+                                                        priceTier == "low" -> "Prices are unlikely to drop below ${formatMoney(lowestPrice, currencyMeta.symbol)}"
+                                                        priceTier == "typical" -> "Typical fares hover between ${formatMoney(typicalFloor, currencyMeta.symbol)}–${formatMoney(typicalCeil, currencyMeta.symbol)}"
+                                                        else -> "Fares from ${formatMoney(lowestPrice, currencyMeta.symbol)} (above typical ${formatMoney(typicalFloor, currencyMeta.symbol)}–${formatMoney(typicalCeil, currencyMeta.symbol)})"
                                                     },
                                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                                     color = MaterialTheme.colorScheme.onSurface
@@ -623,56 +901,57 @@ fun InAppFlightResultsDialog(
                                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                                 modifier = Modifier.weight(1f)
                                             ) {
-                                                PriceStatusGauge(
-                                                    tier = priceTier,
-                                                    dotColor = tierColor,
-                                                    modifier = Modifier.size(width = 30.dp, height = 10.dp)
-                                                )
-                                                Text(
-                                                    text = "Prices are currently $priceTier",
-                                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                                    color = MaterialTheme.colorScheme.onSurface
-                                                )
+                                                if (hasTypicalRange) {
+                                                    PriceStatusGauge(
+                                                        tier = priceTier,
+                                                        dotColor = tierColor,
+                                                        modifier = Modifier.size(width = 30.dp, height = 10.dp)
+                                                    )
+                                                    Text(
+                                                        text = "Prices are currently $priceTier",
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = "Live Google Flights itinerary index",
+                                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
                                             }
                                             Surface(
                                                 shape = RoundedCornerShape(50),
-                                                color = if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS) {
-                                                    Color(0xFF34C759).copy(alpha = 0.16f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                                }
+                                                color = Color(0xFF34C759).copy(alpha = 0.16f)
                                             ) {
                                                 Text(
-                                                    text = if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS) {
-                                                        "Online · Google Live · ${quote.fetchedClockText}"
-                                                    } else {
-                                                        "${quote.sourceLabel} · ${quote.fetchedClockText}"
-                                                    },
+                                                    text = "Online · Google Live · ${activeQuote.fetchedClockText}",
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontWeight = FontWeight.SemiBold,
                                                         fontSize = 10.sp
                                                     ),
-                                                    color = if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS) {
-                                                        Color(0xFF22C55E)
-                                                    } else {
-                                                        MaterialTheme.colorScheme.primary
-                                                    },
+                                                    color = Color(0xFF22C55E),
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
                                         }
 
-                                        if (quote.dataSource == FareDataSource.LIVE_GOOGLE_FLIGHTS && quote.verificationSummary.isNotBlank()) {
+                                        if (activeQuote.verificationSummary.isNotBlank()) {
                                             Text(
-                                                text = quote.verificationSummary,
+                                                text = activeQuote.verificationSummary,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
 
                                         AnimatedVisibility(visible = showPriceBreakdown) {
+                                            val breakdownText = if (hasTypicalRange) {
+                                                "Google Flights reports typical ${if (isDomestic) "domestic" else "international"} fares for ${origin.iata}–${destination.iata} between ${formatMoney(typicalFloor, currencyMeta.symbol)} and ${formatMoney(typicalCeil, currencyMeta.symbol)} (${activeQuote.currencyCode})."
+                                            } else {
+                                                "Verified live online via Google Flights HTML for ${origin.iata}–${destination.iata} in ${activeQuote.currencyCode}. Open Google Flights below to view full carrier fare rules and baggage."
+                                            }
                                             Text(
-                                                text = "The least expensive ${if (isDomestic) "domestic" else "international"} fares for ${origin.iata}–${destination.iata} usually range between ${formatMoney(typicalFloor, currencyMeta.symbol)} and ${formatMoney(typicalCeil, currencyMeta.symbol)} for ${cabinClass.label} (${quote.currencyCode} at live FX). ${if (quote.dataSource != FareDataSource.LIVE_GOOGLE_FLIGHTS) "Tap Refresh above or Compare Live Ticketing on Web to confirm real-time carrier inventory." else "Verified live online via Google Flights HTML; extreme backward hub detours are automatically hidden when shorter direct or regional routes exist."}",
+                                                text = breakdownText,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -1114,29 +1393,27 @@ private fun InAppFlightOptionCard(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         val isLowEm = flight.emissionsDeltaPct < 0
-                        val emText = when {
-                            flight.emissionsDeltaPct < 0 -> "${flight.emissionsDeltaPct}% emissions"
-                            flight.emissionsDeltaPct == 0 -> "Avg emissions"
-                            else -> "+${flight.emissionsDeltaPct}% emissions"
-                        }
-                        if (isLowEm) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = greenAccent.copy(alpha = 0.22f)
-                            ) {
+                        if (flight.emissionsDeltaPct != 0) {
+                            val emText = if (isLowEm) "${flight.emissionsDeltaPct}% emissions" else "+${flight.emissionsDeltaPct}% emissions"
+                            if (isLowEm) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = greenAccent.copy(alpha = 0.22f)
+                                ) {
+                                    Text(
+                                        text = emText,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp),
+                                        color = Color(0xFF7BE495),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            } else {
                                 Text(
-                                    text = emText,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp),
-                                    color = Color(0xFF7BE495),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    text = "· $emText",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        } else {
-                            Text(
-                                text = "· $emText",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
                 }

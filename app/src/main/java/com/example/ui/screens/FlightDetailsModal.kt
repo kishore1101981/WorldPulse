@@ -295,7 +295,7 @@ fun FullFlightDetailsModal(
 
             // Departure & Arrival Schedule Times
             Text(
-                text = "Schedule & Telemetry",
+                text = "Schedule & Telemetry (ADS-B Est.)",
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -331,7 +331,7 @@ fun FullFlightDetailsModal(
                 AircraftDetailRow("Tail Number", flight.registration)
                 AircraftDetailRow("Airline Operator", flight.airline)
                 AircraftDetailRow("Travel Duration", "${times.totalDurationLabel} (Est.) · Elapsed ${times.elapsedDurationLabel}")
-                AircraftDetailRow("Estimated Arrival", times.estimatedArrivalCompact)
+                AircraftDetailRow("Estimated Arrival (ADS-B)", times.estimatedArrivalCompact)
                 AircraftDetailRow("Ground Speed", flight.groundSpeedKmh?.let { "${distanceUnit.formatSpeed(it)} (${if (distanceUnit == DistanceUnit.KM) "${(it * 0.621371).roundToInt()} mph" else "$it km/h"})" } ?: "Unavailable")
                 AircraftDetailRow("Altitude", flight.altitudeFeet?.let { if (it <= 0) "On Ground" else "${String.format(java.util.Locale.US, "%,d", it)} ft" } ?: "Unavailable")
                 AircraftDetailRow("Direct Distance", times.directDistanceLabel)

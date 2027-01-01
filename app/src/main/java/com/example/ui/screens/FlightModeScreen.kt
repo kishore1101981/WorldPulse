@@ -1533,7 +1533,7 @@ private fun LiveRadarHero(
                         destIata = destCode,
                         destCity = destCity,
                         destDateTime = destDt,
-                        etaLabel = if (etaClean.isNotBlank() && etaClean != "—") "ETA $etaClean" else "ETA —",
+                        etaLabel = if (etaClean.isNotBlank() && etaClean != "—") "EST. $etaClean" else "EST. —",
                         destTimezoneLabel = "$destCity Time",
                         statusHighlightText = "${featured.status.label.uppercase(Locale.US)} · ${featured.phaseDetail.uppercase(Locale.US)}",
                         remainingLabel = remainingCompact,
@@ -1590,7 +1590,7 @@ private fun LiveRadarHero(
                                 maxLines = 1
                             )
                             Text(
-                                text = "ETA ${times.estimatedArrivalCompact}",
+                                text = "Est. ETA ${times.estimatedArrivalCompact}",
                                 style = MaterialTheme.typography.labelSmall.tabular().copy(fontSize = 10.sp),
                                 color = secondaryText,
                                 maxLines = 1,

@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
 
 enum class FareDataSource {
     LIVE_GOOGLE_FLIGHTS,
-    CALIBRATED_SCHEDULE_GUIDE
+    UNAVAILABLE
 }
 
 enum class ServiceTripType {
@@ -122,24 +122,6 @@ data class LiveRouteQuote(
     val verificationSummary: String = ""
 )
 
-private data class CorridorCarrierSpec(
-    val name: String,
-    val iata: String,
-    val badgeBgArgb: Long,
-    val badgeTextArgb: Long,
-    val priceFactor: Double,
-    val emissionsDeltaPct: Int,
-    val hubIata: String?,
-    val hubCity: String?,
-    val isLcc: Boolean = false,
-    val overrideDepartTimeMin: Int? = null,
-    val overrideTotalMins: Int? = null,
-    val overrideLayoverMins: Int? = null,
-    val overridePriceLocalInr: Int? = null,
-    val overrideCo2eKg: Int? = null,
-    val baggageSummary: String? = null
-)
-
 private data class CacheEntry(
     val quote: LiveRouteQuote,
     val expiresAtMillis: Long
@@ -147,9 +129,9 @@ private data class CacheEntry(
 
 /**
  * Fetches live Google Flights airfare details (via Google Travel Flights `tfs=` & `ds:1` payload
- * parser + live USD FX rates via CurrencyApiClient) and provides a geographically verified,
- * corridor- and date-accurate fallback engine whenever Google Flights blocks automated scraping
- * or the device is offline.
+ * parser + live USD FX rates via CurrencyApiClient). When Google Flights requires interactive browser
+ * rendering or the device is offline, returns an explicit [FareDataSource.UNAVAILABLE] state rather
+ * than generating synthetic airlines, schedules, or prices.
  */
 object LiveGoogleFlightsService {
 
@@ -200,7 +182,7 @@ object LiveGoogleFlightsService {
 
     /**
      * Fetches live fares from Google Flights and live FX rates from CurrencyApiClient.
-     * Falls back cleanly to corridor-verified calibrated fares if network/scraping fails.
+     * Returns [FareDataSource.UNAVAILABLE] with verified route/distance metadata if live scraping fails.
      */
     suspend fun fetchRouteQuote(
         origin: AirportMeta,
@@ -266,25 +248,27 @@ object LiveGoogleFlightsService {
             )
         }.getOrNull()
 
-        val finalQuote = liveParsed ?: buildCalibratedCorridorQuote(
-            origin = origin,
-            dest = dest,
-            departureDate = departureDate,
-            returnDate = effectiveReturn,
-            tripType = tripType,
-            passengers = safePax,
-            cabin = cabin,
-            currency = currency,
-            usdToLocalRate = usdRate,
-            isLiveFxRate = isLiveFx,
-            distanceKm = distanceKm,
-            isDomestic = isDomestic,
-            googleUrl = googleUrl,
-            fetchedAtMillis = now
-        )
-
-        routeCache[cacheKey] = CacheEntry(finalQuote, now + CACHE_TTL_MS)
-        finalQuote
+        if (liveParsed != null && liveParsed.offers.isNotEmpty()) {
+            routeCache[cacheKey] = CacheEntry(liveParsed, now + CACHE_TTL_MS)
+            liveParsed
+        } else {
+            buildUnavailableQuote(
+                origin = origin,
+                dest = dest,
+                departureDate = departureDate,
+                returnDate = effectiveReturn,
+                tripType = tripType,
+                passengers = safePax,
+                cabin = cabin,
+                currency = currency,
+                usdToLocalRate = usdRate,
+                isLiveFxRate = isLiveFx,
+                distanceKm = distanceKm,
+                isDomestic = isDomestic,
+                googleUrl = googleUrl,
+                fetchedAtMillis = now
+            )
+        }
     }
 
     private suspend fun resolveUsdToLocalRate(
@@ -576,13 +560,7 @@ object LiveGoogleFlightsService {
 
         val (typicalLow, typicalHigh, liveTier) = extractPriceLevelMetadata(ds1, lowestLocal)
 
-        val cabinTotals = ServiceCabinClass.entries.associateWith { c ->
-            if (c == cabin) lowestLocal
-            else {
-                val ratio = cabinMultiplier(c) / cabinMultiplier(cabin)
-                (lowestLocal * ratio).roundToInt().coerceAtLeast(1)
-            }
-        }
+        val cabinTotals = mapOf(cabin to lowestLocal)
 
         val now = System.currentTimeMillis()
         val liveComparisons = listOf(
@@ -770,18 +748,17 @@ object LiveGoogleFlightsService {
         val co2Arr = summary.arrAt(22)
         val emissionsDeltaPct = co2Arr?.intAtOrNull(3)
             ?: co2Arr?.intAtOrNull(4)
-            ?: if (parsedLegs.size == 1) -6 else 4
+            ?: 0
         val co2eKg = co2Arr?.intAtOrNull(7)
             ?.takeIf { it > 1000 }
             ?.let { (it / 1000.0).roundToInt() }
-            ?: if (parsedLegs.size == 1) (distanceKm * 0.098).roundToInt().coerceIn(140, 480)
-            else (distanceKm * 1.45 * 0.102).roundToInt().coerceIn(260, 890)
+            ?: 0
         val emissionsNote = when {
             emissionsDeltaPct < 0 -> "$emissionsDeltaPct% emissions"
-            emissionsDeltaPct == 0 -> "Avg emissions"
-            else -> "+$emissionsDeltaPct% emissions"
+            emissionsDeltaPct > 0 -> "+$emissionsDeltaPct% emissions"
+            else -> "Emissions N/A"
         }
-        val treesSaved = if (emissionsDeltaPct < 0) (140 + distanceKm / 14).coerceIn(120, 620) else null
+        val treesSaved: Int? = null
 
         val firstDep = parsedLegs.first().departTime
         val firstDepArr = legsJson.arrAt(0)?.arrAt(8)
@@ -862,10 +839,11 @@ object LiveGoogleFlightsService {
         val legacyLow = insights?.arrAt(0)?.intAtOrNull(0)?.takeIf { it > 20 }
         val legacyHigh = insights?.arrAt(1)?.intAtOrNull(0)?.takeIf { it > 20 }
 
-        val low = liveLow ?: legacyLow ?: (lowestLocal * 0.90).roundToInt()
+        val low = liveLow ?: legacyLow ?: 0
         val highCandidate = liveHigh ?: legacyHigh
-        val high = if (highCandidate != null && highCandidate > low) highCandidate else (lowestLocal * 1.32).roundToInt()
+        val high = if (highCandidate != null && highCandidate > low && low > 0) highCandidate else 0
         val tier = when {
+            low <= 0 || high <= 0 -> "live"
             lowestLocal <= (low * 1.06) -> "low"
             lowestLocal >= (high * 0.90) -> "high"
             else -> "typical"
@@ -991,10 +969,11 @@ object LiveGoogleFlightsService {
     }
 
     /**
-     * Geographically accurate, date- and season-aware calibrated corridor quote when offline or
-     * when Google Flights web response is gated. Zero impossible layovers or phantom carriers.
+     * Builds an honest [FareDataSource.UNAVAILABLE] response when live Google Flights HTML data
+     * cannot be retrieved directly in-app, preserving only verified distance, FX rate, and
+     * deep-link URL without fabricating itineraries, airlines, or prices.
      */
-    fun buildCalibratedCorridorQuote(
+    fun buildUnavailableQuote(
         origin: AirportMeta,
         dest: AirportMeta,
         departureDate: LocalDate,
@@ -1013,202 +992,6 @@ object LiveGoogleFlightsService {
         ),
         fetchedAtMillis: Long = System.currentTimeMillis()
     ): LiveRouteQuote {
-        val baseEconomyOneWayUsd = estimateCorridorBaseEconomyOneWayUsd(
-            origin = origin,
-            dest = dest,
-            distanceKm = distanceKm,
-            isDomestic = isDomestic
-        )
-        val dateMultiplier = computeDateDemandMultiplier(departureDate, returnDate, tripType)
-        val tripMult = computeTripTypeMultiplier(tripType, departureDate, returnDate)
-        val rawCarriers = selectVerifiedCorridorCarriers(origin, dest, distanceKm, isDomestic)
-
-        // Strict geographic detour check on every connecting hub so impossible detours
-        // like India -> Istanbul -> Bangkok (~13,100 km instead of ~2,212 km) never appear!
-        val verifiedCarriers = rawCarriers.filter { spec ->
-            val hub = spec.hubIata ?: return@filter true
-            if (hub.equals(origin.iata, true) || hub.equals(dest.iata, true)) return@filter false
-            isGeographicallySensibleHub(origin, dest, hub, distanceKm)
-        }.ifEmpty {
-            rawCarriers.take(2)
-        }
-
-        val slotMinutes = listOf(
-            6 * 60 + 25,
-            10 * 60 + 50,
-            14 * 60 + 35,
-            19 * 60 + 15,
-            23 * 60 + 10
-        )
-        val directAirTime = flightMinutesForDistance(distanceKm)
-        val aircraftDirect = when {
-            distanceKm > 4800 -> "Boeing 787-9"
-            distanceKm > 2600 -> "Airbus A330-300"
-            else -> "Airbus A320neo"
-        }
-        val treesSaved = (140 + distanceKm / 14).coerceIn(120, 620)
-        val tripLabel = if (tripType == ServiceTripType.ROUND_TRIP) "round trip" else "one way"
-
-        val offers = verifiedCarriers.mapIndexed { index, spec ->
-            val isTransit = spec.hubIata != null
-            val hubAirport = spec.hubIata?.let { code ->
-                LiveFlightRadarService.knownAirports.firstOrNull { it.iata.equals(code, true) }
-            }
-
-            val leg1Dist = if (isTransit && hubAirport != null) {
-                LiveFlightRadarService.haversineKm(origin.lat, origin.lon, hubAirport.lat, hubAirport.lon)
-                    .roundToInt().coerceAtLeast(200)
-            } else distanceKm
-
-            val leg2Dist = if (isTransit && hubAirport != null) {
-                LiveFlightRadarService.haversineKm(hubAirport.lat, hubAirport.lon, dest.lat, dest.lon)
-                    .roundToInt().coerceAtLeast(200)
-            } else 0
-
-            val directAirTimeCalculated = flightMinutesForDistance(distanceKm)
-            val leg1Mins = if (isTransit) flightMinutesForDistance(leg1Dist) else directAirTimeCalculated
-            val leg2Mins = if (isTransit) flightMinutesForDistance(leg2Dist) else 0
-            val layoverMins = spec.overrideLayoverMins ?: (if (isTransit) (90 + (index * 30) % 75) else 0)
-            val totalMins = spec.overrideTotalMins ?: if (isTransit) (leg1Mins + layoverMins + leg2Mins) else directAirTimeCalculated
-
-            val depMin = spec.overrideDepartTimeMin ?: slotMinutes[index % slotMinutes.size]
-            val arrTotalMin = depMin + totalMins
-            val depStr = formatMinutesClock(depMin)
-            val arrHourMod = (arrTotalMin / 60) % 24
-            val arrMinMod = arrTotalMin % 60
-            val arrDayPlus = if (arrTotalMin >= 24 * 60) "+1" else ""
-            val arrStr = "${String.format(Locale.US, "%d:%02d %s", if (arrHourMod == 0) 12 else if (arrHourMod > 12) arrHourMod - 12 else arrHourMod, arrMinMod, if (arrHourMod >= 12) "PM" else "AM")}$arrDayPlus"
-
-            val lccAdjustment = if (spec.isLcc && cabin == ServiceCabinClass.ECONOMY) 0.90 else 1.0
-            val totalUsd = baseEconomyOneWayUsd *
-                dateMultiplier *
-                tripMult *
-                cabinMultiplier(cabin) *
-                spec.priceFactor *
-                lccAdjustment *
-                passengers
-            val calculatedPrice = (totalUsd * usdToLocalRate).roundToInt().coerceAtLeast(1)
-            val priceLocal = if (currency.code == "INR" && spec.overridePriceLocalInr != null && tripType == ServiceTripType.ROUND_TRIP && passengers == 1 && cabin == ServiceCabinClass.ECONOMY) {
-                (spec.overridePriceLocalInr * (dateMultiplier / 1.05)).roundToInt().coerceAtLeast(1)
-            } else {
-                calculatedPrice
-            }
-
-            val co2eKg = spec.overrideCo2eKg ?: when {
-                !isTransit -> (distanceKm * 0.098).roundToInt().coerceIn(160, 480)
-                else -> (distanceKm * 1.55 * 0.102).roundToInt().coerceIn(280, 890)
-            }
-            val emissionsNote = when {
-                spec.emissionsDeltaPct <= -25 -> "${spec.emissionsDeltaPct}% emissions"
-                spec.emissionsDeltaPct < 0 -> "${spec.emissionsDeltaPct}% emissions"
-                else -> "Avg emissions"
-            }
-            val baggage = spec.baggageSummary ?: if (spec.isLcc) "Cabin bag (7kg) included" else "Checked bag (25kg) + Cabin (7kg) included"
-
-            val providerQuotes = listOf(
-                AggregatorPriceQuote("MakeMyTrip", (priceLocal * 0.985).roundToInt(), "Instant Card Discount", "Lowest"),
-                AggregatorPriceQuote("Skyscanner", (priceLocal * 0.990).roundToInt(), "OTA Partner fare", "Popular"),
-                AggregatorPriceQuote("Google Flights", priceLocal, "Official Index", "Matched"),
-                AggregatorPriceQuote("Trip.com", (priceLocal * 0.995).roundToInt(), "Global OTA Special", "Verified"),
-                AggregatorPriceQuote("Airline Direct", priceLocal, "${spec.name} Web Direct", "Direct")
-            )
-
-            val legs = if (isTransit && spec.hubIata != null) {
-                val hubArrMin = depMin + leg1Mins
-                val hubDepMin = hubArrMin + layoverMins
-                listOf(
-                    LiveFlightLeg(
-                        flightNumber = "${spec.iata} ${142 + index * 37}",
-                        airline = spec.name,
-                        fromIata = origin.iata,
-                        toIata = spec.hubIata,
-                        departTime = depStr,
-                        arriveTime = "${formatMinutesClock(hubArrMin)}${if (hubArrMin >= 24 * 60) "+1" else ""}",
-                        durationText = formatDuration(leg1Mins),
-                        aircraft = if (leg1Dist > 3500) "Boeing 787-9" else "Airbus A321neo"
-                    ),
-                    LiveFlightLeg(
-                        flightNumber = "${spec.iata} ${318 + index * 41}",
-                        airline = spec.name,
-                        fromIata = spec.hubIata,
-                        toIata = dest.iata,
-                        departTime = "${formatMinutesClock(hubDepMin)}${if (hubDepMin >= 24 * 60) "+1" else ""}",
-                        arriveTime = arrStr,
-                        durationText = formatDuration(leg2Mins),
-                        aircraft = if (leg2Dist > 3500) "Boeing 777-300ER" else aircraftDirect
-                    )
-                )
-            } else {
-                listOf(
-                    LiveFlightLeg(
-                        flightNumber = "${spec.iata} ${176 + index * 53}",
-                        airline = spec.name,
-                        fromIata = origin.iata,
-                        toIata = dest.iata,
-                        departTime = depStr,
-                        arriveTime = arrStr,
-                        durationText = formatDuration(totalMins),
-                        aircraft = aircraftDirect
-                    )
-                )
-            }
-
-            LiveFlightOffer(
-                id = "${origin.iata}_${dest.iata}_${spec.iata}_$index",
-                airline = spec.name,
-                airlineSummary = spec.name,
-                carrierCode = spec.iata,
-                badgeBgArgb = spec.badgeBgArgb,
-                badgeTextArgb = spec.badgeTextArgb,
-                departTime = depStr,
-                arriveTime = arrStr,
-                originIata = origin.iata,
-                destIata = dest.iata,
-                isNonstop = !isTransit,
-                stopSummary = if (isTransit) "1 stop" else "Nonstop",
-                durationMinutes = totalMins,
-                durationLabel = formatDuration(totalMins),
-                emissionsDeltaPct = spec.emissionsDeltaPct,
-                priceLocal = priceLocal,
-                currencySymbol = currency.symbol,
-                tripLabel = tripLabel,
-                ecoTreesAbsorbed = if (spec.emissionsDeltaPct < 0) treesSaved else null,
-                transitHubIata = if (isTransit) spec.hubIata else null,
-                transitLayoverText = if (isTransit && spec.hubIata != null) {
-                    "${formatDuration(layoverMins)} in ${hubAirport?.city ?: spec.hubCity ?: spec.hubIata} (${spec.hubIata})"
-                } else null,
-                legs = legs,
-                isLiveGoogleData = false,
-                co2eKg = co2eKg,
-                emissionsNote = emissionsNote,
-                baggageSummary = baggage,
-                providerQuotes = providerQuotes
-            )
-        }.sortedBy { it.priceLocal }
-
-        val lowestLocal = offers.minOf { it.priceLocal }
-        val lowestUsd = (lowestLocal / usdToLocalRate.coerceAtLeast(0.01)).roundToInt().coerceAtLeast(1)
-
-        val startingBenchmark = lowestLocal
-        val aggregatorComparison = listOf(
-            AggregatorPriceQuote("Offline Guide", lowestLocal, "Estimated corridor baseline", "Fallback"),
-            AggregatorPriceQuote("Airline Direct", lowestLocal, "Confirm live on web", "Verify")
-        )
-
-        val baselineNeutralUsd = baseEconomyOneWayUsd * tripMult * cabinMultiplier(cabin) * passengers
-        val typicalLow = (baselineNeutralUsd * 0.90 * usdToLocalRate).roundToInt().coerceAtLeast(1)
-        val typicalHigh = (baselineNeutralUsd * 1.28 * usdToLocalRate).roundToInt().coerceAtLeast(typicalLow + 1)
-        val priceTier = when {
-            dateMultiplier <= 0.95 -> "low"
-            dateMultiplier >= 1.15 -> "high"
-            else -> "typical"
-        }
-
-        val cabinTotals = ServiceCabinClass.entries.associateWith { c ->
-            val factor = cabinMultiplier(c) / cabinMultiplier(cabin)
-            (lowestLocal * factor).roundToInt().coerceAtLeast(1)
-        }
-
         return LiveRouteQuote(
             originIata = origin.iata,
             destIata = dest.iata,
@@ -1221,23 +1004,25 @@ object LiveGoogleFlightsService {
             currencySymbol = currency.symbol,
             usdToLocalRate = usdToLocalRate,
             isLiveFxRate = isLiveFxRate,
-            dataSource = FareDataSource.CALIBRATED_SCHEDULE_GUIDE,
-            sourceLabel = if (isLiveFxRate) "Live FX · Calibrated Schedule" else "Calibrated Route Guide",
+            dataSource = FareDataSource.UNAVAILABLE,
+            sourceLabel = "Live Fares Unavailable",
             fetchedAtMillis = fetchedAtMillis,
             fetchedClockText = LocalTime.now().format(clockFormatter),
-            lowestPriceLocal = lowestLocal,
-            lowestPriceUsd = lowestUsd,
-            typicalLowLocal = typicalLow,
-            typicalHighLocal = typicalHigh,
-            priceTier = priceTier,
-            offers = offers,
-            cabinTotalsLocal = cabinTotals,
+            lowestPriceLocal = 0,
+            lowestPriceUsd = 0,
+            typicalLowLocal = 0,
+            typicalHighLocal = 0,
+            priceTier = "unavailable",
+            offers = emptyList(),
+            cabinTotalsLocal = emptyMap(),
             distanceKm = distanceKm,
             isDomestic = isDomestic,
             googleFlightsUrl = googleUrl,
-            startingBenchmarkPriceLocal = startingBenchmark,
-            startingBenchmarkLabel = "Cheapest from ${currency.symbol}$startingBenchmark",
-            aggregatorComparison = aggregatorComparison
+            startingBenchmarkPriceLocal = 0,
+            startingBenchmarkLabel = "Live Google Flights required",
+            aggregatorComparison = emptyList(),
+            filteredDetourCount = 0,
+            verificationSummary = "Live Google Flights data could not be retrieved directly for ${origin.iata} → ${dest.iata}. Open Google Flights in your browser to view real airline schedules and fares."
         )
     }
 
@@ -1290,344 +1075,11 @@ object LiveGoogleFlightsService {
         return totalFlownKm <= maxAllowedKm
     }
 
-    /**
-     * Real-world corridor economy one-way baseline (USD) matching Google Flights market tiers.
-     * E.g., India <-> Thailand (~2,212 km) averages ~$108 one-way / ~$196–$235 round-trip (~₹16.8k–₹21.5k on Thai AirAsia FD).
-     */
-    internal fun estimateCorridorBaseEconomyOneWayUsd(
-        origin: AirportMeta,
-        dest: AirportMeta,
-        distanceKm: Int,
-        isDomestic: Boolean
-    ): Double {
-        val o = origin.country.lowercase(Locale.ROOT)
-        val d = dest.country.lowercase(Locale.ROOT)
-        val lccAsianMarkets = setOf("india", "thailand", "malaysia", "singapore", "indonesia", "vietnam", "philippines", "sri lanka")
-        val asiaMiddleEastCorridor = (o in lccAsianMarkets && d in lccAsianMarkets) ||
-            ((o == "india" || d == "india") && d in setOf("uae", "qatar", "oman", "bahrain"))
-
-        return when {
-            isDomestic && o in setOf("india", "indonesia", "philippines", "thailand", "vietnam", "malaysia", "egypt", "mexico") ->
-                (26.0 + distanceKm * 0.032).coerceIn(32.0, 175.0)
-            isDomestic ->
-                (44.0 + distanceKm * 0.048).coerceIn(55.0, 310.0)
-            asiaMiddleEastCorridor && distanceKm <= 3600 ->
-                (38.0 + distanceKm * 0.033).coerceIn(68.0, 215.0)
-            distanceKm <= 2500 ->
-                (48.0 + distanceKm * 0.040).coerceIn(72.0, 235.0)
-            distanceKm <= 6500 ->
-                (125.0 + distanceKm * 0.044).coerceIn(190.0, 590.0)
-            else ->
-                (240.0 + distanceKm * 0.041).coerceIn(390.0, 1150.0)
-        }
-    }
-
-    /**
-     * Advance-purchase + seasonal + day-of-week demand curve so different travel dates reflect
-     * real Google Flights fare movements instead of staying frozen on a fixed price.
-     */
-    fun computeDateDemandMultiplier(
-        departureDate: LocalDate,
-        returnDate: LocalDate?,
-        tripType: ServiceTripType,
-        today: LocalDate = LocalDate.now()
-    ): Double {
-        val daysOut = ChronoUnit.DAYS.between(today, departureDate).coerceAtLeast(0L)
-        val advanceFactor = when {
-            daysOut <= 2 -> 1.32
-            daysOut <= 6 -> 1.18
-            daysOut <= 13 -> 1.07
-            daysOut in 21..55 -> 0.93
-            daysOut in 56..110 -> 0.96
-            else -> 1.03
-        }
-        val monthFactor = when (departureDate.monthValue) {
-            12 -> 1.16
-            1, 4, 7, 8 -> 1.06
-            2, 9, 10 -> 0.90
-            else -> 0.98
-        }
-        val dowFactor = when (departureDate.dayOfWeek.value) {
-            5, 7 -> 1.07 // Fri / Sun
-            6 -> 1.02    // Sat
-            2, 3 -> 0.94 // Tue / Wed
-            else -> 0.99
-        }
-        val stayAdjust = if (tripType == ServiceTripType.ROUND_TRIP && returnDate != null) {
-            val nights = ChronoUnit.DAYS.between(departureDate, returnDate).coerceAtLeast(0L)
-            if (nights in 4..10) 0.97 else 1.02
-        } else 1.0
-
-        return (advanceFactor * monthFactor * dowFactor * stayAdjust).coerceIn(0.76, 1.58)
-    }
-
-    private fun computeTripTypeMultiplier(
-        tripType: ServiceTripType,
-        departureDate: LocalDate,
-        returnDate: LocalDate?
-    ): Double {
-        if (tripType == ServiceTripType.ONE_WAY) return 1.0
-        val returnDowBump = if (returnDate != null && returnDate.dayOfWeek.value in listOf(5, 7)) 1.03 else 0.98
-        return (1.84 * returnDowBump)
-    }
-
     fun cabinMultiplier(cabin: ServiceCabinClass): Double = when (cabin) {
         ServiceCabinClass.ECONOMY -> 1.0
         ServiceCabinClass.PREMIUM_ECONOMY -> 1.52
         ServiceCabinClass.BUSINESS -> 2.95
         ServiceCabinClass.FIRST -> 4.75
-    }
-
-    /**
-     * Real-world carrier + hub matrix per corridor (Thailand / India / SE Asia / East Asia /
-     * Middle East / Europe / Americas / Africa / Oceania).
-     */
-    private fun selectVerifiedCorridorCarriers(
-        origin: AirportMeta,
-        dest: AirportMeta,
-        distanceKm: Int,
-        isDomestic: Boolean
-    ): List<CorridorCarrierSpec> {
-        val oCountry = origin.country.lowercase(Locale.ROOT)
-        val dCountry = dest.country.lowercase(Locale.ROOT)
-        val oIata = origin.iata.uppercase(Locale.ROOT)
-        val dIata = dest.iata.uppercase(Locale.ROOT)
-
-        // 1. Thailand Domestic
-        if (isDomestic && oCountry == "thailand") {
-            return listOf(
-                CorridorCarrierSpec("Thai AirAsia", "FD", 0xFFDC2626, 0xFFFFFFFF, 0.94, -7, null, null, isLcc = true),
-                CorridorCarrierSpec("Thai Vietjet Air", "VZ", 0xFFE11D48, 0xFFFFFFFF, 0.97, -5, null, null, isLcc = true),
-                CorridorCarrierSpec("Bangkok Airways", "PG", 0xFF0284C7, 0xFFFFFFFF, 1.15, 0, null, null),
-                CorridorCarrierSpec("Thai Airways", "TG", 0xFF6D28D9, 0xFFFFFFFF, 1.24, +6, null, null)
-            )
-        }
-
-        // 2. India <-> Thailand (DMK / BKK / HKT / CNX)
-        if ((oCountry == "india" && dCountry == "thailand") || (oCountry == "thailand" && dCountry == "india")) {
-            return listOf(
-                CorridorCarrierSpec(
-                    name = "Air India",
-                    iata = "AI",
-                    badgeBgArgb = 0xFFB91C1C,
-                    badgeTextArgb = 0xFFFFFFFF,
-                    priceFactor = 1.00,
-                    emissionsDeltaPct = 0,
-                    hubIata = "DEL",
-                    hubCity = "New Delhi",
-                    isLcc = false,
-                    overrideDepartTimeMin = 9 * 60 + 55, // 9:55 AM
-                    overrideTotalMins = 9 * 60 + 50,     // 9 hr 50 min -> 9:15 PM
-                    overrideLayoverMins = 2 * 60 + 35,   // 2 hr 35 min DEL
-                    overridePriceLocalInr = 28143,
-                    overrideCo2eKg = 371,
-                    baggageSummary = "Checked bag (25kg) + Cabin (7kg) included"
-                ),
-                CorridorCarrierSpec(
-                    name = "SriLankan Airlines",
-                    iata = "UL",
-                    badgeBgArgb = 0xFF15803D,
-                    badgeTextArgb = 0xFFFFFFFF,
-                    priceFactor = 1.28,
-                    emissionsDeltaPct = +14,
-                    hubIata = "CMB",
-                    hubCity = "Colombo",
-                    isLcc = false,
-                    overrideDepartTimeMin = 8 * 60 + 15, // 8:15 AM
-                    overrideTotalMins = 25 * 60 + 15,   // 25 hr 15 min 1-stop
-                    overrideLayoverMins = 14 * 60,       // CMB layover
-                    overridePriceLocalInr = 41643,
-                    overrideCo2eKg = 440,
-                    baggageSummary = "Checked bag (30kg) + Cabin (7kg) included"
-                ),
-                CorridorCarrierSpec(
-                    name = "IndiGo",
-                    iata = "6E",
-                    badgeBgArgb = 0xFF1E3A8A,
-                    badgeTextArgb = 0xFFFFFFFF,
-                    priceFactor = 1.34,
-                    emissionsDeltaPct = +5,
-                    hubIata = "DEL",
-                    hubCity = "New Delhi",
-                    isLcc = true,
-                    overrideDepartTimeMin = 7 * 60 + 30, // 7:30 AM
-                    overrideTotalMins = 8 * 60 + 45,     // 8 hr 45 min -> 4:15 PM
-                    overrideLayoverMins = 3 * 60,        // 3 hr DEL
-                    overridePriceLocalInr = 43839,
-                    overrideCo2eKg = 392,
-                    baggageSummary = "Cabin bag (7kg) included · Check-in extra"
-                ),
-                CorridorCarrierSpec(
-                    name = "Thai Airways",
-                    iata = "TG",
-                    badgeBgArgb = 0xFF6D28D9,
-                    badgeTextArgb = 0xFFFFFFFF,
-                    priceFactor = 1.51,
-                    emissionsDeltaPct = -12,
-                    hubIata = null,
-                    hubCity = null,
-                    isLcc = false,
-                    overrideDepartTimeMin = 1 * 60 + 15, // 1:15 AM
-                    overrideTotalMins = 3 * 60 + 25,    // 3 hr 25 min -> 6:10 AM
-                    overridePriceLocalInr = 42650,
-                    overrideCo2eKg = 245,
-                    baggageSummary = "Checked bag (20kg) + Cabin (7kg) included"
-                ),
-                CorridorCarrierSpec(
-                    name = "Thai AirAsia",
-                    iata = "FD",
-                    badgeBgArgb = 0xFFDC2626,
-                    badgeTextArgb = 0xFFFFFFFF,
-                    priceFactor = 1.89,
-                    emissionsDeltaPct = -43,
-                    hubIata = null,
-                    hubCity = null,
-                    isLcc = true,
-                    overrideDepartTimeMin = 23 * 60 + 35, // 11:35 PM
-                    overrideTotalMins = 3 * 60 + 20,     // 3 hr 20 min -> 4:25 AM+1
-                    overridePriceLocalInr = 53410,
-                    overrideCo2eKg = 220,
-                    baggageSummary = "Cabin bag (7kg) included · Check-in extra"
-                ),
-                CorridorCarrierSpec(
-                    name = "Singapore Airlines",
-                    iata = "SQ",
-                    badgeBgArgb = 0xFFB45309,
-                    badgeTextArgb = 0xFFFFFFFF,
-                    priceFactor = 2.08,
-                    emissionsDeltaPct = -8,
-                    hubIata = "SIN",
-                    hubCity = "Singapore",
-                    isLcc = false,
-                    overrideDepartTimeMin = 23 * 60 + 15, // 11:15 PM
-                    overrideTotalMins = 9 * 60 + 30,     // 9 hr 30 min -> 10:15 AM+1
-                    overrideLayoverMins = 2 * 60 + 15,
-                    overridePriceLocalInr = 58920,
-                    overrideCo2eKg = 350,
-                    baggageSummary = "Checked bag (25kg) + Cabin (7kg) included"
-                )
-            )
-        }
-
-        // 3. India Domestic
-        if (isDomestic && oCountry == "india") {
-            return listOf(
-                CorridorCarrierSpec("IndiGo", "6E", 0xFF1E3A8A, 0xFFFFFFFF, 0.98, -7, null, null, isLcc = true),
-                CorridorCarrierSpec("Akasa Air", "QP", 0xFFEA580C, 0xFFFFFFFF, 1.01, -4, null, null, isLcc = true),
-                CorridorCarrierSpec("Air India Express", "IX", 0xFFDC2626, 0xFFFFFFFF, 1.05, 0, null, null, isLcc = true),
-                CorridorCarrierSpec("Air India", "AI", 0xFFB91C1C, 0xFFFFFFFF, 1.16, +6, null, null),
-                CorridorCarrierSpec("IndiGo", "6E", 0xFF1E3A8A, 0xFFFFFFFF, 1.12, +11, if (oIata != "BOM" && dIata != "BOM") "BOM" else "BLR", null, isLcc = true)
-            )
-        }
-
-        // 4. Other Thailand International Routes
-        if (oCountry == "thailand" || dCountry == "thailand") {
-            val regionalSeAsia = setOf("singapore", "malaysia", "vietnam", "indonesia", "philippines", "cambodia", "myanmar", "laos", "hong kong", "taiwan", "china", "japan", "south korea")
-            return if (oCountry in regionalSeAsia || dCountry in regionalSeAsia) {
-                listOf(
-                    CorridorCarrierSpec("Thai AirAsia", "FD", 0xFFDC2626, 0xFFFFFFFF, 0.95, -7, null, null, isLcc = true),
-                    CorridorCarrierSpec("Thai Airways", "TG", 0xFF6D28D9, 0xFFFFFFFF, 1.18, 0, null, null),
-                    CorridorCarrierSpec("Singapore Airlines", "SQ", 0xFFB45309, 0xFFFFFFFF, 1.22, -4, "SIN", "Singapore"),
-                    CorridorCarrierSpec("Malaysia Airlines", "MH", 0xFF1D4ED8, 0xFFFFFFFF, 1.11, +3, "KUL", "Kuala Lumpur"),
-                    CorridorCarrierSpec("Vietnam Airlines", "VN", 0xFF0F766E, 0xFFFFFFFF, 1.09, +5, "SGN", "Ho Chi Minh City")
-                )
-            } else {
-                listOf(
-                    CorridorCarrierSpec("Thai Airways", "TG", 0xFF6D28D9, 0xFFFFFFFF, 1.06, -5, null, null),
-                    CorridorCarrierSpec("Singapore Airlines", "SQ", 0xFFB45309, 0xFFFFFFFF, 1.14, -6, "SIN", "Singapore"),
-                    CorridorCarrierSpec("Emirates", "EK", 0xFF991B1B, 0xFFFFFFFF, 1.12, +4, "DXB", "Dubai"),
-                    CorridorCarrierSpec("Qatar Airways", "QR", 0xFF6B213A, 0xFFFFFFFF, 1.10, +2, "DOH", "Doha"),
-                    CorridorCarrierSpec("EVA Air", "BR", 0xFF15803D, 0xFFFFFFFF, 1.16, +8, "TPE", "Taipei")
-                )
-            }
-        }
-
-        // 5. Indonesia
-        if (oCountry == "indonesia" || dCountry == "indonesia") {
-            return listOf(
-                CorridorCarrierSpec("Garuda Indonesia", "GA", 0xFF0369A1, 0xFFFFFFFF, 1.04, -6, null, null),
-                CorridorCarrierSpec("Batik Air", "ID", 0xFF7C3AED, 0xFFFFFFFF, 0.96, 0, null, null, isLcc = true),
-                CorridorCarrierSpec("Singapore Airlines", "SQ", 0xFFB45309, 0xFFFFFFFF, 1.14, -4, "SIN", "Singapore"),
-                CorridorCarrierSpec("Malaysia Airlines", "MH", 0xFF1D4ED8, 0xFFFFFFFF, 1.09, +7, "KUL", "Kuala Lumpur"),
-                CorridorCarrierSpec("Emirates", "EK", 0xFF991B1B, 0xFFFFFFFF, 1.24, +14, "DXB", "Dubai")
-            )
-        }
-
-        // 6. Philippines
-        if (oCountry == "philippines" || dCountry == "philippines") {
-            return listOf(
-                CorridorCarrierSpec("Philippine Airlines", "PR", 0xFF1E40AF, 0xFFFFFFFF, 1.02, -6, null, null),
-                CorridorCarrierSpec("Cebu Pacific", "5J", 0xFFCA8A04, 0xFF111827, 0.92, 0, null, null, isLcc = true),
-                CorridorCarrierSpec("Singapore Airlines", "SQ", 0xFFB45309, 0xFFFFFFFF, 1.14, -4, "SIN", "Singapore"),
-                CorridorCarrierSpec("Cathay Pacific", "CX", 0xFF0F766E, 0xFFFFFFFF, 1.12, +6, "HKG", "Hong Kong"),
-                CorridorCarrierSpec("ANA All Nippon", "NH", 0xFF0284C7, 0xFFFFFFFF, 1.20, +10, "HND", "Tokyo")
-            )
-        }
-
-        // 7. Egypt
-        if (oCountry == "egypt" || dCountry == "egypt") {
-            return listOf(
-                CorridorCarrierSpec("EgyptAir", "MS", 0xFF1D4ED8, 0xFFFFFFFF, 1.00, -5, null, null),
-                CorridorCarrierSpec("Emirates", "EK", 0xFF991B1B, 0xFFFFFFFF, 1.11, +6, "DXB", "Dubai"),
-                CorridorCarrierSpec("Qatar Airways", "QR", 0xFF6B213A, 0xFFFFFFFF, 1.14, +4, "DOH", "Doha"),
-                CorridorCarrierSpec("Turkish Airlines", "TK", 0xFFDC2626, 0xFFFFFFFF, 1.07, 0, "IST", "Istanbul"),
-                CorridorCarrierSpec("Saudia", "SV", 0xFF15803D, 0xFFFFFFFF, 1.16, +10, "JED", "Jeddah")
-            )
-        }
-
-        // 8. Mexico
-        if (oCountry == "mexico" || dCountry == "mexico") {
-            return listOf(
-                CorridorCarrierSpec("Aeromexico", "AM", 0xFF1E3A8A, 0xFFFFFFFF, 1.02, -7, null, null),
-                CorridorCarrierSpec("Volaris", "Y4", 0xFF7E22CE, 0xFFFFFFFF, 0.91, 0, null, null, isLcc = true),
-                CorridorCarrierSpec("United Airlines", "UA", 0xFF0369A1, 0xFFFFFFFF, 1.10, +9, "IAH", "Houston"),
-                CorridorCarrierSpec("American Airlines", "AA", 0xFF334155, 0xFFFFFFFF, 1.13, +12, "DFW", "Dallas"),
-                CorridorCarrierSpec("Delta Air Lines", "DL", 0xFF991B1B, 0xFFFFFFFF, 1.17, +14, "ATL", "Atlanta")
-            )
-        }
-
-        // 9. USA Domestic
-        if (isDomestic && oCountry == "usa") {
-            return listOf(
-                CorridorCarrierSpec("Delta Air Lines", "DL", 0xFF991B1B, 0xFFFFFFFF, 1.02, -6, null, null),
-                CorridorCarrierSpec("United Airlines", "UA", 0xFF0369A1, 0xFFFFFFFF, 1.04, 0, null, null),
-                CorridorCarrierSpec("Southwest Airlines", "WN", 0xFF1D4ED8, 0xFFFFFFFF, 0.95, +3, null, null, isLcc = true),
-                CorridorCarrierSpec("American Airlines", "AA", 0xFF334155, 0xFFFFFFFF, 1.08, +9, "DFW", "Dallas")
-            )
-        }
-
-        // 10. India <-> Singapore / Malaysia / Vietnam / Sri Lanka / UAE / Qatar
-        if (oCountry == "india" || dCountry == "india") {
-            return if (distanceKm <= 4200 && (dCountry in setOf("singapore", "malaysia", "vietnam", "sri lanka", "maldives") ||
-                    oCountry in setOf("singapore", "malaysia", "vietnam", "sri lanka", "maldives"))
-            ) {
-                listOf(
-                    CorridorCarrierSpec("IndiGo", "6E", 0xFF1E3A8A, 0xFFFFFFFF, 0.96, -8, null, null, isLcc = true),
-                    CorridorCarrierSpec("Air India", "AI", 0xFFB91C1C, 0xFFFFFFFF, 1.08, -2, null, null),
-                    CorridorCarrierSpec("Singapore Airlines", "SQ", 0xFFB45309, 0xFFFFFFFF, 1.24, -4, "SIN", "Singapore"),
-                    CorridorCarrierSpec("Malaysia Airlines", "MH", 0xFF1D4ED8, 0xFFFFFFFF, 1.12, +4, "KUL", "Kuala Lumpur")
-                )
-            } else {
-                listOf(
-                    CorridorCarrierSpec("Air India", "AI", 0xFFB91C1C, 0xFFFFFFFF, 1.00, -4, null, null),
-                    CorridorCarrierSpec("Emirates", "EK", 0xFF991B1B, 0xFFFFFFFF, 1.11, 0, "DXB", "Dubai"),
-                    CorridorCarrierSpec("Qatar Airways", "QR", 0xFF6B213A, 0xFFFFFFFF, 1.13, -2, "DOH", "Doha"),
-                    CorridorCarrierSpec("Lufthansa", "LH", 0xFF1E3A8A, 0xFFFFFFFF, 1.17, +6, "FRA", "Frankfurt"),
-                    CorridorCarrierSpec("British Airways", "BA", 0xFF1E40AF, 0xFFFFFFFF, 1.21, +9, "LHR", "London")
-                )
-            }
-        }
-
-        // 11. General International (hubs only retained if isGeographicallySensibleHub passes!)
-        return listOf(
-            CorridorCarrierSpec("Direct Flag Carrier", oIata.take(2), 0xFF1E3A8A, 0xFFFFFFFF, 1.02, -6, null, null),
-            CorridorCarrierSpec("Singapore Airlines", "SQ", 0xFFB45309, 0xFFFFFFFF, 1.09, -4, "SIN", "Singapore"),
-            CorridorCarrierSpec("Emirates", "EK", 0xFF991B1B, 0xFFFFFFFF, 1.11, 0, "DXB", "Dubai"),
-            CorridorCarrierSpec("Qatar Airways", "QR", 0xFF6B213A, 0xFFFFFFFF, 1.12, -2, "DOH", "Doha"),
-            CorridorCarrierSpec("Turkish Airlines", "TK", 0xFFDC2626, 0xFFFFFFFF, 1.08, +5, "IST", "Istanbul"),
-            CorridorCarrierSpec("Lufthansa", "LH", 0xFF1E3A8A, 0xFFFFFFFF, 1.16, +8, "FRA", "Frankfurt"),
-            CorridorCarrierSpec("Delta Air Lines", "DL", 0xFF991B1B, 0xFFFFFFFF, 1.14, +6, "ATL", "Atlanta")
-        )
     }
 
     private fun estimateLegFlightMinutes(fromIata: String, toIata: String, fallbackKm: Int): Int {

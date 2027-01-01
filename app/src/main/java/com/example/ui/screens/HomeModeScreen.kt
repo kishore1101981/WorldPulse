@@ -431,18 +431,39 @@ fun HomeModeScreen(
 
             // 2. Hero Flight Radar HUD Card (natural compact height, zero scroll)
             if (AppMode.FLIGHTS.name !in hiddenSections) {
-                val originCity = featuredFlight?.route?.originCity?.takeIf { it.isNotBlank() }
-                    ?: activeOriginAirport?.city
-                    ?: radarSnap.nearestAirport.city
-                val originLat = featuredFlight?.route?.originLat ?: activeOriginAirport?.lat ?: radarSnap.nearestAirport.lat
-                val originLon = featuredFlight?.route?.originLon ?: activeOriginAirport?.lon ?: radarSnap.nearestAirport.lon
-                val destLat = featuredFlight?.route?.destinationLat ?: activeDestAirport?.lat ?: radarSnap.nearestAirport.lat
-                val destLon = featuredFlight?.route?.destinationLon ?: activeDestAirport?.lon ?: radarSnap.nearestAirport.lon
-                val originZone = remember(originLat, originLon, originCity) {
-                    LocationTimeZoneResolver.fromCoordinates(originLat, originLon, originCity).zoneId
+                val activeRoute = featuredFlight?.route
+                val hasLiveRoute = featuredFlight != null && activeRoute != null
+                val heroOriginIata = if (hasLiveRoute) {
+                    activeRoute!!.originIata.ifBlank { radarSnap.nearestAirport.iata }
+                } else {
+                    radarSnap.nearestAirport.iata
                 }
-                val destZone = remember(destLat, destLon, activeDestCity) {
-                    LocationTimeZoneResolver.fromCoordinates(destLat, destLon, activeDestCity).zoneId
+                val heroOriginCity = if (hasLiveRoute) {
+                    activeRoute!!.originCity.ifBlank { activeOriginAirport?.city ?: radarSnap.nearestAirport.city }
+                } else {
+                    radarSnap.nearestAirport.city
+                }
+                val heroDestIata = when {
+                    hasLiveRoute -> activeRoute!!.destinationIata.ifBlank { "—" }
+                    featuredFlight != null -> featuredFlight.iataCode.ifBlank { featuredFlight.callsign }
+                    else -> "RADAR"
+                }
+                val heroDestCity = when {
+                    hasLiveRoute -> activeRoute!!.destinationCity.ifBlank { activeDestCity }
+                    featuredFlight != null -> featuredFlight.airline
+                    radarSnap.isLoading -> "Scanning sky…"
+                    else -> "Tap to track"
+                }
+
+                val originLat = activeRoute?.originLat ?: activeOriginAirport?.lat ?: radarSnap.nearestAirport.lat
+                val originLon = activeRoute?.originLon ?: activeOriginAirport?.lon ?: radarSnap.nearestAirport.lon
+                val destLat = activeRoute?.destinationLat ?: activeDestAirport?.lat ?: radarSnap.nearestAirport.lat
+                val destLon = activeRoute?.destinationLon ?: activeDestAirport?.lon ?: radarSnap.nearestAirport.lon
+                val originZone = remember(originLat, originLon, heroOriginCity) {
+                    LocationTimeZoneResolver.fromCoordinates(originLat, originLon, heroOriginCity).zoneId
+                }
+                val destZone = remember(destLat, destLon, heroDestCity) {
+                    LocationTimeZoneResolver.fromCoordinates(destLat, destLon, heroDestCity).zoneId
                 }
                 val dtFmt = remember { DateTimeFormatter.ofPattern("EEE, h:mm a", Locale.US) }
                 val etaFmt = remember { DateTimeFormatter.ofPattern("h:mm a", Locale.US) }
@@ -450,46 +471,66 @@ fun HomeModeScreen(
                 val originDt = remember(instant, originZone) { instant.atZone(originZone).format(dtFmt).uppercase(Locale.US) }
                 val destDt = remember(instant, destZone) { instant.atZone(destZone).format(dtFmt).uppercase(Locale.US) }
 
-                val progress = featuredFlight?.routeProgress()
-                val progressFraction = (progress?.fraction ?: when (featuredFlight?.status) {
-                    LiveFlightStatus.IN_AIR -> 0.56f
-                    LiveFlightStatus.ARRIVED -> 0.96f
-                    LiveFlightStatus.SCHEDULED -> 0.22f
-                    null -> 0.42f
-                }).coerceIn(0.18f, 0.96f)
+                val progress = if (hasLiveRoute) featuredFlight?.routeProgress() else null
+                val progressFraction = when {
+                    hasLiveRoute && progress != null -> progress.fraction.coerceIn(0.08f, 0.96f)
+                    hasLiveRoute && featuredFlight?.status == LiveFlightStatus.ARRIVED -> 0.96f
+                    hasLiveRoute && featuredFlight?.status == LiveFlightStatus.IN_AIR -> 0.50f
+                    else -> 0.08f
+                }
 
                 val scheduleTimes = remember(featuredFlight?.hex, featuredFlight?.route, currentMillis / 60_000L, radarSnap.distanceUnit) {
-                    featuredFlight?.computeScheduleTimes(
-                        nowMillis = currentMillis,
-                        fallbackAirport = radarSnap.nearestAirport,
-                        distanceUnit = radarSnap.distanceUnit
-                    )
+                    if (hasLiveRoute) {
+                        featuredFlight?.computeScheduleTimes(
+                            nowMillis = currentMillis,
+                            fallbackAirport = radarSnap.nearestAirport,
+                            distanceUnit = radarSnap.distanceUnit
+                        )
+                    } else null
                 }
 
                 val etaDisplay = when {
-                    scheduleTimes != null -> {
+                    hasLiveRoute && scheduleTimes != null -> {
                         val compact = scheduleTimes.estimatedArrivalCompact
                             .substringBefore(" (")
                             .trim()
-                        if (compact.isNotBlank() && compact != "—") "ETA $compact" else "ETA ${instant.atZone(destZone).format(etaFmt)}"
+                        if (compact.isNotBlank() && compact != "—") "EST. $compact" else "EST. ${instant.atZone(destZone).format(etaFmt)}"
                     }
-                    else -> "${instant.atZone(destZone).format(etaFmt)} LOCAL"
+                    featuredFlight != null -> featuredFlight.altitudeFeet?.let { if (it > 0) "$it FT" else "GROUND" } ?: "ADS-B"
+                    radarSnap.isLoading -> "SCANNING"
+                    else -> "${radarSnap.flights.size} LIVE"
                 }
 
-                val remainingCompact = remember(scheduleTimes, featuredFlight?.status) {
-                    val raw = scheduleTimes?.remainingDurationLabel.orEmpty()
-                    when {
-                        featuredFlight?.status == LiveFlightStatus.ARRIVED -> "ARRIVED"
-                        raw.contains("h") -> {
-                            val h = raw.substringBefore("h").trim()
-                            val m = raw.substringAfter("h").substringBefore("m").trim().padStart(2, '0')
-                            "-${h}H ${m}M"
+                val destSubLabel = when {
+                    hasLiveRoute -> "$heroDestCity Time"
+                    featuredFlight != null -> "${featuredFlight.distanceKm} km away"
+                    else -> "Nearby ADS-B"
+                }
+
+                val remainingCompact = remember(hasLiveRoute, scheduleTimes, featuredFlight, radarSnap.flights.size) {
+                    if (!hasLiveRoute) {
+                        if (featuredFlight != null) {
+                            featuredFlight.groundSpeedKmh?.let { "$it KM/H" } ?: "ADS-B"
+                        } else if (radarSnap.flights.isNotEmpty()) {
+                            "${radarSnap.flights.size} TRACKED"
+                        } else {
+                            "STANDBY"
                         }
-                        raw.contains("m") -> {
-                            val m = raw.substringBefore("m").trim().padStart(2, '0')
-                            "-0H ${m}M"
+                    } else {
+                        val raw = scheduleTimes?.remainingDurationLabel.orEmpty()
+                        when {
+                            featuredFlight?.status == LiveFlightStatus.ARRIVED -> "ARRIVED"
+                            raw.contains("h") -> {
+                                val h = raw.substringBefore("h").trim()
+                                val m = raw.substringAfter("h").substringBefore("m").trim().padStart(2, '0')
+                                "-${h}H ${m}M"
+                            }
+                            raw.contains("m") -> {
+                                val m = raw.substringBefore("m").trim().padStart(2, '0')
+                                "-0H ${m}M"
+                            }
+                            else -> "EST."
                         }
-                        else -> if (radarSnap.flights.isNotEmpty()) "${radarSnap.flights.size} LIVE" else "TRACK"
                     }
                 }
 
@@ -503,21 +544,24 @@ fun HomeModeScreen(
                 val statusHighlight = when {
                     liveWeatherSeverity == WorldPulseSeverity.DISRUPTION -> "WEATHER DISRUPTION"
                     liveWeatherSeverity == WorldPulseSeverity.ADVISORY -> "WEATHER ADVISORY"
-                    featuredFlight?.status == LiveFlightStatus.ARRIVED -> "LANDED · TAXIING"
-                    featuredFlight?.status == LiveFlightStatus.SCHEDULED -> "DEPARTING SOON"
-                    featuredFlight != null -> "${featuredFlight.callsign} · IN AIR"
-                    else -> "LIVE RADAR READY"
+                    hasLiveRoute && featuredFlight?.status == LiveFlightStatus.ARRIVED -> "LANDED · TAXIING"
+                    hasLiveRoute && featuredFlight?.status == LiveFlightStatus.SCHEDULED -> "DEPARTING SOON"
+                    hasLiveRoute && featuredFlight != null -> "${featuredFlight.callsign} · IN AIR"
+                    featuredFlight != null -> "${featuredFlight.callsign} · ROUTE UNLISTED"
+                    radarSnap.isLoading -> "SCANNING NEARBY SKIES"
+                    radarSnap.flights.isEmpty() -> "TAP TO SCAN RADAR"
+                    else -> "TAP TO SELECT FLIGHT"
                 }
 
                 FlightProgressHudCard(
-                    originIata = activeOriginIata,
-                    originCity = originCity,
+                    originIata = heroOriginIata,
+                    originCity = heroOriginCity,
                     originDateTime = originDt,
-                    destIata = activeDestIata,
-                    destCity = activeDestCity,
-                    destDateTime = destDt,
+                    destIata = heroDestIata,
+                    destCity = heroDestCity,
+                    destDateTime = if (hasLiveRoute) destDt else radarSnap.lastUpdatedText,
                     etaLabel = etaDisplay,
-                    destTimezoneLabel = "$activeDestCity Time",
+                    destTimezoneLabel = destSubLabel,
                     statusHighlightText = statusHighlight,
                     remainingLabel = remainingCompact,
                     progressFraction = progressFraction,
@@ -985,11 +1029,8 @@ private fun FlightsTelemetryBentoCard(
     val scheme = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     val chartPoints = remember(flights) {
-        if (flights.size >= 4) {
-            flights.take(8).map { ((it.altitudeFeet ?: 28_000).coerceIn(2_000, 42_000) / 42_000f).coerceIn(0.18f, 0.96f) }
-        } else {
-            listOf(0.22f, 0.48f, 0.40f, 0.72f, 0.56f, 0.86f, 0.64f, 0.44f)
-        }
+        flights.take(10)
+            .mapNotNull { it.altitudeFeet?.let { alt -> (alt.coerceIn(0, 45_000) / 45_000f).coerceIn(0.12f, 0.96f) } }
     }
 
     Surface(
@@ -1020,15 +1061,15 @@ private fun FlightsTelemetryBentoCard(
                 )
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = hudGold
+                    color = if (flights.isNotEmpty()) hudGold else hudCyan.copy(alpha = 0.20f)
                 ) {
                     Text(
-                        text = "LIVE",
+                        text = if (flights.isNotEmpty()) "LIVE" else "SCAN",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 10.sp
                         ),
-                        color = Color(0xFF090D16),
+                        color = if (flights.isNotEmpty()) Color(0xFF090D16) else hudCyan,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
@@ -1036,7 +1077,7 @@ private fun FlightsTelemetryBentoCard(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Glowing Gold -> Cyan altitude/flight activity curve (flexible height)
+            // Real ADS-B altitude telemetry curve when flights are tracked; flat baseline otherwise
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1045,45 +1086,56 @@ private fun FlightsTelemetryBentoCard(
             ) {
                 val w = size.width
                 val h = size.height
-                val stepX = w / (chartPoints.size - 1).coerceAtLeast(1)
-
-                val linePath = Path()
-                val fillPath = Path()
-                chartPoints.forEachIndexed { idx, value ->
-                    val x = idx * stepX
-                    val y = h - (value * h * 0.82f) - h * 0.08f
-                    if (idx == 0) {
-                        linePath.moveTo(x, y)
-                        fillPath.moveTo(x, h)
-                        fillPath.lineTo(x, y)
-                    } else {
-                        linePath.lineTo(x, y)
-                        fillPath.lineTo(x, y)
-                    }
-                    if (idx == chartPoints.lastIndex) {
-                        fillPath.lineTo(x, h)
-                        fillPath.close()
-                    }
-                }
-
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
-                        listOf(hudGold.copy(alpha = 0.42f), hudCyan.copy(alpha = 0.04f))
+                if (chartPoints.size < 2) {
+                    val midY = h * 0.55f
+                    drawLine(
+                        color = hudCyan.copy(alpha = 0.45f),
+                        start = Offset(0f, midY),
+                        end = Offset(w, midY),
+                        strokeWidth = 1.6.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
                     )
-                )
-                drawPath(
-                    path = linePath,
-                    brush = Brush.horizontalGradient(listOf(hudGold, hudCyan)),
-                    style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
+                } else {
+                    val stepX = w / (chartPoints.size - 1).coerceAtLeast(1)
 
-                val peakIdx = chartPoints.indices.maxByOrNull { chartPoints[it] } ?: 0
-                drawCircle(
-                    color = hudGold,
-                    radius = 4.dp.toPx(),
-                    center = Offset(peakIdx * stepX, h - (chartPoints[peakIdx] * h * 0.82f) - h * 0.08f)
-                )
+                    val linePath = Path()
+                    val fillPath = Path()
+                    chartPoints.forEachIndexed { idx, value ->
+                        val x = idx * stepX
+                        val y = h - (value * h * 0.82f) - h * 0.08f
+                        if (idx == 0) {
+                            linePath.moveTo(x, y)
+                            fillPath.moveTo(x, h)
+                            fillPath.lineTo(x, y)
+                        } else {
+                            linePath.lineTo(x, y)
+                            fillPath.lineTo(x, y)
+                        }
+                        if (idx == chartPoints.lastIndex) {
+                            fillPath.lineTo(x, h)
+                            fillPath.close()
+                        }
+                    }
+
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            listOf(hudGold.copy(alpha = 0.42f), hudCyan.copy(alpha = 0.04f))
+                        )
+                    )
+                    drawPath(
+                        path = linePath,
+                        brush = Brush.horizontalGradient(listOf(hudGold, hudCyan)),
+                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+
+                    val peakIdx = chartPoints.indices.maxByOrNull { chartPoints[it] } ?: 0
+                    drawCircle(
+                        color = hudGold,
+                        radius = 4.dp.toPx(),
+                        center = Offset(peakIdx * stepX, h - (chartPoints[peakIdx] * h * 0.82f) - h * 0.08f)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(2.dp))
@@ -1378,8 +1430,17 @@ private fun WorldClocksBentoCard(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Glowing cyan time-zone solar activity curve (flexible height)
-            val wave = remember { listOf(0.24f, 0.36f, 0.62f, 0.48f, 0.88f, 0.64f, 0.72f, 0.42f, 0.56f) }
+            // Live UTC 24h global solar phase curve across UTC-12..UTC+12
+            val utcZdt = remember(instant) { instant.atZone(ZoneId.of("UTC")) }
+            val utcHour = utcZdt.hour + utcZdt.minute / 60f
+            val wave = remember(utcHour) {
+                (0..12).map { step ->
+                    val offsetHours = -12f + step * 2f
+                    val localSolarHour = ((utcHour + offsetHours) % 24f + 24f) % 24f
+                    val angle = ((localSolarHour - 6f) / 24f) * (2f * PI.toFloat())
+                    (0.5f + 0.40f * sin(angle)).coerceIn(0.10f, 0.92f)
+                }
+            }
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1471,9 +1532,13 @@ private fun CurrencyPulseBentoCard(
         if (unitRate >= 100.0) String.format(Locale.US, "%.2f", unitRate)
         else String.format(Locale.US, "%.3f", unitRate)
     }
-    val fxTrend = remember(unitRate) {
-        val base = ((unitRate % 10.0) / 10.0).toFloat()
-        listOf(0.28f, 0.34f, 0.30f, 0.48f, 0.44f, 0.66f, 0.62f, (0.76f + base * 0.16f).coerceIn(0.6f, 0.94f))
+    val inverseStr = remember(unitRate) {
+        val inv = if (unitRate > 0.0001) 1.0 / unitRate else 0.0
+        when {
+            inv >= 100.0 -> String.format(Locale.US, "%.2f", inv)
+            inv >= 1.0 -> String.format(Locale.US, "%.3f", inv)
+            else -> String.format(Locale.US, "%.4f", inv)
+        }
     }
 
     Surface(
@@ -1532,6 +1597,13 @@ private fun CurrencyPulseBentoCard(
                     color = hudGold,
                     maxLines = 1
                 )
+                Text(
+                    text = "1 $homeCurrency = $inverseStr $foreignCurrency",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp).tabular(),
+                    color = hudCyan.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Box(
@@ -1546,21 +1618,14 @@ private fun CurrencyPulseBentoCard(
                         .padding(vertical = 8.dp)
                 ) {
                     val w = size.width
-                    val h = size.height
-                    val step = w / (fxTrend.size - 1)
-                    val line = Path()
-                    fxTrend.forEachIndexed { idx, v ->
-                        val x = idx * step
-                        val y = h - (v * h * 0.8f) - h * 0.1f
-                        if (idx == 0) line.moveTo(x, y) else line.lineTo(x, y)
-                    }
-                    drawPath(
-                        path = line,
-                        brush = Brush.horizontalGradient(listOf(hudCyan, hudGold)),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val midY = size.height * 0.45f
+                    drawLine(
+                        brush = Brush.horizontalGradient(listOf(hudCyan.copy(alpha = 0.45f), hudGold.copy(alpha = 0.45f))),
+                        start = Offset(0f, midY),
+                        end = Offset(w, midY),
+                        strokeWidth = 1.6.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
                     )
-                    val endY = h - (fxTrend.last() * h * 0.8f) - h * 0.1f
-                    drawCircle(color = hudGold, radius = 3.5.dp.toPx(), center = Offset(w, endY))
                 }
 
                 IconButton(
