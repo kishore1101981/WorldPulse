@@ -772,7 +772,7 @@ fun GoogleFlightsSearchPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                DistortionWaveButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (destinationAirport != null) {
@@ -791,7 +791,9 @@ fun GoogleFlightsSearchPanel(
                     modifier = Modifier
                         .weight(1.25f)
                         .height(48.dp)
-                        .testTag("flight_explore_google_button")
+                        .testTag("flight_explore_google_button"),
+                    primaryWaveColor = MaterialTheme.colorScheme.tertiary,
+                    secondaryWaveColor = Color.White
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Search,

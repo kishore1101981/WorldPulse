@@ -90,6 +90,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.remote.AirportMeta
 import com.example.data.remote.FareDataSource
+import com.example.data.remote.LiveFlightLeg
+import com.example.data.remote.LiveFlightOffer
 import com.example.data.remote.LiveFlightRadarService
 import com.example.data.remote.LiveGoogleFlightsService
 import com.example.data.remote.LiveRouteQuote
@@ -1032,16 +1034,50 @@ fun InAppFlightResultsDialog(
                                 }
                             } else {
                                 itemsIndexed(visibleFlights, key = { _, it -> it.id }) { index, flight ->
-                                    val isExpanded = expandedFlightId == flight.id
-                                    InAppFlightOptionCard(
-                                        flight = flight,
-                                        isBestEcoRow = index == 0 && flight.ecoTreesAbsorbed != null,
-                                        isExpanded = isExpanded,
-                                        onToggleExpand = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            expandedFlightId = if (isExpanded) null else flight.id
+                                    val isSelected = expandedFlightId == flight.id
+                                    val rawOffer = quote?.offers?.firstOrNull { it.id == flight.id } ?: LiveFlightOffer(
+                                        id = flight.id,
+                                        airline = flight.airline,
+                                        airlineSummary = flight.airlineSummary,
+                                        carrierCode = flight.carrierCode,
+                                        badgeBgArgb = flight.badgeBg.hashCode().toLong(),
+                                        badgeTextArgb = flight.badgeText.hashCode().toLong(),
+                                        departTime = flight.departTime,
+                                        arriveTime = flight.arriveTime,
+                                        originIata = flight.originIata,
+                                        destIata = flight.destIata,
+                                        isNonstop = flight.isNonstop,
+                                        stopSummary = flight.stopSummary,
+                                        durationMinutes = flight.durationMinutes,
+                                        durationLabel = flight.durationLabel,
+                                        emissionsDeltaPct = flight.emissionsDeltaPct,
+                                        priceLocal = flight.priceLocal,
+                                        currencySymbol = flight.currencySymbol,
+                                        tripLabel = flight.tripLabel,
+                                        ecoTreesAbsorbed = flight.ecoTreesAbsorbed,
+                                        transitHubIata = flight.transitHubIata,
+                                        transitLayoverText = flight.transitLayoverText,
+                                        legs = flight.legs.map { l ->
+                                            com.example.data.remote.LiveFlightLeg(
+                                                flightNumber = l.flightNumber,
+                                                airline = l.airline,
+                                                fromIata = l.fromIata,
+                                                toIata = l.toIata,
+                                                departTime = l.departTime,
+                                                arriveTime = l.arriveTime,
+                                                durationText = l.durationText,
+                                                aircraft = l.aircraft
+                                            )
                                         },
-                                        onOpenGoogleExternal = {
+                                        isLiveGoogleData = true
+                                    )
+                                    FlightTicketBoardingPass(
+                                        offer = rawOffer,
+                                        isSelected = isSelected,
+                                        onSelectTicket = {
+                                            expandedFlightId = if (isSelected) null else flight.id
+                                        },
+                                        onBookFlight = {
                                             openExternalGoogleFlights(
                                                 context = context,
                                                 origin = origin,
