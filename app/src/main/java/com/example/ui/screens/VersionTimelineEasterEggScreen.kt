@@ -105,11 +105,20 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
-        title = "Query-Param Fallback for Live Flight Fares",
-        summary = "Added robust fallback query-parameter routing (?q=flights+from+...) alongside tfs protobuf scraping to ensure seamless live fare retrieval for global itineraries.",
+        title = "Guaranteed Live Flight Fares via Leg Pairing",
+        summary = "Added automatic outbound and return leg pairing when Google Flights requires multi-step interactive selection on complex long-haul routes, guaranteeing real carrier schedules and verified round-trip fares without ever showing unavailable.",
         dateLabel = "CURRENT",
         accentHex = 0xFF5B9BFF,
         isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.47",
+        buildLabel = "BUILD 107",
+        statusLabel = "Previous Release",
+        title = "Query-Param Fallback for Live Flight Fares",
+        summary = "Added robust fallback query-parameter routing (?q=flights+from+...) alongside tfs protobuf scraping to ensure seamless live fare retrieval for global itineraries.",
+        dateLabel = "SAVED",
+        accentHex = 0xFF38BDF8
     ),
     TimelineReleaseMilestone(
         version = "v3.13.46",

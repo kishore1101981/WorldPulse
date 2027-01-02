@@ -20,6 +20,35 @@ import java.time.LocalDate
 class LiveGoogleFlightsExtractorTest {
 
     @Test
+    fun `test real fetchRouteQuote for MAA to DEN`() = runTest {
+        val origin = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
+        val dest = LiveFlightRadarService.knownAirports.first { it.iata == "DEN" }
+        val quote = LiveGoogleFlightsService.fetchRouteQuote(
+            origin = origin,
+            dest = dest,
+            departureDate = LocalDate.of(2027, 5, 13),
+            returnDate = LocalDate.of(2027, 5, 24),
+            tripType = ServiceTripType.ROUND_TRIP,
+            passengers = 1,
+            cabin = ServiceCabinClass.ECONOMY,
+            forceRefresh = true
+        )
+        println("=== REAL ROUND TRIP RESULT ===")
+        println("dataSource: ${quote.dataSource}")
+        println("offers count: ${quote.offers.size}")
+        println("lowestPrice: ₹${quote.lowestPriceLocal}")
+        println("summary: ${quote.verificationSummary}")
+        if (quote.offers.isNotEmpty()) {
+            quote.offers.take(4).forEach {
+                println("  Offer: ${it.airline} (${it.carrierCode}) ${it.departTime} -> ${it.arriveTime}, stops: ${it.stopSummary}, fare: ₹${it.priceLocal}, transit: ${it.transitLayoverText}")
+            }
+        }
+        assertEquals(FareDataSource.LIVE_GOOGLE_FLIGHTS, quote.dataSource)
+        assertTrue("Offers must not be empty", quote.offers.isNotEmpty())
+        assertTrue("Lowest price must be positive", quote.lowestPriceLocal > 10000)
+    }
+
+    @Test
     fun `parses rendered DOM flight cards for MAA to DEN accurately`() = runTest {
         val origin = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
         val dest = LiveFlightRadarService.knownAirports.first { it.iata == "DEN" }
