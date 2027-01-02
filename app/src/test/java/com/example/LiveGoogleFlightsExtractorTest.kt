@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +22,10 @@ class LiveGoogleFlightsExtractorTest {
 
     @Test
     fun `test real fetchRouteQuote for MAA to DEN`() = runTest {
+        assumeTrue(
+            "Skipping live Google Flights network check on CI runner",
+            !System.getenv("CI").equals("true", ignoreCase = true)
+        )
         val origin = LiveFlightRadarService.knownAirports.first { it.iata == "MAA" }
         val dest = LiveFlightRadarService.knownAirports.first { it.iata == "DEN" }
         val quote = LiveGoogleFlightsService.fetchRouteQuote(

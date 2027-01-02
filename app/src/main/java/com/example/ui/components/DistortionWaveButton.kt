@@ -3,10 +3,12 @@ package com.example.ui.components
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -38,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -47,6 +50,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -491,40 +496,112 @@ fun DistortionWaveTextButton(
 }
 
 /**
- * Animated distortion wave halo for IconButtons (strictly preserves 48.dp touch target).
+ * Clean IconButton styled identically to the bottom navigation menu dock (ThumbModeSwitcher):
+ * - Zero circling/spinning wave borders.
+ * - Dark/light translucent capsule backing with subtle hairline border.
+ * - Bouncy spring scale on press/selection + Material ripple.
+ * - Soft breathing radial glow halo when selected or pressed.
  */
 @Composable
 fun DistortionWaveIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isSelected: Boolean = false,
     waveColor: Color = MaterialTheme.colorScheme.primary,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     content: @Composable () -> Unit
 ) {
     val isPressed by interactionSource.collectIsPressedAsState()
+    val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val buttonShape = CircleShape
 
-    DistortionWaveBox(
-        isPressed = isPressed,
-        primaryWaveColor = waveColor,
-        secondaryWaveColor = MaterialTheme.colorScheme.tertiary,
-        shape = CircleShape,
-        enabled = enabled,
+    val glowTransition = rememberInfiniteTransition(label = "icon_btn_dock_glow")
+    val glowPulse by glowTransition.animateFloat(
+        initialValue = 0.38f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "icon_btn_dock_glow_pulse"
+    )
+
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isPressed -> 0.92f
+            isSelected -> 1.05f
+            else -> 1.0f
+        },
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "icon_btn_dock_scale"
+    )
+
+    val containerBg = when {
+        isSelected -> waveColor
+        isLight -> Color.White.copy(alpha = 0.92f)
+        else -> Color(0xFF0E0E10).copy(alpha = 0.92f)
+    }
+    val borderColor = when {
+        isSelected -> waveColor.copy(alpha = 0.65f + 0.35f * glowPulse)
+        isLight -> Color.Black.copy(alpha = 0.12f)
+        else -> Color.White.copy(alpha = 0.16f)
+    }
+    val borderWidth = if (isSelected) (1.0f + 0.6f * glowPulse).dp else 0.9.dp
+    val showHalo = enabled && (isSelected || isPressed)
+    val activeContentColor = if (isLight) Color.White else Color.Black
+
+    Box(
         modifier = modifier
             .size(48.dp)
-            .clip(CircleShape)
+            .drawBehind {
+                if (showHalo) {
+                    val pulse = if (isPressed) 1.0f else glowPulse
+                    val haloRadius = size.maxDimension * (0.60f + 0.14f * pulse)
+                    val centerAlpha = (if (isLight) 0.42f else 0.60f) * pulse
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                waveColor.copy(alpha = centerAlpha),
+                                waveColor.copy(alpha = centerAlpha * 0.42f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = haloRadius
+                        ),
+                        radius = haloRadius,
+                        center = center
+                    )
+                }
+            }
+            .padding(4.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(buttonShape)
+            .background(containerBg)
+            .border(width = borderWidth, color = borderColor, shape = buttonShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = waveColor),
+                indication = ripple(
+                    bounded = true,
+                    color = if (isLight) waveColor else Color.White
+                ),
                 enabled = enabled,
                 role = Role.Button,
                 onClick = onClick
-            )
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.size(48.dp),
-            contentAlignment = Alignment.Center
-        ) {
+        if (isSelected) {
+            CompositionLocalProvider(LocalContentColor provides activeContentColor) {
+                content()
+            }
+        } else {
             content()
         }
     }

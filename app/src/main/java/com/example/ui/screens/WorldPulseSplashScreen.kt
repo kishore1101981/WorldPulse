@@ -76,7 +76,7 @@ import com.example.ui.components.DistortionWaveIconButton
 
 /**
  * Full-screen opening video splash screen:
- * - Plays the bundled portrait `res/raw/opening_splash_video.mp4` (`1080×1908`, 15.04s) completely
+ * - Plays the bundled portrait `res/raw/opening_splash_video.mp4` (`2160×3816` 4K UHD, 15.04s) completely
  *   visible edge-to-edge without cropping or overlays covering the video.
  * - Places middle-bottom branding cleanly below the video:
  *   WorldPulse -> Track Live. Fly Smarter. Travel Connected. -> Version.
@@ -94,7 +94,7 @@ fun WorldPulseSplashScreen(
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var isVideoPrepared by remember { mutableStateOf(false) }
     var videoFailed by remember { mutableStateOf(false) }
-    var videoAspectRatio by remember { mutableFloatStateOf(1080f / 1908f) }
+    var videoAspectRatio by remember { mutableFloatStateOf(2160f / 3816f) }
     var isMuted by remember { mutableStateOf(false) }
     var hasFinished by remember { mutableStateOf(false) }
 

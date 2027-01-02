@@ -338,6 +338,7 @@ fun BrandHeaderBar(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenSettings()
                     },
+                    isSelected = isSettingsOpen,
                     modifier = Modifier
                         .size(48.dp)
                         .testTag("header_settings_button")
@@ -345,7 +346,11 @@ fun BrandHeaderBar(
                     Icon(
                         imageVector = Icons.Rounded.Settings,
                         contentDescription = if (isSettingsOpen) "Close Settings" else "Open Settings",
-                        tint = if (isSettingsOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        tint = if (isSettingsOpen) {
+                            if (isLight) Color.White else Color.Black
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         modifier = Modifier.size(21.dp)
                     )
                 }

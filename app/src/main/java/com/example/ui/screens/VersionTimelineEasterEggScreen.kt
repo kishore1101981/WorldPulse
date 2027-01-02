@@ -106,11 +106,20 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
+        title = "4K Opening Splash, Clean Dock Buttons & CI Hardening",
+        summary = "Upscaled the opening splash animation to crisp portrait 4K (2160×3816), replaced circling effects on menu/settings icon buttons with the clean glowing bottom-dock capsule style, and hardened the GitHub CI workflow and unit tests.",
+        dateLabel = "CURRENT",
+        accentHex = 0xFF38BDF8,
+        isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.50",
+        buildLabel = "BUILD 110",
+        statusLabel = "Previous Release",
         title = "Split Boarding Passes & Universal Distortion Waves",
         summary = "Upgraded flight tickets into warm perforated two-panel boarding passes with a tear-off stub and an animated plane that launches across the route when selected. Applied real sinusoidal distortion wave effects across all buttons app-wide and restored honest live-only flight sync without caching failed requests.",
-        dateLabel = "CURRENT",
-        accentHex = 0xFFF5B742,
-        isCurrent = true
+        dateLabel = "SAVED",
+        accentHex = 0xFFF5B742
     ),
     TimelineReleaseMilestone(
         version = "v3.13.49",

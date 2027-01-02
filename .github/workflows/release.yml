@@ -45,6 +45,10 @@ jobs:
           if [ -n "$SDKMANAGER" ]; then
             echo "Using sdkmanager: $SDKMANAGER"
             yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+            if [ ! -d "$SDK_ROOT/platforms/android-37" ]; then
+              echo "Ensuring Android SDK platform 37 is installed..."
+              yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" > /dev/null 2>&1 || echo "::warning::sdkmanager could not pre-install platforms;android-37; falling back to AGP auto-download."
+            fi
           else
             echo "::warning::sdkmanager not found; relying on preinstalled SDK licenses."
           fi
@@ -193,7 +197,9 @@ jobs:
                   url = 'https://maven-central.storage-download.googleapis.com/maven2/'
               }
               repos.remove(mirror)
-              repos.add(0, mirror)
+              // Insert after google() so androidx/com.google artifacts always resolve directly from Google Maven.
+              def insertIdx = repos.size() > 0 ? 1 : 0
+              repos.add(insertIdx, mirror)
           }
           EOF
 
@@ -269,12 +275,16 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             echo "Running unit tests (attempt ${attempt}/3)..."
-            if ./gradlew :app:testDebugUnitTest --stacktrace --max-workers=2 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000 -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2/ -Drobolectric.dependency.repo.id=google-mirror; then
+            EXTRA_FLAGS=""
+            if [ "$attempt" -eq 3 ]; then
+              EXTRA_FLAGS="--refresh-dependencies"
+            fi
+            if ./gradlew :app:testDebugUnitTest --console=plain --stacktrace --max-workers=2 $EXTRA_FLAGS -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000 -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2/ -Drobolectric.dependency.repo.id=google-mirror; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
               SLEEP_SECS=$((attempt * 20))
-              echo "::warning::Unit test run failed (possibly transient Maven 429); retrying in ${SLEEP_SECS}s..."
+              echo "::warning::Unit test run failed (possibly transient Maven/cache issue); retrying in ${SLEEP_SECS}s..."
               sleep "$SLEEP_SECS"
             fi
           done
