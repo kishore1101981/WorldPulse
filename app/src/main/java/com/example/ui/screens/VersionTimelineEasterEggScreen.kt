@@ -105,11 +105,20 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
-        title = "Live In-App Google Flights & Direct Service Links",
-        summary = "Loads interactive Google Flights results directly inside the app window with verified route distance, currency, and same-city airport switching, plus quick Open Link buttons to launch Google Flights in the browser.",
+        title = "Live Google Flights Sync Fix & Guided Date Search",
+        summary = "Fixed the Google Flights backend RPC payload, cookie forwarding, and wrb.fr response parser so multi-stop international round-trips like MAA → DEN sync live fares in-app without WebView Chromium errors, paired with automatic destination → depart → return → search chaining.",
         dateLabel = "CURRENT",
         accentHex = 0xFF5B9BFF,
         isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.45",
+        buildLabel = "BUILD 105",
+        statusLabel = "Previous Release",
+        title = "Single-Screen Flight Cockpit & In-App Replica",
+        summary = "Kept flight search controls and CTA visible within a single viewport and rendered a native Google Flights replica results sheet.",
+        dateLabel = "SAVED",
+        accentHex = 0xFF38BDF8
     ),
     TimelineReleaseMilestone(
         version = "v3.13.44",

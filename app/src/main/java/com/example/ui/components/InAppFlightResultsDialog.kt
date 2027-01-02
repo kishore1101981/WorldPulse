@@ -1,25 +1,20 @@
 package com.example.ui.components
 
 import android.content.Context
-import android.content.Intent
-import android.os.Build
-import android.webkit.CookieManager
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,12 +80,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -118,7 +111,7 @@ private enum class ResultsSortMode(val label: String) {
 private enum class ResultsStopFilter(val label: String) {
     ALL("All"),
     NONSTOP("Nonstop"),
-    ONE_STOP("1 Stop Transit"),
+    ONE_STOP("Connecting"),
     LOW_EMISSIONS("Low CO2e")
 }
 
@@ -203,7 +196,6 @@ fun InAppFlightResultsDialog(
     }
 
     var refreshNonce by remember { mutableIntStateOf(0) }
-    var webRefreshNonce by remember { mutableIntStateOf(0) }
     var isRefreshing by remember { mutableStateOf(false) }
     var quote by remember(
         origin.iata,
@@ -433,7 +425,6 @@ fun InAppFlightResultsDialog(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 refreshNonce++
-                                webRefreshNonce++
                             },
                             enabled = !isRefreshing,
                             modifier = Modifier.testTag("flight_results_refresh_button")
@@ -447,18 +438,20 @@ fun InAppFlightResultsDialog(
                             } else {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
-                                    contentDescription = "Refresh Google Flights fares",
+                                    contentDescription = "Refresh live fares",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
                     }
 
-                    // Top Google-style underline tabs (Google Flights | Route & Transit Guide)
+                    // Replica Google-Flights-style underline tabs (Flights | Route & Transit Guide)
                     val firstTabLabel = if (isLiveGoogleData && itineraries.isNotEmpty()) {
                         "Flights (${visibleFlights.size})"
+                    } else if (isRefreshing) {
+                        "Flights (Syncing)"
                     } else {
-                        "Google Flights (Live)"
+                        "Flights (0)"
                     }
                     Row(
                         modifier = Modifier
@@ -475,7 +468,7 @@ fun InAppFlightResultsDialog(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         selectedSectionTab = idx
                                     }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
@@ -485,7 +478,7 @@ fun InAppFlightResultsDialog(
                                     ),
                                     color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Box(
                                     modifier = Modifier
                                         .width(if (selected) 88.dp else 0.dp)
@@ -496,7 +489,7 @@ fun InAppFlightResultsDialog(
                             }
                         }
                     }
-                    if (isRefreshing && isLiveGoogleData) {
+                    if (isRefreshing) {
                         LinearProgressIndicator(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -506,66 +499,12 @@ fun InAppFlightResultsDialog(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                     }
 
-                    val isLightTheme = MaterialTheme.colorScheme.background.luminance() > 0.5f
-                    val liveServiceUrl = remember(
-                        quote?.googleFlightsUrl,
-                        origin.iata,
-                        destination.iata,
-                        departureDate,
-                        effectiveReturnDate,
-                        tripType,
-                        passengers,
-                        cabinClass
-                    ) {
-                        quote?.googleFlightsUrl ?: LiveGoogleFlightsService.buildGoogleFlightsSearchUrl(
-                            origin = origin,
-                            dest = destination,
-                            departureDate = departureDate,
-                            returnDate = effectiveReturnDate,
-                            tripType = tripType.toServiceType(),
-                            passengers = passengers,
-                            cabin = cabinClass.toServiceCabin(),
-                            currencyCode = defaultCurrency.code
-                        )
-                    }
-
-                    if (selectedSectionTab == 0 && (!isLiveGoogleData || itineraries.isEmpty())) {
-                        LiveGoogleFlightsWebContainer(
-                            targetUrl = liveServiceUrl,
-                            distanceKm = distanceKm,
-                            currencyCode = quote?.currencyCode ?: defaultCurrency.code,
-                            isDomestic = isDomestic,
-                            isLight = isLightTheme,
-                            sameCityAlt = sameCityAlternatives.firstOrNull(),
-                            refreshTrigger = webRefreshNonce,
-                            onChangeDestination = { alt ->
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onChangeDestination(alt)
-                            },
-                            onOpenExternal = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                openExternalGoogleFlights(
-                                    context = context,
-                                    origin = origin,
-                                    destination = destination,
-                                    departureDate = departureDate.format(isoFmt),
-                                    returnDate = if (tripType == FlightTripType.ROUND_TRIP) returnDate?.format(isoFmt) else null,
-                                    tripType = tripType,
-                                    passengers = passengers,
-                                    cabinClass = cabinClass
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        )
-                    } else {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 14.dp),
-                        contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 12.dp),
+                        contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         if (selectedSectionTab == 1) {
                             item(key = "route_transit_guide") {
@@ -595,8 +534,8 @@ fun InAppFlightResultsDialog(
                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f), RoundedCornerShape(18.dp))
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(9.dp)
                                     ) {
                                         Text(
                                             text = if (isDomestic) "Domestic Corridor Overview" else "International Corridor Facts",
@@ -616,7 +555,7 @@ fun InAppFlightResultsDialog(
                                         val transitStops = itineraries.mapNotNull { it.transitHubIata }.distinct()
                                         if (transitStops.isNotEmpty()) {
                                             Text(
-                                                text = "Live Google Flights transit hubs: ${transitStops.joinToString(" · ")}",
+                                                text = "Verified transit hubs: ${transitStops.joinToString(" · ")}",
                                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -628,11 +567,6 @@ fun InAppFlightResultsDialog(
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                         } else {
-                                            Text(
-                                                text = "Live Google Flights itinerary index loads in the Google Flights tab, or open directly in browser below.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -648,7 +582,7 @@ fun InAppFlightResultsDialog(
                                                         .height(48.dp)
                                                 ) {
                                                     Text(
-                                                        text = "View Google Flights",
+                                                        text = "Back to Flights",
                                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
@@ -674,7 +608,7 @@ fun InAppFlightResultsDialog(
                                                         .height(48.dp)
                                                 ) {
                                                     Text(
-                                                        text = "Open Link",
+                                                        text = "Open Browser",
                                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                                         maxLines = 1
                                                     )
@@ -700,6 +634,129 @@ fun InAppFlightResultsDialog(
                                                 onBranchToTranslate(it)
                                             }
                                         )
+                                    }
+                                }
+                            }
+                        } else if (!isLiveGoogleData || itineraries.isEmpty()) {
+                            // Pure native inbuilt Google Flights replica loading / unavailable view (no WebView / Chromium!)
+                            item(key = "native_replica_status_banner") {
+                                val distMiles = (distanceKm * 0.621371).roundToInt()
+                                val syncing = isRefreshing
+                                Surface(
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                                        .testTag("flight_native_replica_status_card")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            if (syncing) {
+                                                CircularProgressIndicator(
+                                                    strokeWidth = 2.2.dp,
+                                                    modifier = Modifier.size(20.dp),
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Flight,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = if (syncing) {
+                                                        "Syncing Live Schedules & Fares…"
+                                                    } else {
+                                                        "Live Carrier Inventory Unavailable"
+                                                    },
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = "~$distanceKm km (~$distMiles mi) · ${if (isDomestic) "Domestic" else "International"} · ${quote?.currencyCode ?: defaultCurrency.code}",
+                                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        if (!syncing) {
+                                            Text(
+                                                text = "Live carrier schedules could not be retrieved directly for ${origin.iata} → ${destination.iata}. Retry live sync or open the route in your browser.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Button(
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        refreshNonce++
+                                                    },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(48.dp)
+                                                        .testTag("flight_retry_live_sync_button")
+                                                ) {
+                                                    Text("Retry Sync", maxLines = 1)
+                                                }
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        openExternalGoogleFlights(
+                                                            context = context,
+                                                            origin = origin,
+                                                            destination = destination,
+                                                            departureDate = departureDate.format(isoFmt),
+                                                            returnDate = if (tripType == FlightTripType.ROUND_TRIP) returnDate?.format(isoFmt) else null,
+                                                            tripType = tripType,
+                                                            passengers = passengers,
+                                                            cabinClass = cabinClass
+                                                        )
+                                                    },
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .height(48.dp)
+                                                        .testTag("flight_open_external_google_button")
+                                                ) {
+                                                    Text("Open Link", maxLines = 1)
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (isRefreshing) {
+                                item(key = "native_replica_skeleton_cards") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text(
+                                            text = "Best departing flights",
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        repeat(3) {
+                                            FlightSkeletonCard()
+                                        }
                                     }
                                 }
                             }
@@ -1089,7 +1146,6 @@ fun InAppFlightResultsDialog(
                             }
                         }
                     }
-                    }
                 }
             }
         }
@@ -1097,352 +1153,64 @@ fun InAppFlightResultsDialog(
 }
 
 @Composable
-private fun LiveGoogleFlightsWebContainer(
-    targetUrl: String,
-    distanceKm: Int,
-    currencyCode: String,
-    isDomestic: Boolean,
-    isLight: Boolean,
-    sameCityAlt: AirportMeta?,
-    refreshTrigger: Int,
-    onChangeDestination: (AirportMeta) -> Unit,
-    onOpenExternal: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val distMiles = remember(distanceKm) { (distanceKm * 0.621371).roundToInt() }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var loadProgress by remember { mutableIntStateOf(10) }
-    var isLoading by remember { mutableStateOf(true) }
-    var canGoBack by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-
-    BackHandler(enabled = canGoBack) {
-        webViewRef?.goBack()
-    }
-
-    LaunchedEffect(targetUrl, refreshTrigger) {
-        loadError = null
-        isLoading = true
-        loadProgress = 12
-        webViewRef?.let { view ->
-            if (refreshTrigger > 0 && view.url == targetUrl) {
-                view.reload()
-            } else if (view.url != targetUrl) {
-                view.loadUrl(targetUrl)
-            }
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            webViewRef?.stopLoading()
-            webViewRef?.destroy()
-            webViewRef = null
-        }
-    }
-
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+private fun FlightSkeletonCard() {
+    val transition = rememberInfiniteTransition(label = "flight_skeleton")
+    val pulseAlpha by transition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.55f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "skeleton_alpha"
+    )
+    val barColor = MaterialTheme.colorScheme.onSurface.copy(alpha = pulseAlpha * 0.35f)
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
     ) {
-        // Compact Verified Route Header + Service Link
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .border(0.9.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                .testTag("flight_live_webview_header")
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (canGoBack) {
-                    IconButton(
-                        onClick = { webViewRef?.goBack() },
-                        modifier = Modifier.testTag("flight_webview_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back inside Google Flights",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 4.dp)
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(if (loadError == null) Color(0xFF34C759) else Color(0xFFFF7A59))
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                ) {
-                    Text(
-                        text = if (isLoading) "Loading Google Flights…" else "Google Flights · Live In-App",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "~$distanceKm km (~$distMiles mi) · ${if (isDomestic) "Domestic" else "International"} · $currencyCode",
-                        style = MaterialTheme.typography.labelSmall.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onOpenExternal,
-                    shape = RoundedCornerShape(50),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .height(48.dp)
-                        .testTag("flight_open_external_google_button")
-                ) {
-                    Text(
-                        text = "Open Link",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                        contentDescription = "Open Google Flights in external browser",
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
-        }
-
-        if (sameCityAlt != null) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                    .testTag("flight_results_alt_airport_card")
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Alt airport: ${sameCityAlt.name} (${sameCityAlt.iata})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedButton(
-                        onClick = { onChangeDestination(sameCityAlt) },
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("flight_results_switch_alt_airport")
-                    ) {
-                        Text(
-                            text = "Switch ${sameCityAlt.iata}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Embedded Interactive Google Flights WebView
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
-        ) {
-            AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        val cm = CookieManager.getInstance()
-                        cm.setAcceptCookie(true)
-                        cm.setAcceptThirdPartyCookies(this, true)
-                        cm.setCookie(
-                            "https://www.google.com",
-                            "CONSENT=YES+cb.20260101-00-p0.en+FX+001; Domain=.google.com; Path=/"
-                        )
-                        cm.setCookie(
-                            "https://www.google.com",
-                            "SOCS=CAESHAgBEhJnd3NfMjAyNDEwMTAtMF9SQzIaAmVuIAEaBgiA_LyaBg; Domain=.google.com; Path=/"
-                        )
-                        cm.flush()
-
-                        setBackgroundColor(
-                            if (isLight) android.graphics.Color.WHITE
-                            else android.graphics.Color.parseColor("#0B111E")
-                        )
-                        settings.apply {
-                            javaScriptEnabled = true
-                            domStorageEnabled = true
-                            @Suppress("DEPRECATION")
-                            databaseEnabled = true
-                            loadWithOverviewMode = true
-                            useWideViewPort = true
-                            setSupportZoom(true)
-                            builtInZoomControls = true
-                            displayZoomControls = false
-                            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                            userAgentString =
-                                "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                isAlgorithmicDarkeningAllowed = !isLight
-                            }
-                        }
-
-                        webChromeClient = object : WebChromeClient() {
-                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                loadProgress = newProgress
-                                if (newProgress >= 92) {
-                                    isLoading = false
-                                }
-                            }
-                        }
-
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(
-                                view: WebView?,
-                                request: WebResourceRequest?
-                            ): Boolean {
-                                val uri = request?.url ?: return false
-                                val scheme = uri.scheme?.lowercase(Locale.ROOT).orEmpty()
-                                if (scheme == "http" || scheme == "https") {
-                                    return false
-                                }
-                                runCatching {
-                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                                }
-                                return true
-                            }
-
-                            override fun onPageStarted(
-                                view: WebView?,
-                                url: String?,
-                                favicon: android.graphics.Bitmap?
-                            ) {
-                                isLoading = true
-                                loadError = null
-                                canGoBack = view?.canGoBack() == true
-                            }
-
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                isLoading = false
-                                canGoBack = view?.canGoBack() == true
-                            }
-
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                                error: WebResourceError?
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    isLoading = false
-                                    loadError = error?.description?.toString()?.takeIf { it.isNotBlank() }
-                                        ?: "Unable to reach Google Flights right now."
-                                }
-                            }
-                        }
-
-                        webViewRef = this
-                        loadUrl(targetUrl)
-                    }
-                },
-                update = { view ->
-                    webViewRef = view
-                    canGoBack = view.canGoBack()
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("flight_live_google_webview")
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(barColor)
             )
-
-            if (isLoading && loadError == null) {
-                LinearProgressIndicator(
-                    progress = { (loadProgress / 100f).coerceIn(0.08f, 1f) },
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(3.dp)
-                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(0.58f)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(barColor)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.76f)
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(barColor)
                 )
             }
-
-            if (loadError != null) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(18.dp)
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "Could not load Google Flights in-app",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = loadError ?: "Check your internet connection and retry.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            OutlinedButton(
-                                onClick = {
-                                    loadError = null
-                                    isLoading = true
-                                    webViewRef?.loadUrl(targetUrl)
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                            ) {
-                                Text("Retry")
-                            }
-                            Button(
-                                onClick = onOpenExternal,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                            ) {
-                                Text("Open Link")
-                            }
-                        }
-                    }
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .width(64.dp)
+                    .height(18.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(barColor)
+            )
         }
     }
 }

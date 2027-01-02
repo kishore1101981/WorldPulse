@@ -70,6 +70,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +78,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -280,6 +282,7 @@ fun GoogleFlightsSearchPanel(
         )
     }
     var pendingOpenResultsAfterPick by remember { mutableStateOf(false) }
+    var autoChainDateSearch by remember { mutableStateOf(false) }
     var swapTurn by remember { mutableFloatStateOf(0f) }
     var fareRefreshNonce by remember { mutableIntStateOf(0) }
     var liveQuote by remember { mutableStateOf<LiveRouteQuote?>(null) }
@@ -380,13 +383,13 @@ fun GoogleFlightsSearchPanel(
                 )
             )
             .livingFluidGlass(
-                shape = RoundedCornerShape(26.dp),
+                shape = RoundedCornerShape(24.dp),
                 isLight = isLight,
                 accent = primary,
                 shimmerPhase = flowPhase
             )
-            .padding(bottom = if (expanded) 16.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (expanded) 12.dp else 0.dp)
+            .padding(bottom = if (expanded) 10.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (expanded) 6.dp else 0.dp)
     ) {
         // Collapsible Section Header matching Airport Details & Food Guide
         Row(
@@ -394,7 +397,7 @@ fun GoogleFlightsSearchPanel(
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .clickable(enabled = onToggleExpand != null) { onToggleExpand?.invoke() }
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -457,13 +460,14 @@ fun GoogleFlightsSearchPanel(
         }
 
         AnimatedVisibility(visible = expanded) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 1. Meaningful Aviation Banner Header (replacing abstract silhouette canvas)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        // 1. Compact Aviation Route Strip (keeps entire Search form + button inside one screen)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(142.dp)
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .padding(horizontal = 12.dp)
+                .height(54.dp)
+                .clip(RoundedCornerShape(14.dp))
                 .background(if (isLight) primary.copy(alpha = 0.08f) else Color(0xFF0A0F17))
         ) {
             Image(
@@ -476,66 +480,64 @@ fun GoogleFlightsSearchPanel(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            0.0f to Color.Black.copy(alpha = 0.10f),
-                            0.55f to Color.Black.copy(alpha = 0.28f),
-                            1.0f to Color(0xFF070C14).copy(alpha = 0.84f)
+                        Brush.horizontalGradient(
+                            0.0f to Color(0xFF070C14).copy(alpha = 0.88f),
+                            0.6f to Color(0xFF070C14).copy(alpha = 0.60f),
+                            1.0f to Color(0xFF070C14).copy(alpha = 0.78f)
                         )
                     )
             )
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = Color(0xFF09111E).copy(alpha = 0.72f),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
-            ) {
-                Text(
-                    text = "Global + Transit Routes",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 10.sp
-                    ),
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
             Row(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (destinationAirport != null) {
-                        "${sourceAirport.iata} → ${destinationAirport!!.iata}"
-                    } else {
-                        "FLIGHT SEARCH"
-                    },
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.7.sp
-                    ),
-                    color = Color.White
-                )
-                Text(
-                    text = "Near ${nearestAirport.city} (${nearestAirport.iata})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.86f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = if (destinationAirport != null) {
+                            "${sourceAirport.iata} → ${destinationAirport!!.iata}"
+                        } else {
+                            "FLIGHT SEARCH"
+                        },
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp
+                        ),
+                        color = Color.White
+                    )
+                    Text(
+                        text = "Near ${nearestAirport.city} (${nearestAirport.iata})",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = Color.White.copy(alpha = 0.82f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = Color(0xFF09111E).copy(alpha = 0.72f),
+                    modifier = Modifier.border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(50))
+                ) {
+                    Text(
+                        text = "Global + Transit",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 10.sp
+                        ),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
             }
         }
 
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             // 2. Round Trip | One Way Segmented Pill Track
             Row(
@@ -544,7 +546,7 @@ fun GoogleFlightsSearchPanel(
                     .clip(RoundedCornerShape(50))
                     .background(surfaceContainer.copy(alpha = if (isLight) 0.75f else 0.85f))
                     .border(0.75.dp, outline.copy(alpha = 0.7f), RoundedCornerShape(50))
-                    .padding(4.dp),
+                    .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 FlightTripType.entries.forEach { option ->
@@ -562,7 +564,7 @@ fun GoogleFlightsSearchPanel(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 tripType = option
                             }
-                            .padding(vertical = 8.dp)
+                            .padding(vertical = 6.dp)
                             .testTag("flight_trip_${option.name.lowercase(Locale.ROOT)}"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -577,16 +579,16 @@ fun GoogleFlightsSearchPanel(
                 }
             }
 
-            // 3. Stacked FROM & TO Cards with Floating Circular Vertical Swap Button (matching Panel 1)
+            // 3. Stacked FROM & TO Cards with Floating Circular Vertical Swap Button
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StackedAirportCard(
                         caption = "FROM",
                         value = "${sourceAirport.city}, ${sourceAirport.country} [${sourceAirport.iata}]",
-                        subLabel = if (!userOverrodeSource) "Auto-detected via GPS" else sourceAirport.name,
+                        subLabel = if (!userOverrodeSource) "GPS Auto" else sourceAirport.name,
                         leadingIcon = Icons.Outlined.FlightTakeoff,
                         isHighlighted = false,
                         outlineColor = outline,
@@ -774,7 +776,6 @@ fun GoogleFlightsSearchPanel(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (destinationAirport != null) {
-                            showPricesAndForecast = true
                             showInAppResults = true
                         } else {
                             pendingOpenResultsAfterPick = true
@@ -1265,34 +1266,39 @@ fun GoogleFlightsSearchPanel(
                 }
             }
 
-            // 7. Flexible Dates Deal Finder (no external brand names)
-            Column(
+            // 7. Compact Flexible Dates Deal Finder
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(surfaceContainer.copy(alpha = 0.50f))
-                    .border(1.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .border(1.dp, outline.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "Flexible dates?",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Compare flexible fare dates departing from ${sourceAirport.city}.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = "Flexible dates?",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Compare fare deals from ${sourceAirport.city}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 OutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         openGoogleFlightsDeals(context = context, origin = sourceAirport)
                     },
                     shape = RoundedCornerShape(24.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
                         .height(48.dp)
                         .testTag("flight_explore_ai_deals_button")
                 ) {
@@ -1302,10 +1308,10 @@ fun GoogleFlightsSearchPanel(
                         tint = primary,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
-                        text = "Explore flexible fares",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                        text = "Explore",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 }
             }
@@ -1417,13 +1423,13 @@ fun GoogleFlightsSearchPanel(
                 destinationAirport = chosen
                 showPricesAndForecast = true
                 pickingDestination = false
-                if (pendingOpenResultsAfterPick) {
-                    pendingOpenResultsAfterPick = false
-                    showInAppResults = true
-                }
+                pendingOpenResultsAfterPick = false
+                autoChainDateSearch = true
+                pickingDepartureDate = true
             },
             onDismiss = {
                 pendingOpenResultsAfterPick = false
+                autoChainDateSearch = false
                 pickingDestination = false
             }
         )
@@ -1454,52 +1460,152 @@ fun GoogleFlightsSearchPanel(
 
     // Departure DatePickerDialog
     if (pickingDepartureDate) {
+        val todayMillis = remember {
+            LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val defaultDepMillis = remember(departureDate) {
+            departureDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = departureDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = if (autoChainDateSearch) null else defaultDepMillis,
+            initialDisplayedMonthMillis = defaultDepMillis,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= todayMillis
+                override fun isSelectableYear(year: Int): Boolean = year >= LocalDate.now().year
+            }
         )
+        val commitDeparture: (Long) -> Unit = { millis ->
+            val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+            departureDate = picked
+            if (returnDate.isBefore(picked)) {
+                returnDate = picked.plusDays(3)
+            }
+            pickingDepartureDate = false
+            if (autoChainDateSearch) {
+                if (tripType == FlightTripType.ROUND_TRIP) {
+                    pickingReturnDate = true
+                } else {
+                    autoChainDateSearch = false
+                    if (destinationAirport != null) {
+                        showInAppResults = true
+                    }
+                }
+            }
+        }
+        if (autoChainDateSearch) {
+            LaunchedEffect(state.selectedDateMillis) {
+                val pickedMillis = state.selectedDateMillis ?: return@LaunchedEffect
+                delay(180L)
+                if (pickingDepartureDate) {
+                    commitDeparture(pickedMillis)
+                }
+            }
+        }
         DatePickerDialog(
-            onDismissRequest = { pickingDepartureDate = false },
+            onDismissRequest = {
+                pickingDepartureDate = false
+                autoChainDateSearch = false
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        departureDate = picked
-                        if (returnDate.isBefore(picked)) {
-                            returnDate = picked.plusDays(3)
+                    commitDeparture(state.selectedDateMillis ?: defaultDepMillis)
+                }) {
+                    Text(
+                        when {
+                            !autoChainDateSearch -> "OK"
+                            tripType == FlightTripType.ROUND_TRIP -> "Next"
+                            else -> "Search"
                         }
-                    }
-                    pickingDepartureDate = false
-                }) { Text("OK") }
+                    )
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pickingDepartureDate = false }) { Text("Cancel") }
+                TextButton(onClick = {
+                    pickingDepartureDate = false
+                    autoChainDateSearch = false
+                }) { Text("Cancel") }
             }
         ) {
-            DatePicker(state = state)
+            DatePicker(
+                state = state,
+                title = {
+                    Text(
+                        text = if (autoChainDateSearch) "Select departure date" else "Departure date",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                    )
+                }
+            )
         }
     }
 
     // Return DatePickerDialog
     if (pickingReturnDate) {
+        val depMillis = remember(departureDate) {
+            departureDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val defaultRetDate = remember(departureDate, returnDate) {
+            if (returnDate.isBefore(departureDate)) departureDate.plusDays(3) else returnDate
+        }
+        val defaultRetMillis = remember(defaultRetDate) {
+            defaultRetDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = returnDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            initialSelectedDateMillis = if (autoChainDateSearch) null else defaultRetMillis,
+            initialDisplayedMonthMillis = defaultRetMillis,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= depMillis
+                override fun isSelectableYear(year: Int): Boolean = year >= departureDate.year
+            }
         )
+        val commitReturn: (Long) -> Unit = { millis ->
+            val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+            returnDate = if (picked.isBefore(departureDate)) departureDate else picked
+            val shouldSearchNow = autoChainDateSearch && destinationAirport != null
+            pickingReturnDate = false
+            autoChainDateSearch = false
+            if (shouldSearchNow) {
+                showInAppResults = true
+            }
+        }
+        if (autoChainDateSearch) {
+            LaunchedEffect(state.selectedDateMillis) {
+                val pickedMillis = state.selectedDateMillis ?: return@LaunchedEffect
+                delay(180L)
+                if (pickingReturnDate) {
+                    commitReturn(pickedMillis)
+                }
+            }
+        }
         DatePickerDialog(
-            onDismissRequest = { pickingReturnDate = false },
+            onDismissRequest = {
+                pickingReturnDate = false
+                autoChainDateSearch = false
+            },
             confirmButton = {
                 TextButton(onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        returnDate = if (picked.isBefore(departureDate)) departureDate else picked
-                    }
-                    pickingReturnDate = false
-                }) { Text("OK") }
+                    commitReturn(state.selectedDateMillis ?: defaultRetMillis)
+                }) {
+                    Text(if (autoChainDateSearch && destinationAirport != null) "Search" else "OK")
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pickingReturnDate = false }) { Text("Cancel") }
+                TextButton(onClick = {
+                    pickingReturnDate = false
+                    autoChainDateSearch = false
+                }) { Text("Cancel") }
             }
         ) {
-            DatePicker(state = state)
+            DatePicker(
+                state = state,
+                title = {
+                    Text(
+                        text = if (autoChainDateSearch) "Select return date" else "Return date",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                    )
+                }
+            )
         }
     }
 }
@@ -1533,7 +1639,7 @@ private fun StackedAirportCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 14.dp, end = 52.dp, top = 11.dp, bottom = 11.dp),
+                .padding(start = 12.dp, end = 48.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -1541,33 +1647,27 @@ private fun StackedAirportCard(
                 imageVector = leadingIcon,
                 contentDescription = null,
                 tint = if (isHighlighted) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    text = caption,
+                    text = if (subLabel.isNotBlank()) "$caption · $subLabel" else caption,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp
+                        fontSize = 10.sp,
+                        letterSpacing = 0.5.sp
                     ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = if (isHighlighted) primary else MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (subLabel.isNotBlank()) {
-                    Text(
-                        text = subLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         }
     }
@@ -1585,22 +1685,22 @@ private fun BentoSelectorBox(
     enabled: Boolean = true
 ) {
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = containerColor,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .border(1.dp, outlineColor.copy(alpha = if (enabled) 0.9f else 0.45f), RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, outlineColor.copy(alpha = if (enabled) 0.9f else 0.45f), RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = caption,
                     style = MaterialTheme.typography.labelSmall.copy(
