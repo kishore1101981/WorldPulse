@@ -105,11 +105,20 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
-        title = "Live Google Flights Sync Fix & Guided Date Search",
-        summary = "Fixed the Google Flights backend RPC payload, cookie forwarding, and wrb.fr response parser so multi-stop international round-trips like MAA → DEN sync live fares in-app without WebView Chromium errors, paired with automatic destination → depart → return → search chaining.",
+        title = "Query-Param Fallback for Live Flight Fares",
+        summary = "Added robust fallback query-parameter routing (?q=flights+from+...) alongside tfs protobuf scraping to ensure seamless live fare retrieval for global itineraries.",
         dateLabel = "CURRENT",
         accentHex = 0xFF5B9BFF,
         isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.46",
+        buildLabel = "BUILD 106",
+        statusLabel = "Previous Release",
+        title = "Live Google Flights Sync Fix & Guided Date Search",
+        summary = "Fixed backend RPC payload extraction, cookie forwarding, and wrb.fr chunk parser for multi-stop international routes.",
+        dateLabel = "SAVED",
+        accentHex = 0xFF38BDF8
     ),
     TimelineReleaseMilestone(
         version = "v3.13.45",

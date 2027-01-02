@@ -443,7 +443,10 @@ object LiveGoogleFlightsService {
         } else googleUrl
         // Prefer the canonical /travel/flights?tfs=... URL (single GET to avoid rate limits).
         // Only try searchModeUrl if the primary GET returned no HTML or no bl/f.sid tokens.
-        val urls = listOf(googleUrl, searchModeUrl).distinct()
+        val queryFallbackUrl = buildGoogleFlightsQueryFallbackUrl(
+            origin, dest, departureDate, returnDate, tripType, passengers, cabin, currency.code
+        )
+        val urls = listOf(googleUrl, searchModeUrl, queryFallbackUrl).distinct()
 
         var capturedBl: String? = null
         var capturedSid: String? = null
@@ -484,8 +487,6 @@ object LiveGoogleFlightsService {
             if (parsed != null && parsed.offers.isNotEmpty()) {
                 return parsed
             }
-            // If we already captured RPC bootstrap tokens from this page, proceed straight to GetShoppingResults
-            // without burning extra HTML GET requests.
             if (!capturedBl.isNullOrBlank() && !capturedSid.isNullOrBlank()) {
                 break
             }
