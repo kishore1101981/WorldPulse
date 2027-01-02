@@ -130,7 +130,7 @@ fun OfflineLanguagePacksDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             requestDismiss()
@@ -359,7 +359,7 @@ private fun OfflinePackRow(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = onDelete,
                             modifier = Modifier.testTag("delete_pack_${lang.code}")
                         ) {
@@ -373,7 +373,7 @@ private fun OfflinePackRow(
                 }
 
                 else -> {
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = onDownload,
                         modifier = Modifier.testTag("download_pack_${lang.code}")
                     ) {

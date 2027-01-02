@@ -51,6 +51,7 @@ import com.example.data.remote.LiveAircraftFlight
 import com.example.ui.components.livingFluidGlass
 import com.example.ui.theme.LocalTravelThemeTokens
 import kotlin.math.roundToInt
+import com.example.ui.components.DistortionWaveIconButton
 
 data class TransportServiceOption(
     val name: String,
@@ -200,7 +201,7 @@ fun FullFlightDetailsModal(
                         )
                     }
                 }
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onDismiss,
                     modifier = Modifier.testTag("close_flight_modal_button")
                 ) {

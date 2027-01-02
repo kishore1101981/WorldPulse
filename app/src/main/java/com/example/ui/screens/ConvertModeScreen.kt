@@ -77,6 +77,7 @@ import com.example.ui.theme.tabular
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.ui.components.DistortionWaveIconButton
 
 /**
  * Convert Mode: All-in-one Converter Hub (Currency, Length, Area, Volume, Weight,
@@ -345,7 +346,7 @@ fun ConvertModeScreen(
                             color = if (rateSnapshot.isLive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
                         )
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onRefreshRates()
@@ -487,7 +488,7 @@ fun ConvertModeScreen(
                                 shadowElevation = 8.dp,
                                 modifier = Modifier.align(Alignment.Center)
                             ) {
-                                IconButton(
+                                DistortionWaveIconButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onSwapCurrencies()

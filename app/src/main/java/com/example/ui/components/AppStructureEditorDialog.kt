@@ -197,7 +197,7 @@ fun AppStructureEditorDialog(
                             )
                         }
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("structure_editor_close_button")
                     ) {
@@ -283,7 +283,7 @@ fun AppStructureEditorDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
                             ) {
                                 if (isChangingPasscode) {
-                                    TextButton(
+                                    DistortionWaveTextButton(
                                         onClick = {
                                             isChangingPasscode = false
                                             firstPin = ""
@@ -295,7 +295,7 @@ fun AppStructureEditorDialog(
                                         Text("Cancel")
                                     }
                                 }
-                                Button(
+                                DistortionWaveButton(
                                     onClick = {
                                         when {
                                             !DeveloperPreferences.isValidFourDigitPasscode(firstPin) ->
@@ -364,7 +364,7 @@ fun AppStructureEditorDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.End
                             ) {
-                                Button(
+                                DistortionWaveButton(
                                     onClick = {
                                         if (DeveloperPreferences.verifyOwnerPasscode(context, verifyPin)) {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -459,7 +459,7 @@ fun AppStructureEditorDialog(
                                                 )
                                             }
                                             if (isHidden) {
-                                                OutlinedButton(
+                                                DistortionWaveOutlinedButton(
                                                     onClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                         onUpdateHiddenSections(hiddenSections - spec.mode.name)
@@ -494,13 +494,13 @@ fun AppStructureEditorDialog(
                                                     color = MaterialTheme.colorScheme.error,
                                                     modifier = Modifier.weight(1f)
                                                 )
-                                                TextButton(
+                                                DistortionWaveTextButton(
                                                     onClick = { pendingDeleteMode = null },
                                                     modifier = Modifier.minimumInteractiveComponentSize()
                                                 ) {
                                                     Text("Keep")
                                                 }
-                                                Button(
+                                                DistortionWaveButton(
                                                     onClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         onUpdateHiddenSections(hiddenSections + spec.mode.name)
@@ -533,7 +533,7 @@ fun AppStructureEditorDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            TextButton(
+                            DistortionWaveTextButton(
                                 onClick = {
                                     isChangingPasscode = true
                                     firstPin = ""
@@ -548,7 +548,7 @@ fun AppStructureEditorDialog(
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (hiddenSections.isNotEmpty()) {
-                                    TextButton(
+                                    DistortionWaveTextButton(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             onUpdateHiddenSections(emptySet())
@@ -563,7 +563,7 @@ fun AppStructureEditorDialog(
                                         Text("Restore All")
                                     }
                                 }
-                                Button(
+                                DistortionWaveButton(
                                     onClick = onDismiss,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()

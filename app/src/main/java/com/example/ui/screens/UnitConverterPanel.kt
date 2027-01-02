@@ -67,6 +67,8 @@ import com.example.data.model.UnitOption
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.LocalTravelThemeTokens
 import com.example.ui.theme.tabular
+import com.example.ui.components.DistortionWaveIconButton
+import com.example.ui.components.DistortionWaveTextButton
 
 /**
  * Grouped Converter Directory Hub matching the 4-group layout:
@@ -251,7 +253,7 @@ fun UnitAndBaseConverterPanel(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onBackToHub()
@@ -369,7 +371,7 @@ fun UnitAndBaseConverterPanel(
                 shadowElevation = 8.dp,
                 modifier = Modifier.align(Alignment.Center)
             ) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSwapUnits()
@@ -563,7 +565,7 @@ private fun UnitSelectionDialog(
             }
         },
         confirmButton = { requestDismiss ->
-            TextButton(onClick = requestDismiss) {
+            DistortionWaveTextButton(onClick = requestDismiss) {
                 Text("Close")
             }
         }

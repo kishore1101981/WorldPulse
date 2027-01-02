@@ -74,6 +74,10 @@ import com.example.data.repository.QuickPocketRepository
 import com.example.ui.components.CurrencyPickerDialog
 import com.example.ui.components.GlassCard
 import kotlin.math.abs
+import com.example.ui.components.DistortionWaveButton
+import com.example.ui.components.DistortionWaveIconButton
+import com.example.ui.components.DistortionWaveOutlinedButton
+import com.example.ui.components.DistortionWaveTextButton
 
 /**
  * Groups Tab inspired by Splitwise, Settle Up, and Wexpense.
@@ -119,7 +123,7 @@ fun GroupsModeScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Button(
+            DistortionWaveButton(
                 onClick = onOpenCreateGroup,
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier
@@ -132,7 +136,7 @@ fun GroupsModeScreen(
                 Text("New Tracker")
             }
 
-            OutlinedButton(
+            DistortionWaveOutlinedButton(
                 onClick = onOpenJoinGroup,
                 shape = RoundedCornerShape(percent = 50),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -271,7 +275,7 @@ fun GroupsModeScreen(
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (!group.isPersonal) {
-                                    IconButton(
+                                    DistortionWaveIconButton(
                                         onClick = {
                                             val joinLink = GroupInviteCodec.buildJoinLink(group)
                                             val shareText = "Join my WorldPulse group \"${group.name}\"!\n" +
@@ -291,7 +295,7 @@ fun GroupsModeScreen(
                                             tint = MaterialTheme.colorScheme.tertiary
                                         )
                                     }
-                                    IconButton(onClick = { onOpenSettlement(group.id) }) {
+                                    DistortionWaveIconButton(onClick = { onOpenSettlement(group.id) }) {
                                         Icon(
                                             imageVector = Icons.Rounded.QrCode2,
                                             contentDescription = "Settle ${group.name}",
@@ -300,7 +304,7 @@ fun GroupsModeScreen(
                                     }
                                 }
                                 if (groups.size > 1) {
-                                    IconButton(onClick = { onDeleteGroup(group) }) {
+                                    DistortionWaveIconButton(onClick = { onDeleteGroup(group) }) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
                                             contentDescription = "Delete ${group.name}",
@@ -339,7 +343,7 @@ fun GroupsModeScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(10.dp))
-                            OutlinedButton(
+                            DistortionWaveOutlinedButton(
                                 onClick = onLoadSampleGroups,
                                 shape = RoundedCornerShape(percent = 50),
                                 modifier = Modifier.testTag("load_sample_groups_button")
@@ -395,7 +399,7 @@ fun GroupsModeScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Button(
+                        DistortionWaveButton(
                             onClick = onOpenSplit,
                             shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier
@@ -480,7 +484,7 @@ fun GroupsModeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedButton(
+                            DistortionWaveOutlinedButton(
                                 onClick = onExportPdf,
                                 shape = RoundedCornerShape(percent = 50),
                                 modifier = Modifier
@@ -492,7 +496,7 @@ fun GroupsModeScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Export PDF")
                             }
-                            OutlinedButton(
+                            DistortionWaveOutlinedButton(
                                 onClick = onExportExcel,
                                 shape = RoundedCornerShape(percent = 50),
                                 modifier = Modifier
@@ -627,10 +631,10 @@ fun CreateGroupDialog(
             }
         },
         dismissButton = { requestDismiss ->
-            TextButton(onClick = requestDismiss) { Text("Cancel") }
+            DistortionWaveTextButton(onClick = requestDismiss) { Text("Cancel") }
         },
         confirmButton = { requestDismiss ->
-            Button(
+            DistortionWaveButton(
                 onClick = {
                     onCreate(
                         name.ifBlank { if (isPersonal) "Personal Tracker" else "Friends Trip" },
@@ -738,10 +742,10 @@ fun JoinGroupDialog(
             }
         },
         dismissButton = { requestDismiss ->
-            TextButton(onClick = requestDismiss) { Text("Cancel") }
+            DistortionWaveTextButton(onClick = requestDismiss) { Text("Cancel") }
         },
         confirmButton = { requestDismiss ->
-            Button(
+            DistortionWaveButton(
                 onClick = {
                     onJoin(input, memberName, email, whatsapp)
                     requestDismiss()

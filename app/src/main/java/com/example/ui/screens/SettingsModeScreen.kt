@@ -113,6 +113,9 @@ import com.example.ui.theme.ThemePickerPreviewSection
 import com.example.update.AppApkSharer
 import com.example.update.FlightLiveAlertNotifier
 import kotlinx.coroutines.launch
+import com.example.ui.components.DistortionWaveButton
+import com.example.ui.components.DistortionWaveOutlinedButton
+import com.example.ui.components.DistortionWaveTextButton
 
 /**
  * Permanent Settings hub for WorldPulse.
@@ -555,7 +558,7 @@ fun SettingsModeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Button(
+                DistortionWaveButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         onOpenUpdateInfo()
@@ -587,7 +590,7 @@ fun SettingsModeScreen(
                     }
                 }
 
-                OutlinedButton(
+                DistortionWaveOutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (!isSharingApk) {
@@ -1249,7 +1252,7 @@ fun SettingsModeScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        DistortionWaveOutlinedButton(
                             onClick = {
                                 val trimmed = feedbackMessage.trim()
                                 if (trimmed.isEmpty()) {
@@ -1270,12 +1273,12 @@ fun SettingsModeScreen(
                             Text("Copy")
                         }
 
-                        Button(
+                        DistortionWaveButton(
                             onClick = {
                                 val trimmed = feedbackMessage.trim()
                                 if (trimmed.length < 3) {
                                     feedbackError = "Please enter at least 3 characters."
-                                    return@Button
+                                    return@DistortionWaveButton
                                 }
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 // Save feedback data in cache backend via DeveloperPreferences
@@ -1342,7 +1345,7 @@ fun SettingsModeScreen(
                             }
                         },
                         confirmButton = {
-                            Button(
+                            DistortionWaveButton(
                                 onClick = {
                                     showEmailPopupDraft = false
                                     val subject = "WorldPulse [$feedbackCategory] Feedback ($starRating/5 Stars)"
@@ -1371,7 +1374,7 @@ fun SettingsModeScreen(
                             }
                         },
                         dismissButton = {
-                            TextButton(
+                            DistortionWaveTextButton(
                                 onClick = { showEmailPopupDraft = false },
                                 modifier = Modifier.testTag("owner_email_popup_dismiss")
                             ) {

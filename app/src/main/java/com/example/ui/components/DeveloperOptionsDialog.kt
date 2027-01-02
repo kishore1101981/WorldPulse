@@ -244,7 +244,7 @@ fun DeveloperOptionsDialog(
                             )
                         }
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = onDismiss,
                         modifier = Modifier.testTag("dev_options_close_button")
                     ) {
@@ -335,7 +335,7 @@ fun DeveloperOptionsDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                OutlinedButton(
+                                DistortionWaveOutlinedButton(
                                     onClick = {
                                         onClearCache()
                                         storageTick++
@@ -349,7 +349,7 @@ fun DeveloperOptionsDialog(
                                     Spacer(Modifier.width(6.dp))
                                     Text("Clear Cache", maxLines = 1)
                                 }
-                                OutlinedButton(
+                                DistortionWaveOutlinedButton(
                                     onClick = {
                                         onClearAppData()
                                         storageTick++
@@ -433,7 +433,7 @@ fun DeveloperOptionsDialog(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                OutlinedButton(
+                                DistortionWaveOutlinedButton(
                                     onClick = onOpenStructureEditor,
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
@@ -455,7 +455,7 @@ fun DeveloperOptionsDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        TextButton(
+                        DistortionWaveTextButton(
                             onClick = onOpenEasterEgg,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -465,7 +465,7 @@ fun DeveloperOptionsDialog(
                             Spacer(Modifier.width(4.dp))
                             Text("Splash", maxLines = 1)
                         }
-                        TextButton(
+                        DistortionWaveTextButton(
                             onClick = onOpenSyncedLoadingDemo,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -474,7 +474,7 @@ fun DeveloperOptionsDialog(
                             Text("9:16 Sync", maxLines = 1)
                         }
                     }
-                    TextButton(
+                    DistortionWaveTextButton(
                         onClick = onDismiss,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -544,7 +544,7 @@ private fun DevExpandableSectionCard(
                     )
                 }
                 headerTrailingAction?.invoke()
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onToggleExpand,
                     modifier = Modifier.testTag(expandButtonTag)
                 ) {

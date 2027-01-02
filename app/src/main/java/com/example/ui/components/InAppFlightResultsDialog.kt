@@ -80,6 +80,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -379,19 +380,21 @@ fun InAppFlightResultsDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        requestDismiss()
-                                    }
-                                    .testTag("flight_results_back_button")
+                            DistortionWaveIconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    requestDismiss()
+                                },
+                                waveColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.testTag("flight_results_back_button")
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(40.dp)) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                         contentDescription = "Back to Flight Search",
@@ -423,12 +426,13 @@ fun InAppFlightResultsDialog(
                             }
                         }
 
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 refreshNonce++
                             },
                             enabled = !isRefreshing,
+                            waveColor = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.testTag("flight_results_refresh_button")
                         ) {
                             if (isRefreshing) {
@@ -573,7 +577,7 @@ fun InAppFlightResultsDialog(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Button(
+                                                DistortionWaveButton(
                                                     onClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                         selectedSectionTab = 0
@@ -590,7 +594,7 @@ fun InAppFlightResultsDialog(
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                 }
-                                                OutlinedButton(
+                                                DistortionWaveOutlinedButton(
                                                     onClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         openExternalGoogleFlights(
@@ -702,7 +706,7 @@ fun InAppFlightResultsDialog(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Button(
+                                                DistortionWaveButton(
                                                     onClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         refreshNonce++
@@ -715,7 +719,7 @@ fun InAppFlightResultsDialog(
                                                 ) {
                                                     Text("Retry Sync", maxLines = 1)
                                                 }
-                                                OutlinedButton(
+                                                DistortionWaveOutlinedButton(
                                                     onClick = {
                                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         openExternalGoogleFlights(
@@ -1026,7 +1030,7 @@ fun InAppFlightResultsDialog(
                                                 text = "No flights match this filter",
                                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                                             )
-                                            OutlinedButton(onClick = { stopFilterName = ResultsStopFilter.ALL.name }) {
+                                            DistortionWaveOutlinedButton(onClick = { stopFilterName = ResultsStopFilter.ALL.name }) {
                                                 Text("Show All Departing Flights")
                                             }
                                         }
@@ -1040,8 +1044,8 @@ fun InAppFlightResultsDialog(
                                         airline = flight.airline,
                                         airlineSummary = flight.airlineSummary,
                                         carrierCode = flight.carrierCode,
-                                        badgeBgArgb = flight.badgeBg.hashCode().toLong(),
-                                        badgeTextArgb = flight.badgeText.hashCode().toLong(),
+                                        badgeBgArgb = flight.badgeBg.toArgb().toLong() and 0xFFFFFFFFL,
+                                        badgeTextArgb = flight.badgeText.toArgb().toLong() and 0xFFFFFFFFL,
                                         departTime = flight.departTime,
                                         arriveTime = flight.arriveTime,
                                         originIata = flight.originIata,
@@ -1074,6 +1078,7 @@ fun InAppFlightResultsDialog(
                                     FlightTicketBoardingPass(
                                         offer = rawOffer,
                                         isSelected = isSelected,
+                                        cabinClassLabel = cabinClass.label,
                                         onSelectTicket = {
                                             expandedFlightId = if (isSelected) null else flight.id
                                         },
@@ -1130,7 +1135,7 @@ fun InAppFlightResultsDialog(
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                            OutlinedButton(
+                                            DistortionWaveOutlinedButton(
                                                 onClick = {
                                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     onChangeDestination(alt)
@@ -1152,7 +1157,7 @@ fun InAppFlightResultsDialog(
 
                             // 5. Optional Live Web Check footer button
                             item(key = "external_fare_footer") {
-                                OutlinedButton(
+                                DistortionWaveOutlinedButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         openExternalGoogleFlights(
@@ -1286,296 +1291,6 @@ private fun PriceStatusGauge(
             else -> size.width * 0.84f
         }
         drawCircle(color = dotColor, radius = 4.2.dp.toPx(), center = Offset(dotX, midY))
-    }
-}
-
-@Composable
-private fun InAppFlightOptionCard(
-    flight: InAppFlightItinerary,
-    isBestEcoRow: Boolean,
-    isExpanded: Boolean,
-    onToggleExpand: () -> Unit,
-    onOpenGoogleExternal: () -> Unit
-) {
-    val primary = MaterialTheme.colorScheme.primary
-    val greenAccent = Color(0xFF34C759)
-    val greenSurface = Color(0xFF2E5C3A)
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            )
-            .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onToggleExpand)
-            .testTag("in_app_flight_card_${flight.id}")
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Times + Price row (matches screenshot layout)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = flight.departTime,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = flight.arriveTime,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold).tabular(),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Text(
-                        text = if (flight.transitHubIata != null) {
-                            "${flight.originIata} → ${flight.transitHubIata} → ${flight.destIata}"
-                        } else {
-                            "${flight.originIata}                    ${flight.destIata}"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.4.sp),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = formatMoney(flight.priceLocal, flight.currencySymbol),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold).tabular(),
-                        color = if (flight.emissionsDeltaPct < 0) greenAccent else primary
-                    )
-                    Text(
-                        text = flight.tripLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            // Carrier Badge + Nonstop / 1 Stop Transit + CO2e Badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = flight.badgeBg,
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = flight.carrierCode,
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = flight.badgeText
-                        )
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "${flight.stopSummary} · ${flight.durationLabel}",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (!flight.isNonstop && flight.transitLayoverText != null) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                            ) {
-                                Text(
-                                    text = flight.transitLayoverText,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = flight.airlineSummary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        val isLowEm = flight.emissionsDeltaPct < 0
-                        if (flight.emissionsDeltaPct != 0) {
-                            val emText = if (isLowEm) "${flight.emissionsDeltaPct}% emissions" else "+${flight.emissionsDeltaPct}% emissions"
-                            if (isLowEm) {
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = greenAccent.copy(alpha = 0.22f)
-                                ) {
-                                    Text(
-                                        text = emText,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp),
-                                        color = Color(0xFF7BE495),
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = "· $emText",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Expanded Leg & Transit Layover Timeline
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                    flight.legs.forEachIndexed { idx, leg ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Flight,
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = "${leg.fromIata} ${leg.departTime} → ${leg.toIata} ${leg.arriveTime}",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold).tabular(),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Text(
-                                        text = "${leg.airline} ${leg.flightNumber} · ${leg.aircraft} · ${leg.durationText}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                        if (idx == 0 && flight.legs.size > 1 && flight.transitLayoverText != null) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.65f))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ConnectingAirports,
-                                    contentDescription = null,
-                                    tint = primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Transit Connection · ${flight.transitLayoverText} · Bag transfer included",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        OutlinedButton(
-                            onClick = onOpenGoogleExternal,
-                            shape = RoundedCornerShape(50),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                        ) {
-                            Text("Book / Live Web Fare", style = MaterialTheme.typography.labelMedium)
-                            Spacer(Modifier.width(6.dp))
-                            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(14.dp))
-                        }
-                    }
-                }
-            }
-        }
-
-        // Green Eco Banner footer matching Google Flights screenshot
-        if (isBestEcoRow && flight.ecoTreesAbsorbed != null) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(greenSurface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Eco,
-                    contentDescription = null,
-                    tint = Color(0xFFA7F3D0),
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = "Avoids as much CO2e as ${flight.ecoTreesAbsorbed} trees absorb in a day",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
-                    color = Color(0xFFECFDF5),
-                    modifier = Modifier.weight(1f)
-                )
-                Icon(
-                    imageVector = Icons.Outlined.Info,
-                    contentDescription = null,
-                    tint = Color(0xFFA7F3D0),
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
     }
 }
 

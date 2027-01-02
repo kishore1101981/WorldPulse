@@ -110,6 +110,9 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.example.ui.components.DistortionWaveButton
+import com.example.ui.components.DistortionWaveIconButton
+import com.example.ui.components.DistortionWaveOutlinedButton
 
 sealed interface AppUpdateStage {
     data object ReleasePreview : AppUpdateStage
@@ -411,7 +414,7 @@ fun AppUpdateScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                     if (!isDownloading) {
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 if (isFlightDemoActive) {
@@ -439,7 +442,7 @@ fun AppUpdateScreen(
                         }
                     }
 
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             isAudioMuted = !isAudioMuted
@@ -455,7 +458,7 @@ fun AppUpdateScreen(
                         )
                     }
 
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onDismiss()
@@ -567,7 +570,7 @@ fun AppUpdateScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (!isDownloading) {
-                    Button(
+                    DistortionWaveButton(
                         onClick = onPrimaryAction,
                         enabled = !isCheckingUpdates,
                         shape = RoundedCornerShape(percent = 50),
@@ -613,7 +616,7 @@ fun AppUpdateScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    OutlinedButton(
+                    DistortionWaveOutlinedButton(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -644,7 +647,7 @@ fun AppUpdateScreen(
                         )
                     }
 
-                    OutlinedButton(
+                    DistortionWaveOutlinedButton(
                         onClick = onDownloadInBrowser,
                         shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -848,7 +851,7 @@ private fun HeroUpdateGlassCard(
                         )
                         if (showDemoControls) {
                             Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                                IconButton(
+                                DistortionWaveIconButton(
                                     onClick = onToggleDemoPause,
                                     modifier = Modifier
                                         .size(48.dp)
@@ -861,7 +864,7 @@ private fun HeroUpdateGlassCard(
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
-                                IconButton(
+                                DistortionWaveIconButton(
                                     onClick = onReplayDemo,
                                     modifier = Modifier
                                         .size(48.dp)

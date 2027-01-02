@@ -87,6 +87,9 @@ import com.example.ui.components.GlassIconBadge
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.example.ui.components.DistortionWaveButton
+import com.example.ui.components.DistortionWaveIconButton
+import com.example.ui.components.DistortionWaveOutlinedButton
 
 private data class QuickPreset(
     val label: String,
@@ -358,7 +361,7 @@ fun SplitModeScreen(
                 }
             }
 
-            Button(
+            DistortionWaveButton(
                 onClick = onOpenAddDialog,
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier
@@ -567,7 +570,7 @@ private fun SwipeableExpenseCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onSwipeLeft,
                     modifier = Modifier.testTag("card_archive_button")
                 ) {
@@ -578,7 +581,7 @@ private fun SwipeableExpenseCard(
                     )
                 }
 
-                OutlinedButton(
+                DistortionWaveOutlinedButton(
                     onClick = onTapSplitDetails,
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier.testTag("card_customize_split_button")
@@ -586,7 +589,7 @@ private fun SwipeableExpenseCard(
                     Text("Edit split")
                 }
 
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onSwipeRight,
                     modifier = Modifier.testTag("card_split_button")
                 ) {
@@ -642,14 +645,14 @@ private fun EmptyPocketCard(
             )
             Spacer(modifier = Modifier.height(18.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
+                DistortionWaveOutlinedButton(
                     onClick = onLoadSample,
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier.testTag("load_sample_trip_button")
                 ) {
                     Text(stringResource(R.string.action_load_sample))
                 }
-                Button(
+                DistortionWaveButton(
                     onClick = onAddManual,
                     shape = RoundedCornerShape(percent = 50)
                 ) {

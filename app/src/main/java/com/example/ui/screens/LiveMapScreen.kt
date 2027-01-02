@@ -160,6 +160,8 @@ import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import com.example.ui.components.DistortionWaveIconButton
+import com.example.ui.components.DistortionWaveTextButton
 
 /**
  * Dedicated Live Radar Map tab powered by Open Map dark vector/raster tiles
@@ -527,7 +529,7 @@ fun LiveMapScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            IconButton(
+            DistortionWaveIconButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     refreshRadar()
@@ -574,7 +576,7 @@ fun LiveMapScreen(
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = {
+                        DistortionWaveIconButton(onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             searchQuery = ""
                             statusBanner = null
@@ -585,7 +587,7 @@ fun LiveMapScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 runSearch()
@@ -1064,7 +1066,7 @@ fun LiveMapScreen(
                 }
 
                 if (overheadAlertsEnabled && !hasOverheadNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    TextButton(
+                    DistortionWaveTextButton(
                         onClick = {
                             overheadNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         },

@@ -161,6 +161,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.example.ui.components.DistortionWaveIconButton
 
 enum class FlightTab(val label: String) {
     ALL("All"),
@@ -995,7 +996,7 @@ fun FlightModeScreen(
                         },
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
+                                DistortionWaveIconButton(
                                     onClick = {
                                         if (searchQuery.isNotEmpty()) {
                                             searchQuery = ""
@@ -1014,7 +1015,7 @@ fun FlightModeScreen(
                                     )
                                 }
                                 if (searchQuery.isNotBlank()) {
-                                    IconButton(
+                                    DistortionWaveIconButton(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             executeGlobalOrLocalSearch()

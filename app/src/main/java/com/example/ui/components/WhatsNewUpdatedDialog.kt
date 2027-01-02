@@ -200,7 +200,7 @@ fun WhatsNewUpdatedDialog(
                             )
                         }
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = requestDismiss,
                         modifier = Modifier.testTag("updated_popup_close_icon")
                     ) {
@@ -255,7 +255,7 @@ fun WhatsNewUpdatedDialog(
 
                 Spacer(modifier = Modifier.height(2.dp))
 
-                Button(
+                DistortionWaveButton(
                     onClick = requestDismiss,
                     shape = RoundedCornerShape(percent = 50),
                     colors = ButtonDefaults.buttonColors(

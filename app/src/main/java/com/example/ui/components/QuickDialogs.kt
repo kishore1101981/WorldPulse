@@ -130,7 +130,7 @@ fun CurrencyPickerDialog(
             }
         },
         confirmButton = { requestDismiss ->
-            TextButton(onClick = requestDismiss) { Text("Close") }
+            DistortionWaveTextButton(onClick = requestDismiss) { Text("Close") }
         }
     )
 }
@@ -261,7 +261,7 @@ fun LanguagePickerDialog(
             }
         },
         confirmButton = { requestDismiss ->
-            TextButton(onClick = requestDismiss) { Text("Close") }
+            DistortionWaveTextButton(onClick = requestDismiss) { Text("Close") }
         }
     )
 }
@@ -355,10 +355,10 @@ fun AddExpenseDialog(
             }
         },
         dismissButton = { requestDismiss ->
-            TextButton(onClick = requestDismiss) { Text("Cancel") }
+            DistortionWaveTextButton(onClick = requestDismiss) { Text("Cancel") }
         },
         confirmButton = { requestDismiss ->
-            Button(
+            DistortionWaveButton(
                 onClick = {
                     val amount = amountText.toDoubleOrNull() ?: 0.0
                     if (amount > 0.0) {
@@ -426,10 +426,10 @@ fun SplitPickerDialog(
             }
         },
         dismissButton = { requestDismiss ->
-            TextButton(onClick = requestDismiss) { Text("Cancel") }
+            DistortionWaveTextButton(onClick = requestDismiss) { Text("Cancel") }
         },
         confirmButton = { requestDismiss ->
-            Button(onClick = {
+            DistortionWaveButton(onClick = {
                 onConfirm(selected.toList())
                 requestDismiss()
             }) { Text("Apply Split") }

@@ -65,6 +65,8 @@ import com.example.ui.components.livingFluidGlass
 import com.example.ui.theme.LocalTravelThemeTokens
 import com.example.ui.theme.tabular
 import kotlin.math.roundToInt
+import com.example.ui.components.DistortionWaveButton
+import com.example.ui.components.DistortionWaveOutlinedButton
 
 fun LiveFlightStatus.color(): Color = when (this) {
     LiveFlightStatus.IN_AIR -> Color(0xFF34C759)
@@ -926,14 +928,14 @@ fun RadarStateFeedbackCard(
                     textAlign = TextAlign.Center
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    DistortionWaveOutlinedButton(
                         onClick = onClearSearch,
                         shape = RoundedCornerShape(percent = 50),
                         modifier = Modifier.testTag("clear_search_empty_button")
                     ) {
                         Text("Clear search")
                     }
-                    Button(
+                    DistortionWaveButton(
                         onClick = onSearchWorldwide,
                         shape = RoundedCornerShape(percent = 50),
                         modifier = Modifier.testTag("search_worldwide_empty_button")
@@ -960,7 +962,7 @@ fun RadarStateFeedbackCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                Button(
+                DistortionWaveButton(
                     onClick = onRetry,
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier.testTag("retry_live_radar_button")
@@ -993,7 +995,7 @@ fun RadarStateFeedbackCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                Button(
+                DistortionWaveButton(
                     onClick = onRetry,
                     shape = RoundedCornerShape(percent = 50),
                     modifier = Modifier.testTag("refresh_empty_radar_button")
@@ -1190,7 +1192,7 @@ fun FlightTimesAndAircraftCard(
 
         if (onOpenDetails != null) {
             HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f))
-            Button(
+            DistortionWaveButton(
                 onClick = onOpenDetails,
                 shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier

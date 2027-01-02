@@ -146,7 +146,7 @@ fun SettlementSheet(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                DistortionWaveIconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = "Close settlement sheet")
                 }
             }
@@ -310,7 +310,7 @@ fun SettlementSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        DistortionWaveOutlinedButton(
                             onClick = onExportPdf,
                             enabled = !isExporting,
                             shape = RoundedCornerShape(percent = 50),
@@ -323,7 +323,7 @@ fun SettlementSheet(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("PDF")
                         }
-                        OutlinedButton(
+                        DistortionWaveOutlinedButton(
                             onClick = onExportExcel,
                             enabled = !isExporting,
                             shape = RoundedCornerShape(percent = 50),
@@ -338,7 +338,7 @@ fun SettlementSheet(
                         }
                     }
 
-                    Button(
+                    DistortionWaveButton(
                         onClick = onEmailMembers,
                         enabled = !isExporting,
                         shape = RoundedCornerShape(percent = 50),
@@ -396,7 +396,7 @@ fun SettlementSheet(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedButton(
+                            DistortionWaveOutlinedButton(
                                 onClick = {
                                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     cm.setPrimaryClip(android.content.ClipData.newPlainText("WorldPulse Join Link", joinLink))
@@ -410,7 +410,7 @@ fun SettlementSheet(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Copy link")
                             }
-                            Button(
+                            DistortionWaveButton(
                                 onClick = {
                                     val shareText = "Join my WorldPulse group \"$groupName\"!\n" +
                                         "Tap to join:\n$joinLink\n\n" +
@@ -486,7 +486,7 @@ fun SettlementSheet(
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 if (contact.hasValidWhatsApp) {
-                                    IconButton(
+                                    DistortionWaveIconButton(
                                         onClick = { onSendMemberWhatsApp(contact) },
                                         modifier = Modifier.testTag("whatsapp_member_${contact.name}")
                                     ) {
@@ -498,7 +498,7 @@ fun SettlementSheet(
                                     }
                                 }
                                 if (!contact.name.equals("You", ignoreCase = true)) {
-                                    IconButton(onClick = { onRemoveMember(contact.name) }) {
+                                    DistortionWaveIconButton(onClick = { onRemoveMember(contact.name) }) {
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
                                             contentDescription = "Remove ${contact.name}",
@@ -557,7 +557,7 @@ fun SettlementSheet(
                     .testTag("member_whatsapp_input")
             )
             Spacer(modifier = Modifier.height(10.dp))
-            Button(
+            DistortionWaveButton(
                 onClick = {
                     onAddMember(newMemberName, newMemberEmail, newMemberWhatsApp)
                     newMemberName = ""
@@ -577,7 +577,7 @@ fun SettlementSheet(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedButton(
+            DistortionWaveOutlinedButton(
                 onClick = {
                     val sendIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"

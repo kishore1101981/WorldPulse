@@ -88,6 +88,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.absoluteValue
 import kotlin.math.sin
+import com.example.ui.components.DistortionWaveIconButton
 
 private data class TimelineReleaseMilestone(
     val version: String,
@@ -105,16 +106,25 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
-        title = "Boarding Pass Tickets with Flying Planes & Distortion Waves",
-        summary = "Replaced standard flight cards with authentic perforated boarding passes featuring animated airplanes flying across origin-destination flight trajectories, plus fluid sinusoidal distortion wave buttons across the app.",
+        title = "Split Boarding Passes & Universal Distortion Waves",
+        summary = "Upgraded flight tickets into warm perforated two-panel boarding passes with a tear-off stub and an animated plane that launches across the route when selected. Applied real sinusoidal distortion wave effects across all buttons app-wide and restored honest live-only flight sync without caching failed requests.",
         dateLabel = "CURRENT",
-        accentHex = 0xFF5B9BFF,
+        accentHex = 0xFFF5B742,
         isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.49",
+        buildLabel = "BUILD 109",
+        statusLabel = "Previous Release",
+        title = "Initial Boarding Pass & Wave Button Prototype",
+        summary = "Introduced the first perforated boarding pass ticket card and distortion wave button components.",
+        dateLabel = "SAVED",
+        accentHex = 0xFF5B9BFF
     ),
     TimelineReleaseMilestone(
         version = "v3.13.48",
         buildLabel = "BUILD 108",
-        statusLabel = "Previous Release",
+        statusLabel = "Earlier Release",
         title = "Guaranteed Live Flight Fares via Leg Pairing",
         summary = "Added automatic outbound and return leg pairing when Google Flights requires multi-step interactive selection on complex long-haul routes.",
         dateLabel = "SAVED",
@@ -559,7 +569,7 @@ fun VersionTimelineEasterEggScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             isAutoPlaying = !isAutoPlaying
@@ -574,7 +584,7 @@ fun VersionTimelineEasterEggScreen(
                             tint = skyBlue
                         )
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onOpenStructureEditor()
@@ -589,7 +599,7 @@ fun VersionTimelineEasterEggScreen(
                             tint = amber
                         )
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             isMuted = !isMuted
@@ -605,7 +615,7 @@ fun VersionTimelineEasterEggScreen(
                             tint = if (isMuted) Color(0xFF94A3B8) else skyBlue
                         )
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             audioPlayer.release()

@@ -98,6 +98,8 @@ import com.example.engine.OfflinePackInfo
 import com.example.ui.components.AnimatedRightPopupDialog
 import com.example.ui.components.LanguagePickerDialog
 import com.example.ui.components.OfflineLanguagePacksDialog
+import com.example.ui.components.DistortionWaveButton
+import com.example.ui.components.DistortionWaveIconButton
 
 /**
  * Translate Mode: Split-card live text & press-and-hold voice translator powered by
@@ -289,7 +291,7 @@ fun TranslateModeScreen(
                 )
             }
 
-            IconButton(
+            DistortionWaveIconButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     onSwapLanguages()
@@ -535,7 +537,7 @@ fun TranslateModeScreen(
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (inputText.isNotEmpty()) {
-                                IconButton(onClick = {
+                                DistortionWaveIconButton(onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSpeak(inputText, sourceLang)
                                 }) {
@@ -545,7 +547,7 @@ fun TranslateModeScreen(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                IconButton(onClick = {
+                                DistortionWaveIconButton(onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onInputChange("")
                                 }) {
@@ -643,7 +645,7 @@ fun TranslateModeScreen(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val speakText = if (dstMeta.isOralOrPhonetic && translatedTransliteration.isNotBlank() && dstMeta.nmtTag == null) {
@@ -705,7 +707,7 @@ fun TranslateModeScreen(
         }
 
         // High-contrast "Fullscreen Speak & Translate" CTA button (always accessible)
-        Button(
+        DistortionWaveButton(
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 onSetFullscreenVisible(true)
@@ -898,7 +900,7 @@ private fun FullscreenSpeakAndTranslateDialog(
                         )
                     }
 
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSwapLanguages()
@@ -936,7 +938,7 @@ private fun FullscreenSpeakAndTranslateDialog(
 
                 Spacer(modifier = Modifier.width(6.dp))
 
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         requestDismiss()
@@ -981,7 +983,7 @@ private fun FullscreenSpeakAndTranslateDialog(
                             )
                             Row {
                                 if (inputText.isNotBlank()) {
-                                    IconButton(onClick = {
+                                    DistortionWaveIconButton(onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onSpeakSource()
                                     }) {
@@ -991,7 +993,7 @@ private fun FullscreenSpeakAndTranslateDialog(
                                             tint = primary
                                         )
                                     }
-                                    IconButton(onClick = {
+                                    DistortionWaveIconButton(onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onInputChange("")
                                     }) {
@@ -1113,7 +1115,7 @@ private fun FullscreenSpeakAndTranslateDialog(
                             .testTag("fullscreen_hold_speak_button")
                     )
 
-                    Button(
+                    DistortionWaveButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onSpeakTarget()
@@ -1230,7 +1232,7 @@ private fun ConversationModeView(
                 )
             }
             if (conversationHistory.isNotEmpty()) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onClear()
@@ -1313,7 +1315,7 @@ private fun ConversationModeView(
                                     color = if (item.isSource) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.secondary
                                 )
-                                IconButton(
+                                DistortionWaveIconButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         val targetLangCode = if (item.isSource) dstMeta.code else srcMeta.code

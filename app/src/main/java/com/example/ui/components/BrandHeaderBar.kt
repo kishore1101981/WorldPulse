@@ -309,7 +309,7 @@ fun BrandHeaderBar(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenWidgets()
@@ -333,7 +333,7 @@ fun BrandHeaderBar(
                         .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                 )
 
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenSettings()

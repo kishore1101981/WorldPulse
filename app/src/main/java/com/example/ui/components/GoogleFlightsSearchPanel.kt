@@ -813,7 +813,7 @@ fun GoogleFlightsSearchPanel(
                     )
                 }
 
-                OutlinedButton(
+                DistortionWaveOutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         showPricesAndForecast = !showPricesAndForecast
@@ -945,7 +945,7 @@ fun GoogleFlightsSearchPanel(
                             modifier = Modifier.weight(1f)
                         )
                         if (dst == null) {
-                            TextButton(
+                            DistortionWaveTextButton(
                                 onClick = { pickingDestination = true },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier.minimumInteractiveComponentSize()
@@ -958,12 +958,13 @@ fun GoogleFlightsSearchPanel(
                                 )
                             }
                         } else {
-                            IconButton(
+                            DistortionWaveIconButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     fareRefreshNonce++
                                 },
                                 enabled = !isFetchingFares,
+                                waveColor = primary,
                                 modifier = Modifier.testTag("flight_panel_refresh_fares_button")
                             ) {
                                 if (isFetchingFares) {
@@ -1136,7 +1137,7 @@ fun GoogleFlightsSearchPanel(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Button(
+                                    DistortionWaveButton(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             showInAppResults = true
@@ -1153,7 +1154,7 @@ fun GoogleFlightsSearchPanel(
                                             maxLines = 1
                                         )
                                     }
-                                    OutlinedButton(
+                                    DistortionWaveOutlinedButton(
                                         onClick = {
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                             openGoogleFlights(
@@ -1233,7 +1234,7 @@ fun GoogleFlightsSearchPanel(
                         }
                     }
 
-                    OutlinedButton(
+                    DistortionWaveOutlinedButton(
                         onClick = {
                             if (dst != null) {
                                 showInAppResults = true
@@ -1293,7 +1294,7 @@ fun GoogleFlightsSearchPanel(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                OutlinedButton(
+                DistortionWaveOutlinedButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         openGoogleFlightsDeals(context = context, origin = sourceAirport)
@@ -1509,7 +1510,7 @@ fun GoogleFlightsSearchPanel(
                 autoChainDateSearch = false
             },
             confirmButton = {
-                TextButton(onClick = {
+                DistortionWaveTextButton(onClick = {
                     commitDeparture(state.selectedDateMillis ?: defaultDepMillis)
                 }) {
                     Text(
@@ -1522,7 +1523,7 @@ fun GoogleFlightsSearchPanel(
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
+                DistortionWaveTextButton(onClick = {
                     pickingDepartureDate = false
                     autoChainDateSearch = false
                 }) { Text("Cancel") }
@@ -1585,14 +1586,14 @@ fun GoogleFlightsSearchPanel(
                 autoChainDateSearch = false
             },
             confirmButton = {
-                TextButton(onClick = {
+                DistortionWaveTextButton(onClick = {
                     commitReturn(state.selectedDateMillis ?: defaultRetMillis)
                 }) {
                     Text(if (autoChainDateSearch && destinationAirport != null) "Search" else "OK")
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
+                DistortionWaveTextButton(onClick = {
                     pickingReturnDate = false
                     autoChainDateSearch = false
                 }) { Text("Cancel") }
@@ -1837,7 +1838,7 @@ private fun AirportPickerDialog(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = requestDismiss) {
+                        DistortionWaveIconButton(onClick = requestDismiss) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
                                 contentDescription = "Close picker"

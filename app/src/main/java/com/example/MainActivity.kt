@@ -124,6 +124,8 @@ import com.example.ui.theme.QuickPocketTheme
 import com.example.ui.theme.ThemeLauncherIconManager
 import com.example.ui.viewmodel.QuickPocketViewModel
 import com.example.ui.viewmodel.UiEvent
+import com.example.ui.components.DistortionWaveOutlinedButton
+import com.example.ui.components.DistortionWaveTextButton
 
 class MainActivity : ComponentActivity() {
 
@@ -320,7 +322,7 @@ private fun QuickPocketApp(
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         data.visuals.actionLabel?.let { actionLabel ->
-                            TextButton(onClick = { data.performAction() }) {
+                            DistortionWaveTextButton(onClick = { data.performAction() }) {
                                 Text(
                                     text = actionLabel,
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
@@ -754,7 +756,7 @@ private fun QuickPocketApp(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        DistortionWaveOutlinedButton(
                             onClick = {
                                 com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
                                     context,
@@ -772,7 +774,7 @@ private fun QuickPocketApp(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Flight", maxLines = 1)
                         }
-                        OutlinedButton(
+                        DistortionWaveOutlinedButton(
                             onClick = {
                                 com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
                                     context,
@@ -795,7 +797,7 @@ private fun QuickPocketApp(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        DistortionWaveOutlinedButton(
                             onClick = {
                                 com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
                                     context,
@@ -813,7 +815,7 @@ private fun QuickPocketApp(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("FX", maxLines = 1)
                         }
-                        OutlinedButton(
+                        DistortionWaveOutlinedButton(
                             onClick = {
                                 com.example.widget.WorldPulseWidgetHelper.requestPinWidget(
                                     context,
@@ -835,7 +837,7 @@ private fun QuickPocketApp(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showWidgetsDialog = false }) {
+                DistortionWaveTextButton(onClick = { showWidgetsDialog = false }) {
                     Text("Close")
                 }
             }

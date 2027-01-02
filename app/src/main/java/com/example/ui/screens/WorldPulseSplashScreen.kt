@@ -72,6 +72,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
 import com.example.R
 import kotlinx.coroutines.delay
+import com.example.ui.components.DistortionWaveIconButton
 
 /**
  * Full-screen opening video splash screen:
@@ -216,7 +217,7 @@ fun WorldPulseSplashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = { finishOnce() },
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -264,7 +265,7 @@ fun WorldPulseSplashScreen(
                         }
                     }
                 }
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = { isMuted = !isMuted },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()

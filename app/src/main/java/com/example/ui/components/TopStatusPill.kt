@@ -131,7 +131,7 @@ fun TopStatusPill(
                     .clip(RoundedCornerShape(percent = 50))
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             ) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onRefreshRates,
                     modifier = Modifier.testTag("refresh_rates_button")
                 ) {
@@ -158,7 +158,7 @@ fun TopStatusPill(
                         .clip(RoundedCornerShape(percent = 50))
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                 ) {
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = onOpenSettlement,
                         modifier = Modifier.testTag("open_settlement_button")
                     ) {
@@ -186,7 +186,7 @@ fun TopStatusPill(
                     .clip(RoundedCornerShape(percent = 50))
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             ) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onOpenCurrencySettings,
                     modifier = Modifier.testTag("open_settings_button")
                 ) {

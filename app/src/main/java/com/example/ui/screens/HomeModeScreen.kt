@@ -115,6 +115,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.example.ui.components.DistortionWaveIconButton
 
 private data class HomeQuickJump(
     val label: String,
@@ -393,7 +394,7 @@ fun HomeModeScreen(
                             )
                         }
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(
+                            DistortionWaveIconButton(
                                 onClick = { searchQuery = "" },
                                 modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
@@ -1628,7 +1629,7 @@ private fun CurrencyPulseBentoCard(
                     )
                 }
 
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onSwap,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -1651,7 +1652,7 @@ private fun CurrencyPulseBentoCard(
                     }
                 }
 
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = onRefresh,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)

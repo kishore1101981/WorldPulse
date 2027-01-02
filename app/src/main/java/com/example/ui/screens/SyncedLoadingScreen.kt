@@ -76,6 +76,7 @@ import com.example.ui.viewmodel.DownloadSyncViewModel
 import com.example.update.ProgressSyncedVideoController
 import java.util.Locale
 import kotlin.math.roundToInt
+import com.example.ui.components.DistortionWaveIconButton
 
 /**
  * Full-screen vertical 9:16 onboarding/loading screen that plays a bundled video strictly synced
@@ -234,7 +235,7 @@ fun SyncedLoadingScreen(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(
+                DistortionWaveIconButton(
                     onClick = { isMuted = !isMuted },
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
@@ -251,7 +252,7 @@ fun SyncedLoadingScreen(
                 }
 
                 if (onClose != null) {
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = onClose,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
@@ -343,7 +344,7 @@ fun SyncedLoadingScreen(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = { syncViewModel.togglePause() },
                         modifier = Modifier.minimumInteractiveComponentSize()
                     ) {
@@ -353,7 +354,7 @@ fun SyncedLoadingScreen(
                             tint = Color.White
                         )
                     }
-                    IconButton(
+                    DistortionWaveIconButton(
                         onClick = {
                             isFinished = false
                             exoPlayer.seekTo(0L)

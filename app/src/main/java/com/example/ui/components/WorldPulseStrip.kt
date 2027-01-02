@@ -499,7 +499,7 @@ fun WorldPulseDetailDialog(
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = onRefresh,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -512,7 +512,7 @@ fun WorldPulseDetailDialog(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        IconButton(
+                        DistortionWaveIconButton(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
