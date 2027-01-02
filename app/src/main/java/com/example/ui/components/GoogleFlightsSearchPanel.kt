@@ -1120,45 +1120,68 @@ fun GoogleFlightsSearchPanel(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = "Live In-App Fares Unavailable",
+                                    text = "Live Google Flights · ${sourceAirport.iata} → ${dst.iata}",
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Great-circle distance: ~$routeDistanceKm km · Interactive Google Flights lookup required for live carrier schedules and pricing.",
+                                    text = "Great-circle distance: ~$routeDistanceKm km · View live airline schedules, stops, and verified fares inside the app or open Google Flights directly.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Button(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        openGoogleFlights(
-                                            context = context,
-                                            origin = sourceAirport,
-                                            destination = dst,
-                                            departureDate = departureDate.format(isoDateFmt),
-                                            returnDate = effectiveReturnDate?.format(isoDateFmt),
-                                            tripType = tripType,
-                                            passengers = passengerCount,
-                                            cabinClass = cabinClass
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp)
-                                        .testTag("flight_panel_open_external_google_button")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = "Check Real Fares on Google Flights",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
+                                    Button(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            showInAppResults = true
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("flight_panel_open_in_app_google_button")
+                                    ) {
+                                        Text(
+                                            text = "View In-App",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                            maxLines = 1
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            openGoogleFlights(
+                                                context = context,
+                                                origin = sourceAirport,
+                                                destination = dst,
+                                                departureDate = departureDate.format(isoDateFmt),
+                                                returnDate = effectiveReturnDate?.format(isoDateFmt),
+                                                tripType = tripType,
+                                                passengers = passengerCount,
+                                                cabinClass = cabinClass
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                            .testTag("flight_panel_open_external_google_button")
+                                    ) {
+                                        Text(
+                                            text = "Google Flights",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            maxLines = 1
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                            contentDescription = "Open Google Flights in browser",
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

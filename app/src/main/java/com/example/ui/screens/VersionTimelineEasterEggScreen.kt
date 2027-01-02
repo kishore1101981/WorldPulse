@@ -105,11 +105,20 @@ private val WorldPulseMilestones = listOf(
         version = "v${BuildConfig.VERSION_NAME}",
         buildLabel = "BUILD ${BuildConfig.VERSION_CODE}",
         statusLabel = "Live Release",
-        title = "Data Integrity Audit & Verified Live Flight Fares",
-        summary = "Removed synthetic corridor fare/schedule estimation, fake emission/tree claims, and placeholder telemetry curves; enforces strict live Google Flights verification with honest Live Unavailable fallbacks and clearly labeled ADS-B kinematic ETA estimates.",
+        title = "Live In-App Google Flights & Direct Service Links",
+        summary = "Loads interactive Google Flights results directly inside the app window with verified route distance, currency, and same-city airport switching, plus quick Open Link buttons to launch Google Flights in the browser.",
         dateLabel = "CURRENT",
         accentHex = 0xFF5B9BFF,
         isCurrent = true
+    ),
+    TimelineReleaseMilestone(
+        version = "v3.13.44",
+        buildLabel = "BUILD 104",
+        statusLabel = "Previous Release",
+        title = "Data Integrity Audit & Verified Live Flight Fares",
+        summary = "Removed synthetic corridor fare/schedule estimation, fake emission/tree claims, and placeholder telemetry curves; enforces strict live Google Flights verification with honest Live Unavailable fallbacks and clearly labeled ADS-B kinematic ETA estimates.",
+        dateLabel = "SAVED",
+        accentHex = 0xFF8B7AE6
     ),
     TimelineReleaseMilestone(
         version = "v3.13.43",
